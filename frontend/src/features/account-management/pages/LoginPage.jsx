@@ -13,7 +13,7 @@ const LoginPage = () => {
         <div className="absolute inset-0 bg-primary/70" />
       </div>
       <div className="flex flex-col gap-5 justify-center items-center h-full">
-        <div className="size-20">
+        <div className="size-25">
           <img src={gulodLogo} alt="" />
         </div>
         <div className="bg-card rounded-md p-6 w-full max-w-md">
