@@ -9,7 +9,7 @@ const LoginPage = () => {
   return (
     <div className="h-screen p-4">
       <div className="h-full absolute inset-0 -z-10">
-        <img src={gulodBg} className="size-full object-cover blur-md" />
+        <img src={gulodBg} className="size-full object-cover blur-sm" />
         <div className="absolute inset-0 bg-primary/70" />
       </div>
       <div className="flex flex-col gap-5 justify-center items-center h-full">
