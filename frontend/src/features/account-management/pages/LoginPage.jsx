@@ -7,7 +7,7 @@ import { Link } from "react-router";
 
 const LoginPage = () => {
   return (
-    <div className="h-screen">
+    <div className="h-screen p-4">
       <div className="h-full absolute inset-0 -z-10">
         <img src={gulodBg} className="size-full object-cover blur-md" />
         <div className="absolute inset-0 bg-primary/70" />
@@ -25,7 +25,7 @@ const LoginPage = () => {
               </FieldLabel>
               <Input
                 id="input-field-email"
-                type="text"
+                type="email"
                 placeholder="Enter your email"
                 className="bg-accent border-none"
               />
