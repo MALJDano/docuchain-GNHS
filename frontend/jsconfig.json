@@ -7,10 +7,5 @@
     {
       "path": "./jsconfig.node.json"
     }
-  ],
-  "compilerOptions": {
-    "paths": {
-      "@/*": ["./src/*"]
-    }
-  }
+  ]
 }

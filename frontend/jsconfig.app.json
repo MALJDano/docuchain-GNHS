@@ -1,18 +1,13 @@
 {
-  "files": [],
-  "references": [
-    {
-      "path": "./jsconfig.app.json"
-    },
-    {
-      "path": "./jsconfig.node.json"
-    }
-  ],
   "compilerOptions": {
-    // ...
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
+    "jsx": "react-jsx",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "src/*": ["./src/*"]
     }
-    // ...
-  }
+  },
+  "include": ["src/**/*.js", "src/**/*.jsx"]
 }

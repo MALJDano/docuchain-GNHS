@@ -1,18 +1,8 @@
 {
-  "files": [],
-  "references": [
-    {
-      "path": "./jsconfig.app.json"
-    },
-    {
-      "path": "./jsconfig.node.json"
-    }
-  ],
   "compilerOptions": {
-    // ...
-    "paths": {
-      "@/*": ["./src/*"]
-    }
-    // ...
-  }
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["vite.config.js"]
 }
