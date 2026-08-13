@@ -14,9 +14,9 @@
   "rtl": false,
   "aliases": {
     "components": "src/shared/components",
-    "utils": "src/lib/utils",
+    "utils": "src/shared/lib/tailwind/utils",
     "ui": "src/shared/components/ui",
-    "lib": "src/lib",
+    "lib": "src/shared/lib",
     "hooks": "src/hooks"
   },
   "menuColor": "default",
