@@ -3,6 +3,7 @@ import LoginPage from "./features/account-management/pages/LoginPage";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./shared/lib/tanstack-query/tanstack-query.client";
 import NotFoundPage from "./shared/pages/NotFoundPage";
+import MasterLayout from "./shared/layouts/MasterLayout";
 
 function App() {
   return (
@@ -12,6 +13,9 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
 
         <Route path="*" element={<NotFoundPage />} />
+        <Route element={<MasterLayout />}>
+          <Route path="/home" element={<>asdqwewq</>} />
+        </Route>
       </Routes>
     </QueryClientProvider>
   );

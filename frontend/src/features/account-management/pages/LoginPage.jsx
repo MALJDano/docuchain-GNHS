@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
+// import { z } from "zod";
+// import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/shared/components/ui/button";
@@ -9,24 +9,31 @@ import { Field, FieldLabel, FieldError } from "@/shared/components/ui/field";
 import gulodBg from "@/assets/images/gulodBG.jpg";
 import gulodLogo from "@/assets/images/gulodLogo.png";
 
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useLogin } from "../hooks/useAuth";
+import { toast } from "sonner";
 
-const formSchema = z.object({
-  email: z
-    .string()
-    .min(1, "Email is required")
-    .email("Please enter a valid email"),
+// const formSchema = z.object({
+//   email: z
+//     .string()
+//     .min(1, "Email is required")
+//     .email("Please enter a valid email"),
 
-  password: z.string().min(1, "Password is required"),
-  // .min(8, "Password must be at least 8 characters"),
-});
+//   password: z.string().min(1, "Password is required"),
+//   // .min(8, "Password must be at least 8 characters"),
+// });
 
 export default function Login() {
-  const login = useLogin();
+  const navigate = useNavigate();
+
+  const {
+    mutateAsync: login,
+    isPending: isLoggingIn,
+    isError: isLoginError,
+  } = useLogin();
 
   const form = useForm({
-    resolver: zodResolver(formSchema),
+    // resolver: zodResolver(formSchema),
     defaultValues: {
       email: "",
       password: "",
@@ -34,7 +41,13 @@ export default function Login() {
   });
 
   const onSubmit = async (data) => {
-    await login.mutate(data);
+    try {
+      await login(data);
+      navigate("/home");
+      toast.success("Login Successfully");
+    } catch (error) {
+      console.error(error);
+    }
   };
 
   return (
@@ -65,7 +78,7 @@ export default function Login() {
                 placeholder="Enter your email"
                 className="border-none bg-accent"
                 {...form.register("email")}
-                disabled={login.isPending}
+                disabled={isLoggingIn}
               />
 
               {form.formState.errors.email && (
@@ -84,7 +97,7 @@ export default function Login() {
                 placeholder="Enter your password"
                 className="border-none bg-accent"
                 {...form.register("password")}
-                disabled={login.isPending}
+                disabled={isLoggingIn}
               />
 
               {form.formState.errors.password && (
@@ -94,15 +107,15 @@ export default function Login() {
               )}
             </Field>
 
-            {login.isError && (
+            {isLoginError && (
               <FieldError>
-                {login.error?.response?.data?.message ||
+                {isLoginError?.response?.data?.message ||
                   "Invalid email or password."}
               </FieldError>
             )}
 
             <Button type="submit" className="w-full" disabled={login.isPending}>
-              {login.isPending ? "Logging in..." : "Login"}
+              {isLoggingIn ? "Logging in..." : "Login"}
             </Button>
 
             <div className="text-center text-xs text-muted-foreground">
