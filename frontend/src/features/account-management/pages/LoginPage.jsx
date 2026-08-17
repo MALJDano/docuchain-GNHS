@@ -33,8 +33,8 @@ export default function Login() {
     },
   });
 
-  const onSubmit = (data) => {
-    login.mutate(data);
+  const onSubmit = async (data) => {
+    await login.mutate(data);
   };
 
   return (

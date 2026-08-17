@@ -1,22 +1,20 @@
 import api from "@/shared/lib/axios/api.client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { AxiosError } from "axios";
 
 export const useLogin = () => {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
   return useMutation({
     mutationFn: async (data) => {
-      const res = await api.post(`/api/auth/login`, data);
-      return res;
+      const { data: response } = await api.post("/api/auth/login", data);
+      return response;
     },
+
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: ["me"],
       });
-
-      navigate("/home");
     },
   });
 };
@@ -26,12 +24,13 @@ export const useRequestorLogin = () => {
 
   return useMutation({
     mutationFn: async (data) => {
-      const res = await api.post("/api/requestor/login", data);
-      return res.data;
+      const { data: response } = await api.post("/api/requestor/login", data);
+
+      return response;
     },
 
-    onSuccess: () => {
-      queryClient.invalidateQueries({
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
         queryKey: ["me"],
       });
     },
@@ -39,16 +38,22 @@ export const useRequestorLogin = () => {
 };
 
 export const useVerifyRequestorOtp = () => {
-  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (data) => {
-      const res = await api.post("/api/requestor/verify-otp", data);
-      return res.data;
+      const { data: response } = await api.post(
+        "/api/requestor/verify-otp",
+        data,
+      );
+
+      return response;
     },
 
-    onSuccess: (res) => {
-      navigate("/requestor/dashboard");
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["me"],
+      });
     },
   });
 };
@@ -56,33 +61,36 @@ export const useVerifyRequestorOtp = () => {
 export const useMe = () => {
   return useQuery({
     queryKey: ["me"],
+
     queryFn: async () => {
       try {
         const { data } = await api.get("/api/auth/me");
         return data;
-      } catch (err) {
-        if (err.status === 401) {
+      } catch (error) {
+        if (error instanceof AxiosError && error.response?.status === 401) {
           return null;
         }
-        throw err;
+
+        throw error;
       }
     },
+
     retry: false,
   });
 };
 
 export const useLogout = () => {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
   return useMutation({
-    mutationFn: () => api.post("/api/auth/logout"),
+    mutationFn: async () => {
+      const { data } = await api.post("/api/auth/logout");
+      return data;
+    },
 
     onSuccess: async () => {
       await queryClient.cancelQueries();
       queryClient.clear();
-
-      navigate("/login");
     },
   });
 };
