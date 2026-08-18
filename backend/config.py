@@ -21,7 +21,7 @@ class Config:
 
     JWT_COOKIE_SAMESITE = os.getenv(
         "JWT_COOKIE_SAMESITE",
-        "Lax",
+        "None",
     )
 
     JWT_COOKIE_CSRF_PROTECT = (
