@@ -1,31 +1,41 @@
 import os
+from datetime import timedelta
+
 
 class Config:
-    MONGO_URI = os.getenv("MONGO_URI")
-    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
-    JWT_TOKEN_LOCATION = ["cookies"]
-    JWT_ACCESS_COOKIE_NAME = "access_token"
+    MONGO_URI = os.environ["MONGO_URI"]
+
+    JWT_SECRET_KEY = os.environ["JWT_SECRET_KEY"]
+
+    JWT_TOKEN_LOCATION = ["headers", "cookies"]
+
     JWT_HEADER_NAME = "Authorization"
     JWT_HEADER_TYPE = "Bearer"
 
-    # Development
-    # JWT_COOKIE_SECURE = False
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)
+    JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=30)
 
-    # Production
-    JWT_COOKIE_SECURE = True
+    JWT_COOKIE_SECURE = (
+        os.getenv("JWT_COOKIE_SECURE", "false").lower() == "true"
+    )
 
-    # JWT_COOKIE_SAMESITE = "Lax"
-    JWT_COOKIE_SAMESITE = "None"
+    JWT_COOKIE_SAMESITE = os.getenv(
+        "JWT_COOKIE_SAMESITE",
+        "Lax",
+    )
 
+    JWT_COOKIE_CSRF_PROTECT = (
+        os.getenv("JWT_COOKIE_CSRF_PROTECT", "true").lower() == "true"
+    )
 
-    # Development
-    JWT_COOKIE_CSRF_PROTECT = False
-
-    # Production
-    # JWT_COOKIE_CSRF_PROTECT = True
+    JWT_REFRESH_COOKIE_NAME = "refresh_token"
+    JWT_REFRESH_COOKIE_PATH = "/api/auth"
 
     API_TITLE = "Docuchain API"
     API_VERSION = "v1"
     OPENAPI_VERSION = "3.1.0"
 
-    CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*")
+    CORS_ORIGINS = os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:3000",
+    ).split(",")

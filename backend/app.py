@@ -2,8 +2,14 @@ import os
 
 from apiflask import APIFlask
 from flask_cors import CORS
-from api.users.routes import bp as users_bp
+from flask_jwt_extended import JWTManager
+from werkzeug.exceptions import HTTPException
+
+from api.auth.routes import bp as auth_bp
 from api.requests.routes import bp as requests_bp
+from api.users.routes import bp as users_bp
+from config import Config
+
 
 app = APIFlask(
     __name__,
@@ -11,25 +17,42 @@ app = APIFlask(
     version="1.0.0",
 )
 
+app.config.from_object(Config)
+
+jwt = JWTManager(app)
+
 CORS(
     app,
     supports_credentials=True,
-    origins=[
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "http://localhost:3002",
-        # "https://your-frontend.vercel.app",
-    ]
+    origins=app.config["CORS_ORIGINS"],
 )
 
 app.register_blueprint(users_bp)
 app.register_blueprint(requests_bp)
+app.register_blueprint(auth_bp)
+
+
+@app.errorhandler(ValueError)
+def handle_value_error(e):
+    return {"message": str(e)}, 400
+
+
+@app.errorhandler(HTTPException)
+def handle_http_exception(e):
+    return {"message": e.description}, e.code
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_exception(e):
+    app.logger.exception("Unhandled exception occurred")
+    return {"message": "Internal server error"}, 500
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
 
-# Test commit
-# Test commit 2
-# Test commit 3
-# Test commit 4
+    app.run(
+        host="0.0.0.0",
+        port=port,
+        debug=False,
+    )
