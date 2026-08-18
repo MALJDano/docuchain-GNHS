@@ -18,7 +18,7 @@ app = APIFlask(
 )
 
 app.config.from_object(Config)
-
+print("CORS_ORIGINS:", app.config["CORS_ORIGINS"])
 jwt = JWTManager(app)
 
 CORS(
