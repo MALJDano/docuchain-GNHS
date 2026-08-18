@@ -35,7 +35,11 @@ class Config:
     API_VERSION = "v1"
     OPENAPI_VERSION = "3.1.0"
 
-    CORS_ORIGINS = os.getenv(
+    CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
         "CORS_ORIGINS",
         "http://localhost:5173",
     ).split(",")
+    if origin.strip()
+]

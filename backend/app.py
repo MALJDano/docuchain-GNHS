@@ -23,8 +23,12 @@ jwt = JWTManager(app)
 
 CORS(
     app,
-    supports_credentials=True,
-    origins=app.config["CORS_ORIGINS"],
+    resources={
+        r"/api/*": {
+            "origins": app.config["CORS_ORIGINS"],
+            "supports_credentials": True,
+        }
+    },
 )
 
 app.register_blueprint(users_bp)
