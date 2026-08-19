@@ -21,45 +21,6 @@ export const useLogin = () => {
   });
 };
 
-export const useRequestorLogin = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (data) => {
-      const { data: response } = await api.post("/api/requestor/login", data);
-
-      return response;
-    },
-
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: ["me"],
-      });
-    },
-  });
-};
-
-export const useVerifyRequestorOtp = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (data) => {
-      const { data: response } = await api.post(
-        "/api/requestor/verify-otp",
-        data,
-      );
-
-      return response;
-    },
-
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: ["me"],
-      });
-    },
-  });
-};
-
 export const useMe = () => {
   return useQuery({
     queryKey: ["me"],
