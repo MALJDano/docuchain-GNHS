@@ -8,12 +8,16 @@ const MasterLayout = () => {
       link: "/home",
     },
     {
-      name: "Request",
-      link: "/request",
+      name: "Accounts",
+      link: "/accounts",
     },
     {
-      name: "Document",
-      link: "/document",
+      name: "Requests",
+      link: "/requests",
+    },
+    {
+      name: "Documents",
+      link: "/documents",
     },
     {
       name: "Profile",
@@ -22,7 +26,7 @@ const MasterLayout = () => {
   ];
 
   return (
-    <div>
+    <div className="h-screen">
       {/* TOPBAR */}
       <header className="topbar">
         <div className="bg-[#006b5f] px-6 h-16 flex">
@@ -36,7 +40,7 @@ const MasterLayout = () => {
           </div>
         </div>
       </header>
-      <div className="flex">
+      <div className="flex h-[calc(100%-64px)] bg-red-200">
         <div className="flex flex-col bg-[#ceecc9] h-[calc(100vh-64px)] p-5">
           <div className="bg-[#e9f7e7] w-fit p-4 gap-3 flex flex-col h-f rounded-md">
             {menus.map((menu) => (
@@ -57,7 +61,7 @@ const MasterLayout = () => {
           </div>
         </div>
         {/* CONTENT */}
-        <section className="">
+        <section className="p-6 bg-[#f6f3ea] w-full h-full overflow-y-scroll">
           <Outlet />
         </section>
       </div>

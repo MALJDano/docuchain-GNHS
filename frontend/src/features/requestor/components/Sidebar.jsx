@@ -1,5 +1,6 @@
 import {
   FilesIcon,
+  FolderCheckIcon,
   LayoutDashboard,
   LogOutIcon,
   PlusCircleIcon,
@@ -47,6 +48,15 @@ const Sidebar = () => {
           >
             <PlusCircleIcon />
             New Request
+          </NavLink>
+          <NavLink
+            to="/requestor/documents"
+            className={({ isActive }) =>
+              `flex gap-4 items-center px-4 py-2 rounded-md ${isActive ? "bg-primary text-white" : "hover:bg-green-500/20"}`
+            }
+          >
+            <FolderCheckIcon />
+            Documents
           </NavLink>
         </div>
       </div>

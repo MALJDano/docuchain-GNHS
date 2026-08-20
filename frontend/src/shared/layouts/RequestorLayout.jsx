@@ -27,7 +27,7 @@ const RequestorLayout = () => {
                 <img src="https://placehold.net/avatar-4.png" alt="Profile" />
               </div>
 
-              <span className="text-sm font-bold">exmaple@gmail.com</span>
+              <span className="text-sm font-bold">example@gmail.com</span>
             </div>
 
             <div className="ml-auto">

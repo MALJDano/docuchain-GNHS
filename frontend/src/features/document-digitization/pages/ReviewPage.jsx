@@ -1,0 +1,503 @@
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Edit3,
+  FileText,
+  X,
+  XCircle,
+} from "lucide-react";
+
+import { Badge } from "@/shared/components/ui/badge";
+import { Button } from "@/shared/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/shared/components/ui/card";
+import { Input } from "@/shared/components/ui/input";
+import { Separator } from "@/shared/components/ui/separator";
+
+const ReviewPage = () => {
+  const navigate = useNavigate();
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [reviewStatus, setReviewStatus] = useState(null);
+
+  const originalData = {
+    name: "Maria Santos",
+    lrn: "987654321098",
+    birthDate: "March 15, 2008",
+    sex: "Female",
+    school: "Dasmarinas National High School",
+    schoolYear: "2025-2026",
+    gradeLevel: "Grade 10",
+  };
+
+  const [digitizedData, setDigitizedData] = useState({
+    name: "Maria Santos",
+    lrn: "987654321098",
+    birthDate: "March 15, 2008",
+    sex: "Female",
+    school: "Dasmariñas National High School",
+    schoolYear: "2025-2026",
+    gradeLevel: "Grade 10",
+  });
+
+  const [editedData, setEditedData] = useState(digitizedData);
+
+  const handleEdit = () => {
+    setEditedData(digitizedData);
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setEditedData(digitizedData);
+    setIsEditing(false);
+  };
+
+  const handleSaveChanges = () => {
+    setDigitizedData(editedData);
+    setIsEditing(false);
+  };
+
+  const handleChange = (field, value) => {
+    setEditedData((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
+
+  const handleApprove = () => {
+    setReviewStatus("approved");
+  };
+
+  const handleReject = () => {
+    setReviewStatus("rejected");
+  };
+
+  const fields = [
+    {
+      key: "name",
+      label: "Student Name",
+    },
+    {
+      key: "lrn",
+      label: "LRN",
+    },
+    {
+      key: "birthDate",
+      label: "Birth Date",
+    },
+    {
+      key: "sex",
+      label: "Sex",
+    },
+    {
+      key: "school",
+      label: "School",
+    },
+    {
+      key: "schoolYear",
+      label: "School Year",
+    },
+    {
+      key: "gradeLevel",
+      label: "Grade Level",
+    },
+  ];
+
+  const isDifferent = (field) => {
+    return originalData[field] !== digitizedData[field];
+  };
+
+  if (reviewStatus) {
+    const isApproved = reviewStatus === "approved";
+
+    return (
+      <div className="flex min-h-125 items-center justify-center">
+        <Card className="w-full max-w-lg">
+          <CardContent className="flex flex-col items-center px-6 py-12 text-center">
+            <div
+              className={`mb-5 flex size-16 items-center justify-center rounded-full ${
+                isApproved
+                  ? "bg-green-100 text-green-700"
+                  : "bg-red-100 text-red-700"
+              }`}
+            >
+              {isApproved ? (
+                <CheckCircle2 className="size-8" />
+              ) : (
+                <XCircle className="size-8" />
+              )}
+            </div>
+
+            <h2 className="text-xl font-semibold">
+              {isApproved ? "Request Approved" : "Request Rejected"}
+            </h2>
+
+            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+              {isApproved
+                ? "The digitized Form 137 data has been reviewed and approved successfully."
+                : "The Form 137 request has been rejected. The request can be reviewed again if necessary."}
+            </p>
+
+            <Button className="mt-6" onClick={() => navigate("/requests")}>
+              Back to Requests
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="space-y-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate(-1)}
+          className="-ml-2 text-muted-foreground hover:text-primary"
+        >
+          <ArrowLeft className="mr-2 size-4" />
+          Back to Upload
+        </Button>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-xl font-semibold tracking-tight">
+            Review Form 137
+          </h1>
+
+          <Badge
+            variant="secondary"
+            className="bg-blue-100 text-blue-700 hover:bg-blue-100"
+          >
+            Processing
+          </Badge>
+        </div>
+
+        <p className="text-sm text-muted-foreground">
+          Review the digitized information against the original Form 137 before
+          approving the request.
+        </p>
+      </div>
+
+      {/* Request Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Request Information</CardTitle>
+
+          <CardDescription>
+            Information associated with this Form 137 request.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Requestor
+              </p>
+
+              <p className="font-semibold">Maria Santos</p>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                LRN
+              </p>
+
+              <p className="font-semibold">987654321098</p>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Academic Year
+              </p>
+
+              <p className="font-semibold">2025-2026</p>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Request ID
+              </p>
+
+              <p className="font-semibold">REQ-2026-00124</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Review Section */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        {/* Original Document */}
+        <Card className="overflow-hidden">
+          <CardHeader>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <CardTitle className="text-base">Original Form 137</CardTitle>
+
+                <CardDescription>
+                  Uploaded document for verification.
+                </CardDescription>
+              </div>
+
+              <Badge variant="outline">Original</Badge>
+            </div>
+          </CardHeader>
+
+          <CardContent>
+            <div className="flex min-h-130 items-center justify-center rounded-xl border bg-muted/20 p-6">
+              <div className="w-full max-w-md rounded-lg border bg-background p-6 shadow-sm">
+                <div className="mb-5 border-b pb-4 text-center">
+                  <p className="text-xs font-semibold uppercase tracking-wide">
+                    Department of Education
+                  </p>
+
+                  <p className="mt-1 text-lg font-bold">FORM 137</p>
+
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Learner's Permanent Academic Record
+                  </p>
+                </div>
+
+                <div className="space-y-4 text-sm">
+                  <div>
+                    <p className="text-[10px] font-medium uppercase text-muted-foreground">
+                      Name
+                    </p>
+
+                    <p className="border-b py-1 font-medium">Maria Santos</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-[10px] font-medium uppercase text-muted-foreground">
+                        LRN
+                      </p>
+
+                      <p className="border-b py-1 font-medium">987654321098</p>
+                    </div>
+
+                    <div>
+                      <p className="text-[10px] font-medium uppercase text-muted-foreground">
+                        Sex
+                      </p>
+
+                      <p className="border-b py-1 font-medium">Female</p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-[10px] font-medium uppercase text-muted-foreground">
+                      Birth Date
+                    </p>
+
+                    <p className="border-b py-1 font-medium">March 15, 2008</p>
+                  </div>
+
+                  <div>
+                    <p className="text-[10px] font-medium uppercase text-muted-foreground">
+                      School
+                    </p>
+
+                    <p className="border-b py-1 font-medium">
+                      Dasmarinas National High School
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-[10px] font-medium uppercase text-muted-foreground">
+                        School Year
+                      </p>
+
+                      <p className="border-b py-1 font-medium">2025-2026</p>
+                    </div>
+
+                    <div>
+                      <p className="text-[10px] font-medium uppercase text-muted-foreground">
+                        Grade Level
+                      </p>
+
+                      <p className="border-b py-1 font-medium">Grade 10</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-8 flex items-center justify-center">
+                  <div className="flex size-16 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <FileText className="size-7" />
+                  </div>
+                </div>
+
+                <p className="mt-3 text-center text-xs text-muted-foreground">
+                  Form 137 document preview
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Digitized Data */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <CardTitle className="text-base">Digitized Data</CardTitle>
+
+                <CardDescription>
+                  Review and correct the information extracted from the
+                  document.
+                </CardDescription>
+              </div>
+
+              {!isEditing && (
+                <Button variant="outline" size="sm" onClick={handleEdit}>
+                  <Edit3 className="mr-2 size-4" />
+                  Edit Data
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+
+          <CardContent className="space-y-5">
+            {!isEditing && (
+              <div className="rounded-lg border bg-muted/20 px-4 py-3">
+                <p className="text-xs text-muted-foreground">
+                  Fields highlighted in yellow differ from the original
+                  document.
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-5">
+              {fields.map((field) => {
+                const different = isDifferent(field.key);
+
+                return (
+                  <div key={field.key} className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={field.key}
+                        className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
+                      >
+                        {field.label}
+                      </label>
+
+                      {!isEditing && different && (
+                        <Badge
+                          variant="secondary"
+                          className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100"
+                        >
+                          Difference
+                        </Badge>
+                      )}
+                    </div>
+
+                    {isEditing ? (
+                      <Input
+                        id={field.key}
+                        value={editedData[field.key]}
+                        onChange={(event) =>
+                          handleChange(field.key, event.target.value)
+                        }
+                      />
+                    ) : (
+                      <div
+                        className={`rounded-md border px-3 py-2.5 text-sm font-medium ${
+                          different
+                            ? "border-yellow-300 bg-yellow-50"
+                            : "bg-background"
+                        }`}
+                      >
+                        {digitizedData[field.key]}
+                      </div>
+                    )}
+
+                    {!isEditing && different && (
+                      <p className="text-xs text-muted-foreground">
+                        Original:{" "}
+                        <span className="font-medium text-foreground">
+                          {originalData[field.key]}
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {isEditing && (
+              <>
+                <Separator />
+
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleCancelEdit}
+                  >
+                    <X className="mr-2 size-4" />
+                    Cancel
+                  </Button>
+
+                  <Button type="button" onClick={handleSaveChanges}>
+                    <Check className="mr-2 size-4" />
+                    Save Changes
+                  </Button>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Review Actions */}
+      {!isEditing && (
+        <Card>
+          <CardContent className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-semibold">Ready to finalize this request?</p>
+
+              <p className="mt-1 text-sm text-muted-foreground">
+                Make sure the digitized information matches the original
+                document before approving.
+              </p>
+            </div>
+
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleReject}
+                className="text-destructive hover:bg-destructive/5 hover:text-destructive"
+              >
+                <XCircle className="mr-2 size-4" />
+                Reject
+              </Button>
+
+              <Button
+                type="button"
+                onClick={handleApprove}
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <CheckCircle2 className="mr-2 size-4" />
+                Approve
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+};
+
+export default ReviewPage;

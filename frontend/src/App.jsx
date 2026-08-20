@@ -11,6 +11,13 @@ import RequestorLogin from "./features/requestor/pages/RequestorLoginPage";
 import ErrorBoundary from "./shared/components/custom/ErrorBoundary";
 import RequestsPage from "./features/requestor/pages/RequestsPage";
 import RequestDetailsPage from "./features/requestor/pages/RequestDetailsPage";
+import Dashboard from "./features/dashboard/pages/DashboardPage";
+import Requests from "./features/request-management/pages/RequestsPage";
+import RequestDetails from "./features/request-management/pages/RequestDetails";
+import UploadPage from "./features/document-digitization/pages/UploadPage";
+import ReviewPage from "./features/document-digitization/pages/ReviewPage";
+import DocumentsPage from "./features/document-viewer/pages/DocumentsPage";
+import AccountsPage from "./features/account-management/pages/AccountsPage";
 
 function App() {
   return (
@@ -24,7 +31,15 @@ function App() {
 
           {/* Admin */}
           <Route element={<MasterLayout />}>
-            <Route path="/home" element={<>asdqwewq</>} />
+            <Route path="/home" element={<Dashboard />} />
+            <Route path="/accounts" element={<AccountsPage />} />
+            <Route path="/requests">
+              <Route index element={<Requests />} />
+              <Route path=":id" element={<RequestDetails />} />
+              <Route path=":id/upload" element={<UploadPage />} />
+              <Route path=":id/review" element={<ReviewPage />} />
+            </Route>
+            <Route path="/documents" element={<DocumentsPage />} />
           </Route>
 
           {/* Requestor */}
@@ -36,6 +51,7 @@ function App() {
               <Route path=":requestId" element={<RequestDetailsPage />} />
             </Route>
             <Route path="new-request" element={<NewRequestPage />} />
+            <Route path="documents" element={<>Approved Documents Page</>} />
           </Route>
 
           {/* Not Found Page */}
