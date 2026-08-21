@@ -56,8 +56,8 @@ const Requests = () => {
 
   return (
     <div className="space-y-4">
-      <div>
-        <span className="text-lg font-semibold">Request Management</span>
+      <div className="flex flex-col space-y-2">
+        <span className="text-xl font-semibold">Request Management</span>
         <p className="text-slate-800 text-sm">
           Monitor and validate document issuance requests from requestors.
         </p>

@@ -63,7 +63,7 @@ function RequestsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="space-y-4 md:flex md:space-y-0 justify-between items-center gap-4">
         <div className="flex flex-col gap-1">
           <span className="text-3xl font-semibold">Requests</span>
           <span className="text-slate-600">
@@ -71,7 +71,7 @@ function RequestsPage() {
           </span>
         </div>
         <button
-          className="bg-primary h-fit w-fit px-10 py-3 text-white font-bold rounded-lg cursor-pointer"
+          className="bg-primary h-fit w-fit min-w-fit px-10 py-3 text-white font-bold rounded-lg cursor-pointer"
           onClick={() => {
             navigate("/requestor/new-request");
           }}

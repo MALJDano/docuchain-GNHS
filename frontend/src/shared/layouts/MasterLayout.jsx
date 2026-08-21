@@ -1,69 +1,205 @@
 import { Link, NavLink, Outlet } from "react-router";
+import {
+  LayoutDashboard,
+  Users,
+  ClipboardList,
+  FileText,
+  UserCircle,
+  LogOut,
+  ChevronRight,
+  Menu,
+} from "lucide-react";
+
 import gulodLogo from "src/assets/images/gulodLogo.png";
+import { Separator } from "@/shared/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/shared/components/ui/sheet";
+import { Button } from "@/shared/components/ui/button";
+
+const menus = [
+  {
+    name: "Dashboard",
+    link: "/home",
+    icon: LayoutDashboard,
+  },
+  {
+    name: "Accounts",
+    link: "/accounts",
+    icon: Users,
+  },
+  {
+    name: "Requests",
+    link: "/requests",
+    icon: ClipboardList,
+  },
+  {
+    name: "Documents",
+    link: "/documents",
+    icon: FileText,
+  },
+  {
+    name: "Profile",
+    link: "/profile",
+    icon: UserCircle,
+  },
+];
+
+const Navigation = ({ onNavigate }) => {
+  return (
+    <nav className="space-y-1 w-full">
+      {menus.map((menu) => {
+        const Icon = menu.icon;
+
+        return (
+          <NavLink
+            key={menu.link}
+            to={menu.link}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              `group flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200 w-full ${
+                isActive
+                  ? "bg-[#2f9f63] text-white shadow-sm"
+                  : "text-[#285c4b] hover:bg-[#e9f7e7] hover:text-[#006b5f]"
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Icon
+                  size={20}
+                  strokeWidth={isActive ? 2.5 : 2}
+                  className={
+                    isActive
+                      ? "text-white"
+                      : "text-[#4f8064] group-hover:text-[#006b5f]"
+                  }
+                />
+
+                <span className="font-semibold flex-1">{menu.name}</span>
+
+                {isActive && (
+                  <ChevronRight size={17} className="text-white/80" />
+                )}
+              </>
+            )}
+          </NavLink>
+        );
+      })}
+    </nav>
+  );
+};
+
+const SidebarContent = ({ onNavigate }) => {
+  return (
+    <div className="flex flex-col h-full w-full">
+      {/* Navigation */}
+      <div className="flex-1 overflow-y-auto w-full">
+        <div className="px-3 mb-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#52745e]">
+            Navigation
+          </p>
+        </div>
+
+        <Navigation onNavigate={onNavigate} />
+      </div>
+
+      {/* Footer */}
+      <div className="pt-4">
+        <Separator className="mb-4 bg-[#afd3aa]" />
+
+        <Link
+          to="/"
+          onClick={onNavigate}
+          className="group flex items-center gap-3 px-3 py-3 rounded-lg text-[#285c4b] hover:bg-[#e9f7e7] hover:text-red-600 transition-all duration-200"
+        >
+          <LogOut
+            size={20}
+            className="text-[#52745e] group-hover:text-red-500"
+          />
+
+          <span className="font-semibold">Sign out</span>
+        </Link>
+      </div>
+    </div>
+  );
+};
 
 const MasterLayout = () => {
-  const menus = [
-    {
-      name: "Dashboard",
-      link: "/home",
-    },
-    {
-      name: "Accounts",
-      link: "/accounts",
-    },
-    {
-      name: "Requests",
-      link: "/requests",
-    },
-    {
-      name: "Documents",
-      link: "/documents",
-    },
-    {
-      name: "Profile",
-      link: "/profile",
-    },
-  ];
-
   return (
-    <div className="h-screen">
+    <div className="h-screen overflow-hidden bg-[#f6f3ea]">
       {/* TOPBAR */}
-      <header className="topbar">
-        <div className="bg-[#006b5f] px-6 h-16 flex">
-          <div className="flex items-center gap-3">
-            <div className="size-10">
-              <img src={gulodLogo} alt="Logo" className="logo" />
+      <header className="h-16 bg-[#006b5f] shadow-md relative z-40">
+        <div className="h-full px-4 md:px-6 flex items-center justify-between">
+          {/* Logo */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="size-10 shrink-0 rounded-lg bg-white/10 p-1.5 flex items-center justify-center">
+              <img
+                src={gulodLogo}
+                alt="Gulod National Highschool Logo"
+                className="w-full h-full object-contain"
+              />
             </div>
-            <span className="font-bold text-white tracking-wide">
+
+            <span className="font-bold text-white tracking-wide leading-tight truncate">
               Gulod National Highschool
             </span>
           </div>
+
+          {/* MOBILE MENU */}
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="lg:hidden text-white hover:bg-white/10 hover:text-white"
+              >
+                <Menu size={24} />
+                <span className="sr-only">Open navigation menu</span>
+              </Button>
+            </SheetTrigger>
+
+            <SheetContent
+              side="left"
+              className="w-72 bg-[#ceecc9] border-[#b7dcb2] p-4"
+            >
+              <SheetHeader className="mb-5">
+                <SheetTitle className="flex items-center gap-3 text-[#285c4b]">
+                  <div className="size-9 rounded-lg bg-white/50 p-1.5 flex items-center justify-center">
+                    <img
+                      src={gulodLogo}
+                      alt=""
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+
+                  <span className="text-sm font-bold">
+                    Gulod National Highschool
+                  </span>
+                </SheetTitle>
+              </SheetHeader>
+
+              <SidebarContent />
+            </SheetContent>
+          </Sheet>
         </div>
       </header>
-      <div className="flex h-[calc(100%-64px)] bg-red-200">
-        <div className="flex flex-col bg-[#ceecc9] h-[calc(100vh-64px)] p-5">
-          <div className="bg-[#e9f7e7] w-fit p-4 gap-3 flex flex-col h-f rounded-md">
-            {menus.map((menu) => (
-              <NavLink
-                to={menu.link}
-                className={({ isActive }) =>
-                  `rounded-md ${isActive ? "bg-[#2f9f63] text-white" : "bg-[#a9cfb3] text-[#004d41]"}`
-                }
-              >
-                <div className=" font-semibold  w-50 text-center p-3 ">
-                  {menu.name}
-                </div>
-              </NavLink>
-            ))}
-          </div>
-          <div className="mt-auto text-center text-lg font-semibold text-[#004d41]">
-            <Link to="/">Sign out</Link>
-          </div>
-        </div>
+
+      {/* BODY */}
+      <div className="flex h-[calc(100vh-64px)]">
+        {/* DESKTOP SIDEBAR */}
+        <aside className="hidden lg:flex w-64 shrink-0 bg-[#ceecc9] border-r border-[#b7dcb2] p-4">
+          <SidebarContent />
+        </aside>
+
         {/* CONTENT */}
-        <section className="p-6 bg-[#f6f3ea] w-full h-full overflow-y-scroll">
+        <main className="flex-1 min-w-0 p-4 md:p-6 bg-[#f6f3ea] overflow-y-auto">
           <Outlet />
-        </section>
+        </main>
       </div>
     </div>
   );

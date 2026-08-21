@@ -40,6 +40,7 @@ function App() {
               <Route path=":id/review" element={<ReviewPage />} />
             </Route>
             <Route path="/documents" element={<DocumentsPage />} />
+            <Route path="/profile" element={<>Profile Page</>} />
           </Route>
 
           {/* Requestor */}
