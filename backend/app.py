@@ -36,6 +36,21 @@ app.register_blueprint(requests_bp)
 app.register_blueprint(auth_bp)
 
 
+@app.get("/api")
+def list_routes():
+    routes = []
+    for rule in app.url_map.iter_rules():
+        methods = sorted(rule.methods - {"HEAD", "OPTIONS"})
+        if methods:
+            routes.append({
+                "path": rule.rule,
+                "methods": methods,
+                "endpoint": rule.endpoint,
+            })
+
+    return {"routes": sorted(routes, key=lambda route: route["path"])}
+
+
 @app.errorhandler(ValueError)
 def handle_value_error(e):
     return {"message": str(e)}, 400
@@ -53,10 +68,10 @@ def handle_unexpected_exception(e):
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
+    port = int(os.environ.get("PORT", 5001))
 
     app.run(
         host="0.0.0.0",
-        port=port,
-        debug=False,
+        port=5001,
+        debug=True,
     )

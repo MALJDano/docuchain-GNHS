@@ -1,7 +1,7 @@
 from apiflask import APIBlueprint
 
 from api.users import service
-from api.users.schema import GetUserOut
+from api.users.schema import CreateUserIn, EditUserIn, GetUserOut
 
 
 bp = APIBlueprint(
@@ -14,4 +14,29 @@ bp = APIBlueprint(
 @bp.output(GetUserOut(many=True))
 def get_all_users():
     return service.get_users()
+
+
+@bp.post("/create")
+@bp.input(CreateUserIn)
+@bp.output(GetUserOut, status_code=201)
+def create_user(json_data):
+    return service.create_user(
+        email=json_data["email"],
+        password=json_data["password"],
+        confirm_password=json_data["confirm_password"],
+        role=json_data["role"],
+    )
+
+
+@bp.patch("/edit")
+@bp.input(EditUserIn)
+@bp.output(GetUserOut)
+def edit_user(json_data):
+    return service.edit_user(
+        email=json_data["email"],
+        password=json_data.get("password"),
+        confirm_password=json_data.get("confirm_password"),
+        role=json_data.get("role"),
+        is_active=json_data.get("is_active"),
+    )
 
