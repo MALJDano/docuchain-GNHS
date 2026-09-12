@@ -1,0 +1,37 @@
+{
+    "general_average": {
+        "coordinates": [0.79, 0.175, 0.86, 0.20],
+        "type": "handwritten",
+        "unit": "fraction"
+    },
+    "district": {
+        "coordinates": [0.55, 0.13, 0.65, 0.15],
+        "type": "printed",
+        "unit": "fraction",
+        "ocr_psm": 7
+    },
+    "division": {
+        "coordinates": [0.55, 0.175, 0.68, 0.195],
+        "type": "printed",
+        "unit": "fraction",
+        "ocr_psm": 7
+    },
+    "school_year": {
+        "coordinates": [0.68, 0.175, 0.78, 0.195],
+        "type": "handwritten",
+        "unit": "fraction"
+    },
+    "student_name": {
+        "coordinates": [0.08, 0.135, 0.35, 0.155],
+        "type": "handwritten",
+        "unit": "fraction"
+    },
+    "lrn": {
+        "coordinates": [0.13, 0.09, 0.30, 0.105],
+        "type": "handwritten",
+        "unit": "fraction"
+    }
+}
+
+
+

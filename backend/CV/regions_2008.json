@@ -1,0 +1,26 @@
+{
+    "_fixed_rotation": 0,
+    "_raw_aspect": "portrait",
+    "_reference_image": "IMG_0980.HEIC",
+    "student_name": {
+        "coordinates": [
+            0.178,
+            0.213,
+            0.4,
+            0.227
+        ],
+        "type": "handwritten",
+        "unit": "fraction"
+    },
+    "school_year": {
+        "coordinates": [
+            0.28,
+            0.265,
+            0.46,
+            0.283
+        ],
+        "type": "handwritten",
+        "unit": "fraction",
+        "_note": "This template has MULTIPLE S/Y blocks on one page (one per school year of records). These coordinates target the FIRST one only. district, lrn, and division do not exist on this template at all - it's a different form ('Secondary Student Permanent Record') than the DepEd Form 137-A used by the other versions. general_average also does not exist as a single filled field - there's an 'Ave.' label near the top but it was blank on the sample checked; this template instead has a per-subject 'Final Rating' inside each year's table, with no single overall average value."
+    }
+}

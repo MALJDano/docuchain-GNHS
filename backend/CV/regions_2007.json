@@ -1,0 +1,58 @@
+{
+    "_fixed_rotation": 270,
+    "_raw_aspect": "portrait",
+    "_reference_image": "IMG_0961.HEIC",
+    "general_average": {
+        "coordinates": [
+            0.831,
+            0.5495,
+            0.8885,
+            0.5615
+        ],
+        "type": "handwritten",
+        "unit": "fraction",
+        "_note": "Handwritten, circled in red pen. TrOCR reads '1983-30' (true value 83.20) - correct digits, but completed into a year-like pattern. Same language-model prior issue as 1983. Tesseract also fails here (reads '2.'). Needs fine-tuning."
+    },
+    "district": {
+        "coordinates": [
+            0.55,
+            0.13,
+            0.65,
+            0.15
+        ],
+        "type": "printed",
+        "unit": "fraction",
+        "ocr_psm": 7
+    },
+    "division": {
+        "coordinates": [
+            0.5,
+            0.175,
+            0.65,
+            0.195
+        ],
+        "type": "printed",
+        "unit": "fraction",
+        "ocr_psm": 7
+    },
+    "school_year": {
+        "coordinates": [
+            0.65,
+            0.19,
+            0.78,
+            0.21
+        ],
+        "type": "handwritten",
+        "unit": "fraction"
+    },
+    "student_name": {
+        "coordinates": [
+            0.196,
+            0.145,
+            0.45,
+            0.16
+        ],
+        "type": "handwritten",
+        "unit": "fraction"
+    }
+}
