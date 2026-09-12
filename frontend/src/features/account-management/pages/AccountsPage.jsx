@@ -600,6 +600,7 @@ const AccountsPage = () => {
                           size="icon"
                           onClick={() => setDeletingAccount(account)}
                           className="text-destructive hover:bg-destructive/5 hover:text-destructive"
+                          disabled
                         >
                           <Trash2 className="size-4" />
                         </Button>
