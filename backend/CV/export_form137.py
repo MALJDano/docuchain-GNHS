@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""
+Form 137 JSON Exporter
+========================
+Runs the extraction pipeline and emits the project's target JSON schema:
+
+    {
+      "student_name": "...",
+      "lrn": "...",
+      "school": "...",
+      "grade_level": "...",
+      "school_year": "...",
+      "general_average": "...",
+      "subjects": [ {"name": "...", "grade": "..."} ]
+    }
+
+WHAT IS AND ISN'T POPULATED (be aware before trusting output):
+  - student_name, lrn, school_year, general_average
+        Extracted, where the template has the field and a region is
+        calibrated for it.
+  - school, grade_level
+        NOT calibrated on any template yet. They appear in the output as
+        "" so the schema shape is stable, but nothing fills them until
+        regions are defined. Add them to regions_<year>.json and they'll
+        populate automatically - no code change needed.
+  - subjects
+        NOT implemented. Populating it needs grade-table cell detection
+        (detect ruling lines -> split cells -> OCR each), which is a
+        separate piece of work from single-field ROI extraction. Emitted
+        as [] rather than omitted, so downstream consumers can rely on
+        the key existing.
+
+Fields the template genuinely lacks (e.g. 2008 has no LRN) are also ""
+- an empty string here means "not extracted", not "blank on the form".
+Check the companion *_detail.json for per-field status if you need to
+tell those cases apart.
+
+Usage:
+    python export_form137.py images\\2015 -r regions_2015.json -o json_out
+    python export_form137.py images\\2015 -r regions_2015.json -o json_out --enable-hwr
+"""
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from form137_ocr import (
+    load_regions, find_images, process_image, HEIC_SUPPORTED,
+)
+
+# Keys in the target schema that come from a single ROI, mapped to the
+# field name used in regions_<year>.json.
+SIMPLE_FIELDS = {
+    "student_name": "student_name",
+    "lrn": "lrn",
+    "school": "school",
+    "grade_level": "grade_level",
+    "school_year": "school_year",
+    "general_average": "general_average",
+}
+
+
+def to_target_schema(result: dict) -> dict:
+    """Reshape the pipeline's per-field output into the target schema."""
+    fields = result.get("fields", {})
+    out = {}
+    for schema_key, region_name in SIMPLE_FIELDS.items():
+        entry = fields.get(region_name)
+        out[schema_key] = entry.get("value", "") if entry else ""
+
+    # Not implemented - see module docstring. Emitted so the key is always
+    # present rather than silently missing.
+    out["subjects"] = []
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Export Form 137 extraction results as target-schema JSON."
+    )
+    parser.add_argument("input_dir", metavar="INPUT",
+                         help="Folder of form images, OR a single image file")
+    parser.add_argument("-r", "--regions", required=True, help="Regions JSON for this template")
+    parser.add_argument("-o", "--output-dir", required=True, help="Where to write JSON files")
+    parser.add_argument("--enable-hwr", action="store_true",
+                         help="Enable TrOCR for handwritten fields (needs torch/transformers)")
+    parser.add_argument("--hwr-model", default="microsoft/trocr-base-handwritten")
+    parser.add_argument("--psm", type=int, default=6)
+    parser.add_argument("--reference-dir", default=None,
+                         help="Folder to search for the regions file's _reference_image "
+                              "(it may have template subfolders). Needed when processing "
+                              "a curated image folder that doesn't itself contain the "
+                              "reference photos - without it alignment silently skips.")
+    parser.add_argument("--detail", action="store_true",
+                         help="Also write <name>_detail.json with per-field confidence "
+                              "and status, so you can tell 'not extracted' apart from "
+                              "'blank on the form'.")
+    parser.add_argument("--combined", action="store_true",
+                         help="Also write all_records.json containing every image's "
+                              "record in one array.")
+    args = parser.parse_args()
+
+    if not os.path.isfile(args.regions):
+        print(f"Error: regions file '{args.regions}' not found.")
+        sys.exit(1)
+    if not HEIC_SUPPORTED:
+        print("Note: pillow-heif not installed, .HEIC files will fail to load.\n")
+
+    # Accept either a folder or a single image file, so you can process
+    # just the documents you care about instead of every re-shoot in a
+    # template folder.
+    if os.path.isfile(args.input_dir):
+        images = [args.input_dir]
+    elif os.path.isdir(args.input_dir):
+        images = find_images(args.input_dir)
+    else:
+        print(f"Error: '{args.input_dir}' is not a valid file or directory.")
+        sys.exit(1)
+
+    regions = load_regions(args.regions)
+    if not images:
+        print(f"No images found in: {args.input_dir}")
+        sys.exit(1)
+
+    os.makedirs(args.output_dir, exist_ok=True)
+
+    # Warn once about schema keys this template can't fill, so an empty
+    # value in the output isn't mistaken for an extraction failure.
+    missing = [k for k, v in SIMPLE_FIELDS.items() if v not in regions]
+    if missing:
+        print(f"Note: no region defined for {', '.join(missing)} in "
+              f"{os.path.basename(args.regions)} - these will be empty.\n")
+
+    all_records = []
+    for path in images:
+        stem = Path(path).stem
+        print(f"--- {os.path.basename(path)} ---")
+        try:
+            result = process_image(
+                path, regions, regions_path=args.regions, default_psm=args.psm,
+                enable_hwr=args.enable_hwr, hwr_model=args.hwr_model,
+                reference_dir=args.reference_dir,
+            )
+        except Exception as e:
+            print(f"  ERROR: {e}")
+            continue
+
+        record = to_target_schema(result)
+        all_records.append({"source_image": os.path.basename(path), **record})
+
+        out_path = os.path.join(args.output_dir, f"{stem}.json")
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(record, f, indent=4, ensure_ascii=False)
+
+        filled = [k for k, v in record.items() if v and k != "subjects"]
+        print(f"  extracted: {', '.join(filled) if filled else '(nothing)'}")
+        print(f"  saved -> {out_path}")
+
+        if args.detail:
+            detail_path = os.path.join(args.output_dir, f"{stem}_detail.json")
+            with open(detail_path, "w", encoding="utf-8") as f:
+                json.dump(result, f, indent=4, ensure_ascii=False)
+
+    if args.combined and all_records:
+        combined_path = os.path.join(args.output_dir, "all_records.json")
+        # Merge with any existing records so running this once per template
+        # accumulates into one array, rather than the last run overwriting
+        # the others. Keyed on source_image so re-running an image updates
+        # its entry instead of duplicating it.
+        existing = []
+        if os.path.isfile(combined_path):
+            try:
+                with open(combined_path, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, list):
+                    existing = loaded
+            except (json.JSONDecodeError, OSError):
+                print(f"  (could not read existing {combined_path}, starting fresh)")
+
+        by_source = {r.get("source_image"): r for r in existing if isinstance(r, dict)}
+        for rec in all_records:
+            by_source[rec["source_image"]] = rec
+        merged = sorted(by_source.values(), key=lambda r: r.get("source_image") or "")
+
+        with open(combined_path, "w", encoding="utf-8") as f:
+            json.dump(merged, f, indent=4, ensure_ascii=False)
+        print(f"\nCombined -> {combined_path} ({len(merged)} record(s) total)")
+
+    print(f"\nDone. {len(all_records)} record(s) written to {args.output_dir}")
+
+
+if __name__ == "__main__":
+    main()
