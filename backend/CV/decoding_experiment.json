@@ -1,0 +1,137 @@
+[
+  {
+    "image": "IMG_0958",
+    "field": "general_average",
+    "expected": "82",
+    "config": "baseline",
+    "raw": "82.",
+    "value": "82",
+    "verdict": "exact"
+  },
+  {
+    "image": "IMG_0958",
+    "field": "general_average",
+    "expected": "82",
+    "config": "beam3",
+    "raw": "82.",
+    "value": "82",
+    "verdict": "exact"
+  },
+  {
+    "image": "IMG_0958",
+    "field": "general_average",
+    "expected": "82",
+    "config": "beam5",
+    "raw": "82.",
+    "value": "82",
+    "verdict": "exact"
+  },
+  {
+    "image": "IMG_0958",
+    "field": "general_average",
+    "expected": "82",
+    "config": "constrained",
+    "raw": "82.",
+    "value": "82",
+    "verdict": "exact"
+  },
+  {
+    "image": "IMG_0958",
+    "field": "general_average",
+    "expected": "82",
+    "config": "constrained_beam3",
+    "raw": "82.",
+    "value": "82",
+    "verdict": "exact"
+  },
+  {
+    "image": "IMG_0961",
+    "field": "general_average",
+    "expected": "83.20",
+    "config": "baseline",
+    "raw": "talks",
+    "value": "",
+    "verdict": "empty"
+  },
+  {
+    "image": "IMG_0961",
+    "field": "general_average",
+    "expected": "83.20",
+    "config": "beam3",
+    "raw": "talks .",
+    "value": "",
+    "verdict": "empty"
+  },
+  {
+    "image": "IMG_0961",
+    "field": "general_average",
+    "expected": "83.20",
+    "config": "beam5",
+    "raw": "talks .",
+    "value": "",
+    "verdict": "empty"
+  },
+  {
+    "image": "IMG_0961",
+    "field": "general_average",
+    "expected": "83.20",
+    "config": "constrained",
+    "raw": "-1830",
+    "value": "1830",
+    "verdict": "wrong"
+  },
+  {
+    "image": "IMG_0961",
+    "field": "general_average",
+    "expected": "83.20",
+    "config": "constrained_beam3",
+    "raw": "-783-25",
+    "value": "78325",
+    "verdict": "wrong"
+  },
+  {
+    "image": "IMG_0971",
+    "field": "general_average",
+    "expected": "81",
+    "config": "baseline",
+    "raw": "1981",
+    "value": "1981",
+    "verdict": "wrong"
+  },
+  {
+    "image": "IMG_0971",
+    "field": "general_average",
+    "expected": "81",
+    "config": "beam3",
+    "raw": "1981",
+    "value": "1981",
+    "verdict": "wrong"
+  },
+  {
+    "image": "IMG_0971",
+    "field": "general_average",
+    "expected": "81",
+    "config": "beam5",
+    "raw": "1981",
+    "value": "1981",
+    "verdict": "wrong"
+  },
+  {
+    "image": "IMG_0971",
+    "field": "general_average",
+    "expected": "81",
+    "config": "constrained",
+    "raw": "1981",
+    "value": "1981",
+    "verdict": "wrong"
+  },
+  {
+    "image": "IMG_0971",
+    "field": "general_average",
+    "expected": "81",
+    "config": "constrained_beam3",
+    "raw": "1981",
+    "value": "1981",
+    "verdict": "wrong"
+  }
+]

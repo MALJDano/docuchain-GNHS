@@ -10,7 +10,8 @@
             0.227
         ],
         "type": "handwritten",
-        "unit": "fraction"
+        "unit": "fraction",
+        "data_type": "name"
     },
     "school_year": {
         "coordinates": [
@@ -21,6 +22,7 @@
         ],
         "type": "handwritten",
         "unit": "fraction",
-        "_note": "This template has MULTIPLE S/Y blocks on one page (one per school year of records). These coordinates target the FIRST one only. district, lrn, and division do not exist on this template at all - it's a different form ('Secondary Student Permanent Record') than the DepEd Form 137-A used by the other versions. general_average also does not exist as a single filled field - there's an 'Ave.' label near the top but it was blank on the sample checked; this template instead has a per-subject 'Final Rating' inside each year's table, with no single overall average value."
+        "_note": "This template has MULTIPLE S/Y blocks on one page (one per school year of records). These coordinates target the FIRST one only. district, lrn, and division do not exist on this template at all - it's a different form ('Secondary Student Permanent Record') than the DepEd Form 137-A used by the other versions. general_average also does not exist as a single filled field - there's an 'Ave.' label near the top but it was blank on the sample checked; this template instead has a per-subject 'Final Rating' inside each year's table, with no single overall average value.",
+        "data_type": "school_year"
     }
 }

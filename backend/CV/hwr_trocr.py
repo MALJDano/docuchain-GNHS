@@ -231,8 +231,43 @@ def clean_output(raw: str, field_type: str = None) -> str:
     return text
 
 
+def _allowed_token_ids(processor, charset: str):
+    """
+    Token ids whose decoded text uses only characters in charset.
+
+    Used to constrain generation on numeric fields. TrOCR's decoder has a
+    strong language prior from handwritten-English training, which makes it
+    complete an isolated '83.20' into words ('talks') or years ('1983-30').
+    If alphabetic tokens cannot be emitted at all, that failure mode is
+    structurally impossible rather than merely unlikely.
+
+    Special tokens (eos/pad/bos) are always allowed - without eos the model
+    cannot stop.
+    """
+    tok = processor.tokenizer
+    allowed = set()
+    for token_id in range(len(tok)):
+        text = tok.decode([token_id], skip_special_tokens=True)
+        if text == "":
+            continue
+        if all(c in charset for c in text):
+            allowed.add(token_id)
+
+    for special in (tok.eos_token_id, tok.pad_token_id, tok.bos_token_id,
+                    tok.cls_token_id, tok.sep_token_id):
+        if special is not None:
+            allowed.add(special)
+    return sorted(allowed)
+
+
+_ALLOWED_CACHE = {}
+
+NUMERIC_CHARSET = "0123456789.- "
+
+
 def run_hwr(roi_bgr: np.ndarray, model_name: str = "microsoft/trocr-base-handwritten",
-             field_type: str = None) -> dict:
+             field_type: str = None, constrain_numeric: bool = False,
+             num_beams: int = None, max_new_tokens: int = 24) -> dict:
     """
     Run TrOCR on a handwritten ROI (BGR OpenCV array in, text out).
 
@@ -262,7 +297,22 @@ def run_hwr(roi_bgr: np.ndarray, model_name: str = "microsoft/trocr-base-handwri
     pil_img = Image.fromarray(rgb)
 
     pixel_values = processor(images=pil_img, return_tensors="pt").pixel_values
-    generated_ids = model.generate(pixel_values)
+
+    gen_kwargs = {"max_new_tokens": max_new_tokens}
+    if num_beams:
+        gen_kwargs["num_beams"] = num_beams
+
+    if constrain_numeric:
+        key = (model_name, NUMERIC_CHARSET)
+        if key not in _ALLOWED_CACHE:
+            _ALLOWED_CACHE[key] = _allowed_token_ids(processor, NUMERIC_CHARSET)
+        allowed = _ALLOWED_CACHE[key]
+        # prefix_allowed_tokens_fn is applied at every decoding step, so
+        # the model can only ever emit digits, '.', '-', space, or a
+        # special token.
+        gen_kwargs["prefix_allowed_tokens_fn"] = lambda batch_id, input_ids: allowed
+
+    generated_ids = model.generate(pixel_values, **gen_kwargs)
     text = processor.batch_decode(generated_ids, skip_special_tokens=True)[0]
     raw = text.strip()
 

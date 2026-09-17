@@ -1,0 +1,96 @@
+{
+    "_note": "Ground truth read directly from the source images by eye. Values are what appears on the paper, including blanks. Where a field is blank on the form, the value is null and '_comment' explains. Use this to score extraction accuracy; do not infer values that are not written.",
+
+    "IMG_0958": {
+        "_template": "2015",
+        "student_name_full": "ZABANAL, PEARLY DE LA CRUZ",
+        "student_name": "ZABANAL, PEARLY",
+        "_comment_student_name": "Surname ZABANAL, given PEARLY, middle DE LA CRUZ. The calibrated crop covers surname + given name only.",
+        "lrn": "108245090154",
+        "school": "GULOD NATIONAL HIGH SCHOOL",
+        "school_year": "2015-2016",
+        "general_average": "82",
+        "district": "CABUYAO",
+        "division": "LAGUNA",
+        "sex": "FEMALE",
+        "date_of_birth": "AUGUST 23, 2003",
+        "date_of_entrance": "JUNE 13, 2016",
+        "curriculum": "K-12/RBEC",
+        "elementary_school": "MARINIG SOUTH ELEM."
+    },
+
+    "IMG_0961": {
+        "_template": "2007",
+        "student_name_full": "NAELGA, ROWEGINE MAYAO",
+        "student_name": "NAELGA, ROWEGINE MAYAO",
+        "lrn": null,
+        "_comment_lrn": "No LRN field on this template - LRNs postdate this form revision.",
+        "school": "GULOD NHS",
+        "school_year": "2007-2008",
+        "general_average": "83.20",
+        "_comment_general_average": "The header 'General Average' field is BLANK on this form. 83.20 is the circled value beside the 4th-year grade table, which is what the calibrated crop targets.",
+        "district": "CABUYAO",
+        "division": "CAMARINES SUR",
+        "sex": "FEMALE",
+        "date_of_birth": "OCTOBER 30, 1995",
+        "date_of_entrance": "JUNE 6, 2011",
+        "curriculum": "BEC",
+        "elementary_school": "SAN ROQUE ELEM. SCH."
+    },
+
+    "IMG_0965": {
+        "_template": "2010",
+        "student_name_full": "LIMPIO, JOHN REY RENAN",
+        "student_name": "LIMPIO, JOHN REY RENAN",
+        "lrn": null,
+        "_comment_lrn": "No LRN field on this template.",
+        "school": "GULOD NATIONAL HIGH SCHOOL",
+        "school_year": "2010-2011",
+        "general_average": "78.20",
+        "_comment_general_average": "Printed, not handwritten - routed to Tesseract.",
+        "district": null,
+        "division": null,
+        "_comment_district_division": "Not present on this template.",
+        "sex": "M",
+        "date_of_birth": "NOVEMBER 1, 1998",
+        "elementary_school": "GULOD, ELEM. SCHOOL"
+    },
+
+    "IMG_0971": {
+        "_template": "1983",
+        "student_name_full": "Alcabaza, Celia Alaira",
+        "student_name": "Alcabaza, Celia Alaira",
+        "lrn": null,
+        "_comment_lrn": "No LRN field on this template.",
+        "school": "Gulod Barangay High",
+        "school_year": "1983-84",
+        "general_average": "81",
+        "district": null,
+        "_comment_district": "No District field on this template.",
+        "division": "LAGUNA",
+        "sex": "female",
+        "date_of_birth": "November 20, 1970",
+        "date_of_entrance": "June 18, 1984",
+        "curriculum": "Revised",
+        "elementary_school": "Gulod Elem."
+    },
+
+    "IMG_0981": {
+        "_template": "2008",
+        "student_name_full": "NAELGA, ROWEGINE M.",
+        "student_name": "NAELGA, ROWEGINE M.",
+        "lrn": null,
+        "_comment_lrn": "No LRN field on this template.",
+        "school": "TAWOG HIGH SCHOOL",
+        "school_year": "2008-2009",
+        "_comment_school_year": "This template carries several S/Y values: 2007-2008 in the top header (with Ave. blank), then 2008-2009 and 2009-2010 for the per-year grade blocks. The calibrated crop targets the 2008-2009 block.",
+        "general_average": null,
+        "_comment_general_average": "No single general average on this template. The header 'Ave.' field is blank; grades are recorded as a per-subject Final Rating in each year block.",
+        "district": null,
+        "division": null,
+        "_comment_district_division": "Not present on this template.",
+        "sex": "FEMALE",
+        "date_of_birth": "OCTOBER 30, 1995",
+        "elementary_school": "SAN ROQUE ELEMENTARY SCHOOL"
+    }
+}
