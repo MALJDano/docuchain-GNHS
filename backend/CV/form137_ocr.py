@@ -451,6 +451,61 @@ def run_ocr(image: np.ndarray, psm: int = 6, lang: str = "eng",
 # 5. Per-image processing (printed ROIs only, per current scope)
 # ---------------------------------------------------------------------------
 
+
+def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
+                      min_confidence=60.0):
+    """
+    Run field-specific validation and return the per-field record.
+
+    The pipeline previously emitted whatever OCR produced. It now records
+    both what the model said and whether that is plausible for this field,
+    so a hallucinated name surfaces as needs_review with the raw text kept
+    for audit rather than being published as fact. See validators.py.
+
+    Confidence is a second, independent signal. Tesseract reports per-word
+    confidence, and a result can be shaped correctly while still being
+    wrong - 'division' came back as '——— AGUA Year' (true value LAGUNA) at
+    30.5% confidence and passed every format check. Anything below
+    min_confidence is flagged regardless of what the validator concluded.
+    TrOCR reports no confidence (None), so this only affects Tesseract
+    fields; that asymmetry is deliberate rather than a fabricated score.
+    """
+    from validators import validate, needs_review
+
+    # Validate the CLEANED value - that is what gets published, and cleanup
+    # removes printed-label fragments the validators deliberately leave
+    # alone ('ame zapanal , yearly .' -> 'zapanal, yearly').
+    checked = validate(raw_value, data_type)
+
+    # When cleanup reduced the model's output to nothing, "no OCR output"
+    # is misleading - the model said something, it just wasn't usable.
+    # Re-check the raw text so the recorded reason describes what actually
+    # happened ('talks' on a grade field -> "no numeric content").
+    if (checked["status"] == "empty" and model_raw and model_raw.strip()
+            and model_raw.strip() != (raw_value or "").strip()):
+        checked = validate(model_raw, data_type)
+
+    status = checked["status"]
+    reason = checked["reason"]
+    review = needs_review(status)
+
+    if (not review and confidence is not None and confidence < min_confidence):
+        review = True
+        status = "low_confidence"
+        detail = f"OCR confidence {confidence:.1f}% below {min_confidence:.0f}%"
+        reason = f"{reason}; {detail}" if reason else detail
+
+    return {
+        "value": checked["value"] if checked["value"] is not None else "",
+        "raw": model_raw if model_raw is not None else raw_value,
+        "confidence": confidence,
+        "validation_status": status,
+        "needs_review": review,
+        "reason": reason,
+        "method": method,
+    }
+
+
 def process_image(image_path: str, regions: dict, regions_path: str = None,
                    default_psm: int = 6,
                    apply_orientation_fix: bool = True,
@@ -487,19 +542,17 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                 whitelist = region.get("whitelist")
                 ocr_result = run_ocr(processed, psm=psm, whitelist=whitelist)
 
-                status = "needs_review" if (
-                    not ocr_result["value"] or
-                    (ocr_result["confidence"] is not None and ocr_result["confidence"] < 60)
-                ) else "accepted"
-
-                result["fields"][field_name] = {
-                    "value": ocr_result["value"],
-                    "confidence": ocr_result["confidence"],
-                    "status": status,
-                }
+                result["fields"][field_name] = _validated_field(
+                    raw_value=ocr_result["value"],
+                    data_type=region.get("data_type"),
+                    confidence=ocr_result["confidence"],
+                    method="tesseract",
+                )
             except Exception as e:
                 result["fields"][field_name] = {
-                    "value": "", "confidence": None, "status": f"error: {e}",
+                    "value": "", "raw": None, "confidence": None,
+                    "validation_status": "error", "needs_review": True,
+                    "reason": str(e), "method": None,
                 }
 
         elif field_type == "handwritten" and enable_hwr:
@@ -508,25 +561,33 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                 roi_color = extract_region(common_color, region)
                 hwr_result = run_hwr(roi_color, model_name=hwr_model,
                                       field_type=FIELD_CLEANUP_TYPES.get(field_name))
-                status = "needs_review" if not hwr_result["value"] else "accepted_no_confidence"
-                result["fields"][field_name] = {
-                    "value": hwr_result["value"],
-                    "raw": hwr_result.get("raw"),
-                    "confidence": hwr_result["confidence"],
-                    "status": status,
-                }
+                result["fields"][field_name] = _validated_field(
+                    raw_value=hwr_result["value"],
+                    data_type=region.get("data_type"),
+                    confidence=hwr_result["confidence"],
+                    method="trocr",
+                    model_raw=hwr_result.get("raw"),
+                )
             except Exception as e:
                 result["fields"][field_name] = {
-                    "value": "", "confidence": None, "status": f"error: {e}",
+                    "value": "", "raw": None, "confidence": None,
+                    "validation_status": "error", "needs_review": True,
+                    "reason": str(e), "method": None,
                 }
 
         else:
-            # Handwritten with HWR disabled, or table type (not implemented)
+            # Handwritten with HWR disabled, or table type (not implemented).
+            # Same record shape as validated fields so consumers can read
+            # every field uniformly without key-existence checks.
             result["fields"][field_name] = {
                 "value": "",
+                "raw": None,
                 "confidence": None,
-                "status": "skipped_not_implemented" if field_type == "table"
-                           else "skipped_hwr_disabled",
+                "validation_status": "skipped",
+                "needs_review": True,
+                "reason": "table extraction not implemented" if field_type == "table"
+                           else "handwriting recognition disabled (pass --enable-hwr)",
+                "method": None,
             }
 
     return result

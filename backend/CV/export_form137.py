@@ -64,16 +64,33 @@ SIMPLE_FIELDS = {
 
 
 def to_target_schema(result: dict) -> dict:
-    """Reshape the pipeline's per-field output into the target schema."""
+    """
+    Reshape the pipeline's per-field output into the target schema.
+
+    Fields that failed validation are emitted as null and listed under
+    "verification_required", rather than publishing the model's raw guess.
+    For historical records an admitted gap is more useful than a confident
+    fabrication - "student_name": null beats "student_name":
+    "Attendance 400 000 in.000 Illinois".
+    """
     fields = result.get("fields", {})
-    out = {}
+    out, review = {}, []
+
     for schema_key, region_name in SIMPLE_FIELDS.items():
         entry = fields.get(region_name)
-        out[schema_key] = entry.get("value", "") if entry else ""
+        if not entry:
+            out[schema_key] = None
+            continue
+        if entry.get("needs_review"):
+            out[schema_key] = None
+            review.append(schema_key)
+        else:
+            out[schema_key] = entry.get("value") or None
 
     # Not implemented - see module docstring. Emitted so the key is always
     # present rather than silently missing.
     out["subjects"] = []
+    out["verification_required"] = review
     return out
 
 
@@ -155,8 +172,11 @@ def main():
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(record, f, indent=4, ensure_ascii=False)
 
-        filled = [k for k, v in record.items() if v and k != "subjects"]
+        filled = [k for k, v in record.items()
+                  if v and k not in ("subjects", "verification_required")]
         print(f"  extracted: {', '.join(filled) if filled else '(nothing)'}")
+        if record["verification_required"]:
+            print(f"  needs review: {', '.join(record['verification_required'])}")
         print(f"  saved -> {out_path}")
 
         if args.detail:

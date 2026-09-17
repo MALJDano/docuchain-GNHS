@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""
+Phase 7 — Grade Table Extraction
+==================================
+Extracts per-subject grades from a Form 137 grade table into
+    [{"name": "FILIPINO", "grade": "76"}, ...]
+
+APPROACH:
+The tables are ruled, so structure comes from the ruling lines rather than
+from guessing row heights:
+
+    table crop
+      -> isolate horizontal / vertical lines with directional morphology
+      -> estimate skew from the horizontal lines, rotate to correct it
+      -> re-detect lines, derive row and column boundaries
+      -> crop each cell, OCR the subject and grade columns
+      -> pair them
+
+WHY DESKEW MATTERS HERE:
+These are handheld photos, so a table is typically rotated a degree or
+two. Over the width of a table that is enough to shift a row by half its
+height - in the 2010 sample the subject names sit visibly lower-left than
+their own grades. Slicing into horizontal bands without correcting that
+pairs 'FILIPINO' with the grade from the row above, which is worse than
+extracting nothing: the output looks structurally valid and is wrong.
+
+SCOPE:
+Written against the 2010 template, whose subject names and grades are both
+PRINTED - so this uses Tesseract throughout and sidesteps the handwriting
+problems seen elsewhere. Other templates have handwritten grades and will
+need the HWR path; do not assume these coordinates or column indices
+transfer.
+"""
+
+import cv2
+import numpy as np
+
+
+def _gray(img):
+    return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img.copy()
+
+
+def _binary(gray):
+    """Invert to white-on-black so morphology treats ink as foreground."""
+    return cv2.adaptiveThreshold(
+        gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV,
+        blockSize=25, C=10,
+    )
+
+
+def detect_lines(binary, min_ratio=0.10):
+    """
+    Isolate horizontal and vertical ruling lines with directional
+    morphology: erode with a long thin kernel so only structures of at
+    least that length survive, then dilate to restore them.
+
+    min_ratio is the fraction of the crop's width/height a line must span.
+    Too high and short internal dividers are lost; too low and rows of
+    text merge into false lines.
+    """
+    h, w = binary.shape[:2]
+
+    h_size = max(10, int(w * min_ratio))
+    h_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (h_size, 1))
+    horizontal = cv2.erode(binary, h_kernel)
+    horizontal = cv2.dilate(horizontal, h_kernel)
+
+    v_size = max(10, int(h * min_ratio))
+    v_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, v_size))
+    vertical = cv2.erode(binary, v_kernel)
+    vertical = cv2.dilate(vertical, v_kernel)
+
+    return horizontal, vertical
+
+
+def estimate_skew(horizontal, max_angle=8.0):
+    """
+    Angle of the table's horizontal rules, via HoughLinesP.
+
+    Returns the median angle in degrees, or 0.0 if no usable lines are
+    found. Median rather than mean so one spurious diagonal (these forms
+    contain hand-drawn strike-through lines) cannot drag the estimate.
+    Angles beyond max_angle are discarded as not-a-ruling-line.
+    """
+    # minLineLength must stay well below the full table width: page
+    # curvature breaks the rules into segments, and requiring a third of
+    # the width found zero lines on a real crop (skew silently reported as
+    # 0.00 while the table was visibly rotated ~1.8 deg).
+    lines = cv2.HoughLinesP(horizontal, 1, np.pi / 180, threshold=80,
+                             minLineLength=max(30, horizontal.shape[1] // 8),
+                             maxLineGap=20)
+    if lines is None:
+        return 0.0
+
+    angles = []
+    for x1, y1, x2, y2 in lines[:, 0]:
+        if x2 == x1:
+            continue
+        angle = np.degrees(np.arctan2(y2 - y1, x2 - x1))
+        if abs(angle) <= max_angle:
+            angles.append(angle)
+
+    return float(np.median(angles)) if angles else 0.0
+
+
+def rotate(img, angle):
+    if abs(angle) < 0.1:
+        return img
+    h, w = img.shape[:2]
+    m = cv2.getRotationMatrix2D((w // 2, h // 2), angle, 1.0)
+    return cv2.warpAffine(img, m, (w, h), flags=cv2.INTER_CUBIC,
+                           borderMode=cv2.BORDER_REPLICATE)
+
+
+def _boundaries(mask, axis, min_gap):
+    """
+    Collapse a line mask onto one axis and return the centre of each band
+    of ink - these are the row or column boundaries.
+
+    Lines are several pixels thick and can be broken, so adjacent hits are
+    grouped and merged when closer together than min_gap.
+    """
+    projection = mask.sum(axis=axis)
+    threshold = projection.max() * 0.3 if projection.max() else 0
+    if threshold == 0:
+        return []
+
+    hits = np.where(projection > threshold)[0]
+    if len(hits) == 0:
+        return []
+
+    groups, current = [], [hits[0]]
+    for value in hits[1:]:
+        if value - current[-1] <= 3:
+            current.append(value)
+        else:
+            groups.append(current)
+            current = [value]
+    groups.append(current)
+
+    centres = [int(np.mean(g)) for g in groups]
+
+    merged = [centres[0]]
+    for c in centres[1:]:
+        if c - merged[-1] >= min_gap:
+            merged.append(c)
+    return merged
+
+
+def find_grid(crop, min_row_height=28, min_col_width=40, deskew=True):
+    """
+    Return (rows, cols, corrected_image) for a table crop.
+
+    rows/cols are pixel boundaries in the corrected image, so a cell is
+    the box between consecutive boundaries.
+    """
+    gray = _gray(crop)
+    binary = _binary(gray)
+    horizontal, _ = detect_lines(binary)
+
+    angle = estimate_skew(horizontal) if deskew else 0.0
+    if abs(angle) >= 0.1:
+        gray = rotate(gray, angle)
+        binary = _binary(gray)
+
+    horizontal, vertical = detect_lines(binary)
+    rows = _boundaries(horizontal, axis=1, min_gap=min_row_height)
+    cols = _boundaries(vertical, axis=0, min_gap=min_col_width)
+    return rows, cols, gray, angle
+
+
+def extract_cells(gray, rows, cols, pad=3):
+    """
+    Crop every cell defined by the grid.
+    Returns {(row_index, col_index): image}, with a small inset so the
+    ruling lines themselves are not fed to OCR as characters.
+    """
+    cells = {}
+    for r in range(len(rows) - 1):
+        for c in range(len(cols) - 1):
+            y1, y2 = rows[r] + pad, rows[r + 1] - pad
+            x1, x2 = cols[c] + pad, cols[c + 1] - pad
+            if y2 - y1 < 6 or x2 - x1 < 6:
+                continue
+            cells[(r, c)] = gray[y1:y2, x1:x2]
+    return cells
+
+
+def extract_subjects(crop, subject_col, grade_col, recognize,
+                      min_row_height=28, debug_dir=None):
+    """
+    Extract [{"name", "grade"}] by OCRing two columns of the detected grid.
+
+    subject_col / grade_col are column indices into the detected grid, not
+    pixel positions - they depend on how many vertical rules the template
+    has, so they must be determined per template by inspecting the grid
+    (use --debug to dump the detected cells).
+
+    recognize(image) -> {"value": str, "confidence": float|None}
+
+    Rows where the subject cell is empty are skipped. A row with a subject
+    but no readable grade is kept with grade None rather than dropped, so
+    the caller can see the subject exists but its mark needs review.
+    """
+    rows, cols, gray, angle = find_grid(crop, min_row_height=min_row_height)
+
+    if len(rows) < 2 or len(cols) < 2:
+        return {"subjects": [], "rows": len(rows), "cols": len(cols),
+                "skew": angle, "error": "no table grid detected"}
+
+    if subject_col >= len(cols) - 1 or grade_col >= len(cols) - 1:
+        return {"subjects": [], "rows": len(rows), "cols": len(cols),
+                "skew": angle,
+                "error": f"column index out of range (grid has "
+                         f"{len(cols) - 1} columns)"}
+
+    cells = extract_cells(gray, rows, cols)
+
+    if debug_dir:
+        import os
+        os.makedirs(debug_dir, exist_ok=True)
+        for (r, c), img in cells.items():
+            cv2.imwrite(os.path.join(debug_dir, f"cell_r{r:02d}_c{c:02d}.png"), img)
+
+    subjects = []
+    for r in range(len(rows) - 1):
+        subject_cell = cells.get((r, subject_col))
+        if subject_cell is None:
+            continue
+        name = (recognize(subject_cell).get("value") or "").strip()
+        # Require some alphabetic content - header and spacer rows produce
+        # punctuation or nothing.
+        if len(name) < 3 or not any(ch.isalpha() for ch in name):
+            continue
+
+        grade_cell = cells.get((r, grade_col))
+        grade = (recognize(grade_cell).get("value") or "").strip() if grade_cell is not None else ""
+        digits = "".join(ch for ch in grade if ch.isdigit() or ch == ".")
+
+        subjects.append({"name": name, "grade": digits or None})
+
+    return {"subjects": subjects, "rows": len(rows), "cols": len(cols),
+            "skew": angle, "error": None}
+
+
+if __name__ == "__main__":
+    import argparse
+    import os
+    import sys
+
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+    parser = argparse.ArgumentParser(
+        description="Detect a grade table's grid and extract subject/grade pairs."
+    )
+    parser.add_argument("crop", help="Image of the table region")
+    parser.add_argument("--subject-col", type=int, default=1)
+    parser.add_argument("--grade-col", type=int, default=6)
+    parser.add_argument("--psm", type=int, default=7)
+    parser.add_argument("--debug-dir", default=None,
+                         help="Dump every detected cell here, to work out "
+                              "the right column indices for a template")
+    parser.add_argument("--grid-only", action="store_true",
+                         help="Only report the detected grid, skip OCR")
+    args = parser.parse_args()
+
+    img = cv2.imread(args.crop)
+    if img is None:
+        print(f"Could not read {args.crop}")
+        sys.exit(1)
+
+    rows, cols, gray, angle = find_grid(img)
+    print(f"skew corrected: {angle:.2f} deg")
+    print(f"detected {len(rows)} row boundaries -> {max(0, len(rows) - 1)} rows")
+    print(f"detected {len(cols)} column boundaries -> {max(0, len(cols) - 1)} columns")
+
+    overlay = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+    for y in rows:
+        cv2.line(overlay, (0, y), (overlay.shape[1], y), (0, 0, 255), 2)
+    for x in cols:
+        cv2.line(overlay, (x, 0), (x, overlay.shape[0]), (0, 200, 0), 2)
+    out = os.path.splitext(args.crop)[0] + "_grid.png"
+    cv2.imwrite(out, overlay)
+    print(f"grid overlay -> {out}")
+
+    if args.grid_only:
+        sys.exit(0)
+
+    from form137_ocr import run_ocr, preprocess_printed
+
+    def recognize(cell):
+        # Cells are small and low-contrast; passing them to Tesseract raw
+        # produced garbage, while the standard printed-field preprocessing
+        # recovered readable text.
+        return run_ocr(preprocess_printed(cell), psm=args.psm)
+
+    result = extract_subjects(img, args.subject_col, args.grade_col,
+                               recognize, debug_dir=args.debug_dir)
+    if result["error"]:
+        print(f"ERROR: {result['error']}")
+    else:
+        print(f"\n{'subject':34} grade")
+        print("-" * 44)
+        for s in result["subjects"]:
+            print(f"{s['name'][:33]:34} {s['grade']}")

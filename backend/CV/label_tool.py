@@ -49,7 +49,8 @@ from form137_ocr import (
 
 
 def extract_crops_for_labeling(input_dir: str, regions_path: str, output_dir: str,
-                                fields_filter: list = None, use_alignment: bool = True):
+                                fields_filter: list = None, use_alignment: bool = True,
+                                reference_dir: str = None):
     """
     Extract a crop for every handwritten field in every image, save to
     output_dir/images/, and write/merge a labels.csv template alongside it.
@@ -122,6 +123,20 @@ def extract_crops_for_labeling(input_dir: str, regions_path: str, output_dir: st
         candidates = [ref_path,
                       os.path.join(os.path.dirname(os.path.abspath(regions_path)), ref_path),
                       os.path.join(input_dir, ref_path)]
+        # Same lookup as the main pipeline: allow references to live in a
+        # separate folder (possibly with template subfolders) so crops
+        # generated here match what export_form137.py produces. Without
+        # this, label_tool silently skipped alignment and produced
+        # different crops than the pipeline for the same image.
+        if reference_dir:
+            candidates.append(os.path.join(reference_dir, ref_path))
+            try:
+                for sub in os.listdir(reference_dir):
+                    subpath = os.path.join(reference_dir, sub)
+                    if os.path.isdir(subpath):
+                        candidates.append(os.path.join(subpath, ref_path))
+            except OSError:
+                pass
         found = next((c for c in candidates if os.path.isfile(c)), None)
         if found:
             from form137_ocr import orient_image
@@ -212,6 +227,10 @@ def main():
     parser.add_argument("-r", "--regions", required=True, help="Path to regions.json")
     parser.add_argument("-o", "--output-dir", required=True,
                          help="Output directory (will contain images/ and labels.csv)")
+    parser.add_argument("--reference-dir", default=None,
+                         help="Folder to search for the regions file's _reference_image "
+                              "(may have template subfolders). Use the same value as "
+                              "export_form137.py so crops match the pipeline.")
     parser.add_argument("--no-align", action="store_true",
                          help="Disable auto-alignment to the regions file's "
                               "_reference_image, even if one is set.")
@@ -232,7 +251,8 @@ def main():
 
     extract_crops_for_labeling(args.input_dir, args.regions, args.output_dir,
                                 fields_filter=args.fields,
-                                use_alignment=not args.no_align)
+                                use_alignment=not args.no_align,
+                                reference_dir=args.reference_dir)
 
 
 if __name__ == "__main__":
