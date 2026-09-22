@@ -46,7 +46,7 @@ import numpy as np
 import pytesseract
 from PIL import Image
 
-from document_boundary import detect_and_warp
+from CV.document_boundary import detect_and_warp
 
 try:
     import pillow_heif

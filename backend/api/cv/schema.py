@@ -1,0 +1,24 @@
+from apiflask import Schema
+from apiflask.fields import String, Boolean, List, Dict
+
+
+class Form137ExtractOut(Schema):
+    student_name = String(allow_none=True)
+    birth_date = String(allow_none=True)
+    place_of_birth = String(allow_none=True)
+    school = String(allow_none=True)
+    school_year = String(allow_none=True)
+    general_average = String(allow_none=True)
+    lrn = String(allow_none=True)
+    grade_level = String(allow_none=True)
+    subjects = List(Dict(), allow_none=True)
+
+    verification_required = List(String(), allow_none=True)
+
+
+class Form137ExtractIn(Schema):
+    template = String(required=True)
+
+    enable_hwr = Boolean(load_default=True)
+    combined = Boolean(load_default=True)
+    detail = Boolean(load_default=False)

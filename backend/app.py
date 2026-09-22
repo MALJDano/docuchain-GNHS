@@ -8,6 +8,7 @@ from werkzeug.exceptions import HTTPException
 from api.auth.routes import bp as auth_bp
 from api.requests.routes import bp as requests_bp
 from api.users.routes import bp as users_bp
+from api.cv.routes import bp as cv_bp
 from config import Config
 
 
@@ -34,6 +35,7 @@ CORS(
 app.register_blueprint(users_bp)
 app.register_blueprint(requests_bp)
 app.register_blueprint(auth_bp)
+app.register_blueprint(cv_bp)
 
 
 @app.get("/api")
@@ -64,7 +66,7 @@ def handle_http_exception(e):
 @app.errorhandler(Exception)
 def handle_unexpected_exception(e):
     app.logger.exception("Unhandled exception occurred")
-    return {"message": "Internal server error"}, 500
+    return {"message": "Internal server error", "error": str(e)}, 500
 
 
 if __name__ == "__main__":
