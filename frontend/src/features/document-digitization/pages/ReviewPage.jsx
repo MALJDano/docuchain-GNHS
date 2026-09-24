@@ -1,11 +1,12 @@
-import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import {
   ArrowLeft,
   Check,
   CheckCircle2,
   Edit3,
   FileText,
+  RotateCcw,
   X,
   XCircle,
 } from "lucide-react";
@@ -22,12 +23,275 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { Separator } from "@/shared/components/ui/separator";
 
+import { useDigitize } from "../hooks/useDigitize";
+
 const ReviewPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
+  const { file, request } = location.state ?? {};
+
+  const {
+    mutateAsync: digitize,
+    reset: resetDigitization,
+    isPending: isDigitizing,
+  } = useDigitize();
+
+  const hasStartedDigitization = useRef(false);
+
+  const [digitizationStatus, setDigitizationStatus] = useState(
+    file ? "loading" : "missing",
+  );
+
+  const [digitizedData, setDigitizedData] = useState(null);
+  const [editedData, setEditedData] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [reviewStatus, setReviewStatus] = useState(null);
 
+  /*
+   * Run digitization.
+   *
+   * This is shared by the initial request and Retry.
+   */
+  const runDigitization = async () => {
+    if (!file) return;
+
+    setDigitizationStatus("loading");
+
+    try {
+      const result = await digitize({
+        detail: true,
+        enable_hwr: true,
+        image: file,
+        template: "2015",
+      });
+
+      console.log("Digitization result:", result);
+
+      setDigitizedData(result);
+      setEditedData(result);
+      setDigitizationStatus("success");
+    } catch (error) {
+      console.error("Digitization failed:", error);
+
+      setDigitizedData(null);
+      setEditedData(null);
+      setDigitizationStatus("error");
+    }
+  };
+
+  /*
+   * Start digitization once when entering the page.
+   *
+   * The ref prevents React StrictMode from triggering
+   * the API request twice during development.
+   */
+  useEffect(() => {
+    if (!file) {
+      setDigitizationStatus("missing");
+      return;
+    }
+
+    if (hasStartedDigitization.current) {
+      return;
+    }
+
+    hasStartedDigitization.current = true;
+
+    runDigitization();
+  }, [file]);
+
+  /*
+   * Retry the digitization request.
+   *
+   * We don't reload the browser because the uploaded File
+   * exists inside location.state and can be lost after reload.
+   */
+  const handleRetry = async () => {
+    if (!file || isDigitizing) return;
+
+    resetDigitization();
+
+    setDigitizedData(null);
+    setEditedData(null);
+    setIsEditing(false);
+    setReviewStatus(null);
+    setDigitizationStatus("loading");
+
+    try {
+      const result = await digitize({
+        detail: true,
+        enable_hwr: true,
+        image: file,
+        template: "2015",
+      });
+
+      console.log("Digitization result:", result);
+
+      setDigitizedData(result);
+      setEditedData(result);
+      setDigitizationStatus("success");
+    } catch (error) {
+      console.error("Digitization failed:", error);
+
+      setDigitizedData(null);
+      setEditedData(null);
+      setDigitizationStatus("error");
+    }
+  };
+
+  /*
+   * Missing file state.
+   *
+   * This can happen if the user directly opens the review URL
+   * or refreshes the browser.
+   */
+  if (digitizationStatus === "missing") {
+    return (
+      <div className="flex min-h-[500px] items-center justify-center">
+        <Card className="w-full max-w-md">
+          <CardContent className="flex flex-col items-center px-6 py-12 text-center">
+            <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-red-100 text-red-700">
+              <XCircle className="size-8" />
+            </div>
+
+            <h2 className="text-xl font-semibold">Document Not Found</h2>
+
+            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+              The uploaded Form 137 could not be found. Please return to the
+              upload page and try again.
+            </p>
+
+            <Button className="mt-6" onClick={() => navigate(-1)}>
+              Back to Upload
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  /*
+   * Error state.
+   *
+   * IMPORTANT:
+   * Back and Retry are intentionally NOT disabled here.
+   * The API request has already failed.
+   */
+  if (digitizationStatus === "error") {
+    return (
+      <div className="flex min-h-[500px] items-center justify-center">
+        <Card className="w-full max-w-md">
+          <CardContent className="flex flex-col items-center px-6 py-12 text-center">
+            <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-red-100 text-red-700">
+              <XCircle className="size-8" />
+            </div>
+
+            <h2 className="text-xl font-semibold">Digitization Failed</h2>
+
+            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+              We were unable to extract the information from the uploaded Form
+              137.
+            </p>
+
+            <div className="mt-6 flex gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate(-1)}
+              >
+                Back
+              </Button>
+
+              <Button type="button" onClick={handleRetry}>
+                <RotateCcw className="mr-2 size-4" />
+                Retry
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  /*
+   * Loading state.
+   */
+  if (digitizationStatus === "loading") {
+    return (
+      <div className="flex min-h-[500px] items-center justify-center">
+        <Card className="w-full max-w-md">
+          <CardContent className="flex flex-col items-center px-6 py-12 text-center">
+            <div className="mb-5 flex size-16 items-center justify-center rounded-full bg-primary/10">
+              <div className="size-8 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
+            </div>
+
+            <h2 className="text-xl font-semibold">Digitizing Form 137</h2>
+
+            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+              Please wait while we process the document and extract the
+              student's information.
+            </p>
+
+            <div className="mt-6 w-full space-y-3">
+              <div className="h-3 w-full animate-pulse rounded bg-muted" />
+              <div className="h-3 w-4/5 animate-pulse rounded bg-muted" />
+              <div className="h-3 w-3/5 animate-pulse rounded bg-muted" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  /*
+   * Review result page.
+   */
+  if (reviewStatus) {
+    const isApproved = reviewStatus === "approved";
+
+    return (
+      <div className="flex min-h-[500px] items-center justify-center">
+        <Card className="w-full max-w-lg">
+          <CardContent className="flex flex-col items-center px-6 py-12 text-center">
+            <div
+              className={`mb-5 flex size-16 items-center justify-center ${
+                isApproved
+                  ? "bg-green-100 text-green-700"
+                  : "bg-red-100 text-red-700"
+              } rounded-full`}
+            >
+              {isApproved ? (
+                <CheckCircle2 className="size-8" />
+              ) : (
+                <XCircle className="size-8" />
+              )}
+            </div>
+
+            <h2 className="text-xl font-semibold">
+              {isApproved ? "Request Approved" : "Request Rejected"}
+            </h2>
+
+            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+              {isApproved
+                ? "The digitized Form 137 data has been reviewed and approved successfully."
+                : "The Form 137 request has been rejected. The request can be reviewed again if necessary."}
+            </p>
+
+            <Button className="mt-6" onClick={() => navigate("/requests")}>
+              Back to Requests
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  /*
+   * Original document data.
+   *
+   * Replace this with your actual document data when available.
+   */
   const originalData = {
     name: "Maria Santos",
     lrn: "987654321098",
@@ -36,48 +300,6 @@ const ReviewPage = () => {
     school: "Dasmarinas National High School",
     schoolYear: "2025-2026",
     gradeLevel: "Grade 10",
-  };
-
-  const [digitizedData, setDigitizedData] = useState({
-    name: "Maria Santos",
-    lrn: "987654321098",
-    birthDate: "March 15, 2008",
-    sex: "Female",
-    school: "Dasmariñas National High School",
-    schoolYear: "2025-2026",
-    gradeLevel: "Grade 10",
-  });
-
-  const [editedData, setEditedData] = useState(digitizedData);
-
-  const handleEdit = () => {
-    setEditedData(digitizedData);
-    setIsEditing(true);
-  };
-
-  const handleCancelEdit = () => {
-    setEditedData(digitizedData);
-    setIsEditing(false);
-  };
-
-  const handleSaveChanges = () => {
-    setDigitizedData(editedData);
-    setIsEditing(false);
-  };
-
-  const handleChange = (field, value) => {
-    setEditedData((current) => ({
-      ...current,
-      [field]: value,
-    }));
-  };
-
-  const handleApprove = () => {
-    setReviewStatus("approved");
-  };
-
-  const handleReject = () => {
-    setReviewStatus("rejected");
   };
 
   const fields = [
@@ -111,49 +333,39 @@ const ReviewPage = () => {
     },
   ];
 
+  const handleEdit = () => {
+    setEditedData({ ...digitizedData });
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setEditedData({ ...digitizedData });
+    setIsEditing(false);
+  };
+
+  const handleSaveChanges = () => {
+    setDigitizedData({ ...editedData });
+    setIsEditing(false);
+  };
+
+  const handleChange = (field, value) => {
+    setEditedData((current) => ({
+      ...current,
+      [field]: value,
+    }));
+  };
+
+  const handleApprove = () => {
+    setReviewStatus("approved");
+  };
+
+  const handleReject = () => {
+    setReviewStatus("rejected");
+  };
+
   const isDifferent = (field) => {
     return originalData[field] !== digitizedData[field];
   };
-
-  if (reviewStatus) {
-    const isApproved = reviewStatus === "approved";
-
-    return (
-      <div className="flex min-h-125 items-center justify-center">
-        <Card className="w-full max-w-lg">
-          <CardContent className="flex flex-col items-center px-6 py-12 text-center">
-            <div
-              className={`mb-5 flex size-16 items-center justify-center rounded-full ${
-                isApproved
-                  ? "bg-green-100 text-green-700"
-                  : "bg-red-100 text-red-700"
-              }`}
-            >
-              {isApproved ? (
-                <CheckCircle2 className="size-8" />
-              ) : (
-                <XCircle className="size-8" />
-              )}
-            </div>
-
-            <h2 className="text-xl font-semibold">
-              {isApproved ? "Request Approved" : "Request Rejected"}
-            </h2>
-
-            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-              {isApproved
-                ? "The digitized Form 137 data has been reviewed and approved successfully."
-                : "The Form 137 request has been rejected. The request can be reviewed again if necessary."}
-            </p>
-
-            <Button className="mt-6" onClick={() => navigate("/requests")}>
-              Back to Requests
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
@@ -205,7 +417,7 @@ const ReviewPage = () => {
                 Requestor
               </p>
 
-              <p className="font-semibold">Maria Santos</p>
+              <p className="font-semibold">{request?.name}</p>
             </div>
 
             <div className="space-y-1">
@@ -213,7 +425,7 @@ const ReviewPage = () => {
                 LRN
               </p>
 
-              <p className="font-semibold">987654321098</p>
+              <p className="font-semibold">{request?.lrn}</p>
             </div>
 
             <div className="space-y-1">
@@ -221,7 +433,7 @@ const ReviewPage = () => {
                 Academic Year
               </p>
 
-              <p className="font-semibold">2025-2026</p>
+              <p className="font-semibold">{request?.academic_year}</p>
             </div>
 
             <div className="space-y-1">
@@ -229,7 +441,7 @@ const ReviewPage = () => {
                 Request ID
               </p>
 
-              <p className="font-semibold">REQ-2026-00124</p>
+              <p className="font-semibold">{request?.request_id}</p>
             </div>
           </div>
         </CardContent>
@@ -254,7 +466,7 @@ const ReviewPage = () => {
           </CardHeader>
 
           <CardContent>
-            <div className="flex min-h-130 items-center justify-center rounded-xl border bg-muted/20 p-6">
+            <div className="flex min-h-[520px] items-center justify-center rounded-xl border bg-muted/20 p-6">
               <div className="w-full max-w-md rounded-lg border bg-background p-6 shadow-sm">
                 <div className="mb-5 border-b pb-4 text-center">
                   <p className="text-xs font-semibold uppercase tracking-wide">
@@ -264,7 +476,7 @@ const ReviewPage = () => {
                   <p className="mt-1 text-lg font-bold">FORM 137</p>
 
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Learner's Permanent Academic Record
+                    Learner&apos;s Permanent Academic Record
                   </p>
                 </div>
 
@@ -339,7 +551,7 @@ const ReviewPage = () => {
                 </div>
 
                 <p className="mt-3 text-center text-xs text-muted-foreground">
-                  Form 137 document preview
+                  {file.name}
                 </p>
               </div>
             </div>
@@ -405,7 +617,7 @@ const ReviewPage = () => {
                     {isEditing ? (
                       <Input
                         id={field.key}
-                        value={editedData[field.key]}
+                        value={editedData?.[field.key] ?? ""}
                         onChange={(event) =>
                           handleChange(field.key, event.target.value)
                         }
@@ -418,7 +630,7 @@ const ReviewPage = () => {
                             : "bg-background"
                         }`}
                       >
-                        {digitizedData[field.key]}
+                        {digitizedData[field.key] ?? "—"}
                       </div>
                     )}
 
