@@ -27,7 +27,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 CV_DIR = BASE_DIR / "CV"
 
 REGIONS_DIR = CV_DIR
-REFERENCE_DIR = CV_DIR / "images"
+REFERENCE_DIR = CV_DIR / "Images"
 
 
 
