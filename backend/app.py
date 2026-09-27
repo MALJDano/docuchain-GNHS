@@ -9,6 +9,7 @@ from api.auth.routes import bp as auth_bp
 from api.requests.routes import bp as requests_bp
 from api.users.routes import bp as users_bp
 from api.cv.routes import bp as cv_bp
+from api.cv_external.routes import bp as cv_external_bp
 from config import Config
 
 
@@ -36,6 +37,7 @@ app.register_blueprint(users_bp)
 app.register_blueprint(requests_bp)
 app.register_blueprint(auth_bp)
 app.register_blueprint(cv_bp)
+app.register_blueprint(cv_external_bp)
 
 
 @app.get("/api")
