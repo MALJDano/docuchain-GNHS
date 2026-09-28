@@ -1,50 +1,50 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-// import { useRequests } from "../../hooks/useRequests";
+import { useRequests } from "../hooks/useRequests";
 
 const Requests = () => {
   const navigate = useNavigate();
   const [activeFilter, setActiveFilter] = useState(0);
 
-  // const { data: requests, isLoading } = useRequests();
+  const { data: requests, isLoading } = useRequests();
 
-  const requests = [
-    {
-      name: "Juan Dela Cruz",
-      lrn: "123456789012",
-      academic_year: "2025-2026",
-      purpose: "Employment",
-      status: "Approved",
-    },
-    {
-      name: "Maria Santos",
-      lrn: "987654321098",
-      academic_year: "2025-2026",
-      purpose: "Employment",
-      status: "Pending",
-    },
-    {
-      name: "John Reyes",
-      lrn: "456789123456",
-      academic_year: "2024-2025",
-      purpose: "Employment",
-      status: "Released",
-    },
-    {
-      name: "Angela Garcia",
-      lrn: "741852963147",
-      academic_year: "2025-2026",
-      purpose: "Employment",
-      status: "Processing",
-    },
-    {
-      name: "Mark Lopez",
-      lrn: "852963741258",
-      academic_year: "2023-2024",
-      purpose: "Employment",
-      status: "Rejected",
-    },
-  ];
+  // const requests = [
+  //   {
+  //     name: "Juan Dela Cruz",
+  //     lrn: "123456789012",
+  //     academic_year: "2025-2026",
+  //     purpose: "Employment",
+  //     status: "Approved",
+  //   },
+  //   {
+  //     name: "Maria Santos",
+  //     lrn: "987654321098",
+  //     academic_year: "2025-2026",
+  //     purpose: "Employment",
+  //     status: "Pending",
+  //   },
+  //   {
+  //     name: "John Reyes",
+  //     lrn: "456789123456",
+  //     academic_year: "2024-2025",
+  //     purpose: "Employment",
+  //     status: "Released",
+  //   },
+  //   {
+  //     name: "Angela Garcia",
+  //     lrn: "741852963147",
+  //     academic_year: "2025-2026",
+  //     purpose: "Employment",
+  //     status: "Processing",
+  //   },
+  //   {
+  //     name: "Mark Lopez",
+  //     lrn: "852963741258",
+  //     academic_year: "2023-2024",
+  //     purpose: "Employment",
+  //     status: "Rejected",
+  //   },
+  // ];
 
   const statusColors = {
     Approved: "bg-green-100 text-green-700",
@@ -87,19 +87,31 @@ const Requests = () => {
         <div className="p-4 rounded-xl space-y-2 shadow-md border bg-white">
           <div className="text-sm tracking-widest">TOTAL REQUESTS</div>
           <div>
-            <span className="font-bold">{requests && requests?.length}</span>
+            <span className="font-bold">
+              {isLoading ? "Loading..." : requests?.length}
+            </span>
           </div>
         </div>
         <div className="p-4 rounded-xl space-y-2 shadow-md border bg-white">
           <div className="text-sm tracking-widest">PENDING STATUS</div>
           <div>
-            <span className="font-bold">{requests && requests?.length}</span>
+            <span className="font-bold">
+              {isLoading
+                ? "Loading..."
+                : requests?.filter((request) => request.status === "Pending")
+                    .length}
+            </span>
           </div>
         </div>
         <div className="p-4 rounded-xl space-y-2 shadow-md border bg-white">
           <div className="text-sm tracking-widest">COMPLETED</div>
           <div>
-            <span className="font-bold">{requests && requests?.length}</span>
+            <span className="font-bold">
+              {isLoading
+                ? "Loading..."
+                : requests?.filter((request) => request.status === "Completed")
+                    .length}
+            </span>
           </div>
         </div>
       </div>
@@ -123,7 +135,7 @@ const Requests = () => {
                 requests.map((request, index) => (
                   <tr
                     key={index}
-                    onClick={() => navigate(`/requests/${index}`)}
+                    onClick={() => navigate(`/requests/${request._id}`)}
                     className="cursor-pointer hover:bg-green-50 transition-colors"
                   >
                     <td className="px-6 py-4">{request.name}</td>

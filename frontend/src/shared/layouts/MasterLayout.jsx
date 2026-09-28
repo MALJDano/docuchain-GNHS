@@ -136,7 +136,11 @@ const MasterLayout = () => {
       <header className="h-16 bg-[#006b5f] shadow-md relative z-40">
         <div className="h-full px-4 md:px-6 flex items-center justify-between">
           {/* Logo */}
-          <div className="flex items-center gap-3 min-w-0">
+          <Link
+            to="/home"
+            className="flex items-center gap-3 min-w-0"
+            aria-label="Go to home"
+          >
             <div className="size-10 shrink-0 rounded-lg bg-white/10 p-1.5 flex items-center justify-center">
               <img
                 src={gulodLogo}
@@ -148,7 +152,7 @@ const MasterLayout = () => {
             <span className="font-bold text-white tracking-wide leading-tight truncate">
               Gulod National Highschool
             </span>
-          </div>
+          </Link>
 
           {/* MOBILE MENU */}
           <Sheet>
@@ -169,17 +173,23 @@ const MasterLayout = () => {
             >
               <SheetHeader className="mb-5">
                 <SheetTitle className="flex items-center gap-3 text-[#285c4b]">
-                  <div className="size-9 rounded-lg bg-white/50 p-1.5 flex items-center justify-center">
-                    <img
-                      src={gulodLogo}
-                      alt=""
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
+                  <Link
+                    to="/home"
+                    className="flex items-center gap-3"
+                    aria-label="Go to home"
+                  >
+                    <div className="size-9 rounded-lg bg-white/50 p-1.5 flex items-center justify-center">
+                      <img
+                        src={gulodLogo}
+                        alt=""
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
 
-                  <span className="text-sm font-bold">
-                    Gulod National Highschool
-                  </span>
+                    <span className="text-sm font-bold">
+                      Gulod National Highschool
+                    </span>
+                  </Link>
                 </SheetTitle>
               </SheetHeader>
 
