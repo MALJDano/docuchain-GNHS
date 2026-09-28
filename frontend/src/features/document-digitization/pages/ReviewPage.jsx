@@ -23,7 +23,22 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { Separator } from "@/shared/components/ui/separator";
 
-import { useDigitize } from "../hooks/useDigitize";
+import { useCvExternal } from "../hooks/useCvExternal";
+
+const getNestedValue = (value, path) =>
+  path.split(".").reduce((current, key) => current?.[key], value);
+
+const setNestedValue = (current, path, value) => {
+  const [key, ...remainingPath] = path;
+
+  if (key === undefined) return value;
+
+  const next = Array.isArray(current) ? [...current] : { ...current };
+  const property = Array.isArray(next) ? Number(key) : key;
+  next[property] = setNestedValue(current?.[property], remainingPath, value);
+
+  return next;
+};
 
 const ReviewPage = () => {
   const navigate = useNavigate();
@@ -32,10 +47,10 @@ const ReviewPage = () => {
   const { file, request } = location.state ?? {};
 
   const {
-    mutateAsync: digitize,
+    mutateAsync: cvexternal,
     reset: resetDigitization,
     isPending: isDigitizing,
-  } = useDigitize();
+  } = useCvExternal();
 
   const hasStartedDigitization = useRef(false);
 
@@ -45,6 +60,7 @@ const ReviewPage = () => {
 
   const [digitizedData, setDigitizedData] = useState(null);
   const [editedData, setEditedData] = useState(null);
+  const [responseMessage, setResponseMessage] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const [reviewStatus, setReviewStatus] = useState(null);
 
@@ -59,17 +75,26 @@ const ReviewPage = () => {
     setDigitizationStatus("loading");
 
     try {
-      const result = await digitize({
-        detail: true,
-        enable_hwr: true,
+      // const result = await digitize({
+      //   detail: true,
+      //   enable_hwr: true,
+      //   image: file,
+      //   template: "2015",
+      // });
+
+      const result = await cvexternal({
         image: file,
-        template: "2015",
       });
 
       console.log("Digitization result:", result);
 
-      setDigitizedData(result);
-      setEditedData(result);
+      if (!result?.data || typeof result.data !== "object") {
+        throw new Error("The digitization response did not contain data.");
+      }
+
+      setDigitizedData(result.data);
+      setEditedData(result.data);
+      setResponseMessage(result.message ?? "");
       setDigitizationStatus("success");
     } catch (error) {
       console.error("Digitization failed:", error);
@@ -77,6 +102,8 @@ const ReviewPage = () => {
       setDigitizedData(null);
       setEditedData(null);
       setDigitizationStatus("error");
+    } finally {
+      resetDigitization();
     }
   };
 
@@ -88,7 +115,6 @@ const ReviewPage = () => {
    */
   useEffect(() => {
     if (!file) {
-      setDigitizationStatus("missing");
       return;
     }
 
@@ -118,26 +144,7 @@ const ReviewPage = () => {
     setReviewStatus(null);
     setDigitizationStatus("loading");
 
-    try {
-      const result = await digitize({
-        detail: true,
-        enable_hwr: true,
-        image: file,
-        template: "2015",
-      });
-
-      console.log("Digitization result:", result);
-
-      setDigitizedData(result);
-      setEditedData(result);
-      setDigitizationStatus("success");
-    } catch (error) {
-      console.error("Digitization failed:", error);
-
-      setDigitizedData(null);
-      setEditedData(null);
-      setDigitizationStatus("error");
-    }
+    await runDigitization();
   };
 
   /*
@@ -287,52 +294,6 @@ const ReviewPage = () => {
     );
   }
 
-  /*
-   * Original document data.
-   *
-   * Replace this with your actual document data when available.
-   */
-  const originalData = {
-    name: "Maria Santos",
-    lrn: "987654321098",
-    birthDate: "March 15, 2008",
-    sex: "Female",
-    school: "Dasmarinas National High School",
-    schoolYear: "2025-2026",
-    gradeLevel: "Grade 10",
-  };
-
-  const fields = [
-    {
-      key: "name",
-      label: "Student Name",
-    },
-    {
-      key: "lrn",
-      label: "LRN",
-    },
-    {
-      key: "birthDate",
-      label: "Birth Date",
-    },
-    {
-      key: "sex",
-      label: "Sex",
-    },
-    {
-      key: "school",
-      label: "School",
-    },
-    {
-      key: "schoolYear",
-      label: "School Year",
-    },
-    {
-      key: "gradeLevel",
-      label: "Grade Level",
-    },
-  ];
-
   const handleEdit = () => {
     setEditedData({ ...digitizedData });
     setIsEditing(true);
@@ -348,11 +309,8 @@ const ReviewPage = () => {
     setIsEditing(false);
   };
 
-  const handleChange = (field, value) => {
-    setEditedData((current) => ({
-      ...current,
-      [field]: value,
-    }));
+  const handleChange = (path, value) => {
+    setEditedData((current) => setNestedValue(current, path.split("."), value));
   };
 
   const handleApprove = () => {
@@ -363,8 +321,30 @@ const ReviewPage = () => {
     setReviewStatus("rejected");
   };
 
-  const isDifferent = (field) => {
-    return originalData[field] !== digitizedData[field];
+  const renderField = (label, path) => {
+    const value = getNestedValue(isEditing ? editedData : digitizedData, path);
+
+    return (
+      <div key={path} className="space-y-2">
+        <label
+          htmlFor={path}
+          className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
+        >
+          {label}
+        </label>
+        {isEditing ? (
+          <Input
+            id={path}
+            value={value ?? ""}
+            onChange={(event) => handleChange(path, event.target.value)}
+          />
+        ) : (
+          <div className="rounded-md border bg-background px-3 py-2.5 text-sm font-medium">
+            {value || "—"}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -581,71 +561,136 @@ const ReviewPage = () => {
           </CardHeader>
 
           <CardContent className="space-y-5">
-            {!isEditing && (
-              <div className="rounded-lg border bg-muted/20 px-4 py-3">
-                <p className="text-xs text-muted-foreground">
-                  Fields highlighted in yellow differ from the original
-                  document.
-                </p>
-              </div>
+            {responseMessage && (
+              <p className="rounded-md border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
+                {responseMessage}
+              </p>
             )}
 
-            <div className="space-y-5">
-              {fields.map((field) => {
-                const different = isDifferent(field.key);
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">Student</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {renderField("Surname", "student.name.surname")}
+                {renderField("Given Name", "student.name.given_name")}
+                {renderField("Middle Name", "student.name.middle_name")}
+                {renderField("LRN", "student.lrn")}
+                {renderField("Date of Birth", "student.date_of_birth")}
+                {renderField("Sex", "student.sex")}
+              </div>
+            </section>
 
-                return (
-                  <div key={field.key} className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label
-                        htmlFor={field.key}
-                        className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                      >
-                        {field.label}
-                      </label>
+            <Separator />
 
-                      {!isEditing && different && (
-                        <Badge
-                          variant="secondary"
-                          className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100"
-                        >
-                          Difference
-                        </Badge>
-                      )}
-                    </div>
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">School</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {renderField("School Name", "school.name")}
+                {renderField("School ID", "school.school_id")}
+                {renderField("School Year", "school.school_year")}
+              </div>
+            </section>
 
-                    {isEditing ? (
-                      <Input
-                        id={field.key}
-                        value={editedData?.[field.key] ?? ""}
-                        onChange={(event) =>
-                          handleChange(field.key, event.target.value)
-                        }
-                      />
-                    ) : (
-                      <div
-                        className={`rounded-md border px-3 py-2.5 text-sm font-medium ${
-                          different
-                            ? "border-yellow-300 bg-yellow-50"
-                            : "bg-background"
-                        }`}
-                      >
-                        {digitizedData[field.key] ?? "—"}
-                      </div>
+            <Separator />
+
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">Grades</h3>
+              {(digitizedData.grades ?? []).map((grade, gradeIndex) => (
+                <div
+                  key={`${grade.grade_level ?? "grade"}-${gradeIndex}`}
+                  className="space-y-4 border-t pt-4 first:border-t-0 first:pt-0"
+                >
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {renderField(
+                      "Grade Level",
+                      `grades.${gradeIndex}.grade_level`,
                     )}
-
-                    {!isEditing && different && (
-                      <p className="text-xs text-muted-foreground">
-                        Original:{" "}
-                        <span className="font-medium text-foreground">
-                          {originalData[field.key]}
-                        </span>
-                      </p>
+                    {renderField(
+                      "School Year",
+                      `grades.${gradeIndex}.school_year`,
+                    )}
+                    {renderField(
+                      "General Average",
+                      `grades.${gradeIndex}.general_average`,
                     )}
                   </div>
-                );
-              })}
-            </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="border-b text-xs text-muted-foreground">
+                          <th className="p-2 font-medium">Subject</th>
+                          <th className="p-2 font-medium">1st Quarter</th>
+                          <th className="p-2 font-medium">2nd Quarter</th>
+                          <th className="p-2 font-medium">3rd Quarter</th>
+                          <th className="p-2 font-medium">4th Quarter</th>
+                          <th className="p-2 font-medium">Final Rating</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(grade.subjects ?? []).map((subject, subjectIndex) => {
+                          const subjectPath = `grades.${gradeIndex}.subjects.${subjectIndex}`;
+
+                          return (
+                            <tr
+                              key={`${subject.subject ?? "subject"}-${subjectIndex}`}
+                              className="border-b last:border-0"
+                            >
+                              {[
+                                ["subject", "Subject"],
+                                ["first_quarter", "1st Quarter"],
+                                ["second_quarter", "2nd Quarter"],
+                                ["third_quarter", "3rd Quarter"],
+                                ["fourth_quarter", "4th Quarter"],
+                                ["final_rating", "Final Rating"],
+                              ].map(([key, label]) => (
+                                <td key={key} className="p-2">
+                                  {isEditing ? (
+                                    <Input
+                                      aria-label={`${label} for ${subject.subject ?? "subject"}`}
+                                      value={
+                                        getNestedValue(
+                                          editedData,
+                                          `${subjectPath}.${key}`,
+                                        ) ?? ""
+                                      }
+                                      onChange={(event) =>
+                                        handleChange(
+                                          `${subjectPath}.${key}`,
+                                          event.target.value,
+                                        )
+                                      }
+                                    />
+                                  ) : (
+                                    getNestedValue(
+                                      digitizedData,
+                                      `${subjectPath}.${key}`,
+                                    ) || "—"
+                                  )}
+                                </td>
+                              ))}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ))}
+              {digitizedData.grades?.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  No grade records returned.
+                </p>
+              )}
+            </section>
+
+            <Separator />
+
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">Overall</h3>
+              <div className="max-w-sm">
+                {renderField("General Average", "general_average")}
+              </div>
+            </section>
 
             {isEditing && (
               <>

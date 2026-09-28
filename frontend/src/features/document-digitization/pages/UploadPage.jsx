@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { ArrowLeft, CheckCircle2, FileText, Upload, X } from "lucide-react";
 
 import { Badge } from "@/shared/components/ui/badge";
@@ -19,21 +19,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
+import { useRequests } from "@/features/request-management/hooks/useRequests";
 
 const UploadPage = () => {
   const navigate = useNavigate();
+  const { id } = useParams();
 
   const [file, setFile] = useState(null);
   const [isDigitizeDialogOpen, setIsDigitizeDialogOpen] = useState(false);
 
+  const { data: requests } = useRequests();
+
+  const request = requests?.find((req) => req._id === id);
+
   // UI-only mock data
-  const request = {
-    name: "Maria Santos",
-    lrn: "987654321098",
-    academic_year: "2025-2026",
-    request_id: "REQ-2026-00124",
-    document: "Certificate of Enrollment",
-  };
+  // const request = {
+  //   name: "Maria Santos",
+  //   lrn: "987654321098",
+  //   academic_year: "2025-2026",
+  //   request_id: "REQ-2026-00124",
+  //   document: "Certificate of Enrollment",
+  // };
 
   const handleFileChange = (event) => {
     const selectedFile = event.target.files?.[0];
@@ -71,7 +77,7 @@ const UploadPage = () => {
 
     setIsDigitizeDialogOpen(false);
 
-    navigate(`/requests/${request.request_id}/review`, {
+    navigate(`/requests/${request._id}/review`, {
       state: {
         file,
         request,
@@ -188,7 +194,7 @@ const UploadPage = () => {
               <input
                 id="form-137"
                 type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
+                accept=".pdf,.jpg,.jpeg,.png,.heic"
                 className="hidden"
                 onChange={handleFileChange}
               />

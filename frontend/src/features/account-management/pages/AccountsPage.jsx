@@ -254,7 +254,7 @@ const AccountsPage = () => {
                 Total Accounts
               </p>
 
-              <p className="mt-1 text-2xl font-semibold tracking-tight">
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-center">
                 {isLoading ? "—" : accounts.length}
               </p>
             </div>
@@ -272,7 +272,7 @@ const AccountsPage = () => {
                 Active Accounts
               </p>
 
-              <p className="mt-1 text-2xl font-semibold tracking-tight">
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-center">
                 {isLoading ? "—" : activeAccounts}
               </p>
             </div>
@@ -290,7 +290,7 @@ const AccountsPage = () => {
                 Administrators
               </p>
 
-              <p className="mt-1 text-2xl font-semibold tracking-tight">
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-center">
                 {isLoading ? "—" : administratorCount}
               </p>
             </div>
@@ -308,7 +308,7 @@ const AccountsPage = () => {
                 Staff Accounts
               </p>
 
-              <p className="mt-1 text-2xl font-semibold tracking-tight">
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-center">
                 {isLoading ? "—" : staffCount}
               </p>
             </div>
@@ -506,6 +506,7 @@ const AccountsPage = () => {
                           size="icon"
                           title="Edit account"
                           onClick={() => {}}
+                          disabled
                         >
                           <Edit3 className="size-4" />
                         </Button>

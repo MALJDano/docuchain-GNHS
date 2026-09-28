@@ -3,7 +3,7 @@ from apiflask.fields import String, DateTime
 
 
 class GetAllRequestsOut(Schema):
-  id = String()
+  _id = String()
   requestor_id = String()
   lrn = String()
   name = String()

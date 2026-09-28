@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { ArrowLeft, Check, Clock3 } from "lucide-react";
 
 import { Badge } from "@/shared/components/ui/badge";
@@ -11,24 +11,30 @@ import {
   CardTitle,
 } from "@/shared/components/ui/card";
 import { Separator } from "@/shared/components/ui/separator";
+import { useRequests } from "../hooks/useRequests";
 
 const RequestDetails = () => {
   const navigate = useNavigate();
+  const { id } = useParams();
+
+  const { data: requests } = useRequests();
+
+  const request = requests?.find((req) => req._id === id);
 
   // UI-only mock data
-  const request = {
-    name: "Maria Santos",
-    lrn: "987654321098",
-    academic_year: "2025-2026",
-    purpose: "Employment",
-    status: "Pending",
-    submitted_at: "August 20, 2026",
-    request_id: "REQ-2026-00124",
-    document: "Certificate of Enrollment",
-    email: "maria.santos@example.com",
-    contact: "0917 123 4567",
-    remarks: "Request submitted for employment requirements.",
-  };
+  // const request = {
+  //   name: "Maria Santos",
+  //   lrn: "987654321098",
+  //   academic_year: "2025-2026",
+  //   purpose: "Employment",
+  //   status: "Pending",
+  //   submitted_at: "August 20, 2026",
+  //   request_id: "REQ-2026-00124",
+  //   document: "Certificate of Enrollment",
+  //   email: "maria.santos@example.com",
+  //   contact: "0917 123 4567",
+  //   remarks: "Request submitted for employment requirements.",
+  // };
 
   const statusVariants = {
     Approved: "bg-green-100 text-green-700 hover:bg-green-100",
@@ -297,9 +303,7 @@ const RequestDetails = () => {
               <Button
                 type="button"
                 className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                onClick={() =>
-                  navigate(`/requests/${request.request_id}/upload`)
-                }
+                onClick={() => navigate(`/requests/${request._id}/upload`)}
               >
                 Mark as Processing
               </Button>
