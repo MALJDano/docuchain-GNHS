@@ -10,3 +10,19 @@ class GetAllRequestsOut(Schema):
   status = String()
   academic_year = String()
   created_at = DateTime()
+
+class CreateRequestIn(Schema):
+  lrn = String(required=True)
+  name = String(required=True)
+  academic_year_start = String(required=True)
+  academic_year_end = String(required=True)
+
+
+class CreateRequestOut(Schema):
+    _id = String()
+    requestor_id = String()
+    lrn = String()
+    name = String()
+    status = String()
+    academic_year = String()
+    created_at = DateTime()
