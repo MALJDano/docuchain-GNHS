@@ -53,7 +53,7 @@ export const useLogout = () => {
       return data;
     },
 
-    onSuccess: async () => {
+    onSettled: async () => {
       await queryClient.cancelQueries();
       queryClient.clear();
     },
