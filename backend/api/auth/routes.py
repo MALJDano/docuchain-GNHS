@@ -1,9 +1,9 @@
 from apiflask import APIBlueprint
 from flask import make_response
-from flask_jwt_extended import set_access_cookies, set_refresh_cookies
+from flask_jwt_extended import set_access_cookies, set_refresh_cookies, unset_jwt_cookies
 
 from api.auth import service
-from api.auth.schema import LoginIn, LoginOut
+from api.auth.schema import LoginIn, LoginOut, LogoutOut
 
 
 bp = APIBlueprint(
@@ -38,5 +38,17 @@ def login(json_data):
     )
 
     response.headers["Cache-Control"] = "no-store"
+
+    return response
+
+@bp.post("/logout")
+@bp.output(LogoutOut)
+def logout():
+
+    response = make_response({
+        "success": "Logout successful"
+    })
+
+    unset_jwt_cookies(response)
 
     return response

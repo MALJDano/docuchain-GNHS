@@ -8,7 +8,9 @@ export const useLogin = () => {
   return useMutation({
     // mutationFn: async () => {
     mutationFn: async (data) => {
-      const { data: response } = await api.post("/api/auth/login", data);
+      const { data: response } = await api.post("/api/auth/login", data, {
+        skipAuthInterceptor: true,
+      });
       return response;
       // return true;
     },
