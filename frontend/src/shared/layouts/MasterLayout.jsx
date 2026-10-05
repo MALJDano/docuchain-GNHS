@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import {
   LayoutDashboard,
   Users,
@@ -20,6 +20,7 @@ import {
   SheetTrigger,
 } from "@/shared/components/ui/sheet";
 import { Button } from "@/shared/components/ui/button";
+import { useLogout } from "@/features/account-management/hooks/useAuth";
 
 const menus = [
   {
@@ -95,6 +96,9 @@ const Navigation = ({ onNavigate }) => {
 };
 
 const SidebarContent = ({ onNavigate }) => {
+  const { mutate: logout } = useLogout();
+  const navigate = useNavigate();
+
   return (
     <div className="flex flex-col h-full w-full">
       {/* Navigation */}
@@ -112,10 +116,13 @@ const SidebarContent = ({ onNavigate }) => {
       <div className="pt-4">
         <Separator className="mb-4 bg-[#afd3aa]" />
 
-        <Link
-          to="/"
-          onClick={onNavigate}
-          className="group flex items-center gap-3 px-3 py-3 rounded-lg text-[#285c4b] hover:bg-[#e9f7e7] hover:text-red-600 transition-all duration-200"
+        <Button
+          onClick={() => {
+            logout();
+            navigate("/login");
+          }}
+          variant="ghost"
+          className="group w-full flex items-center justify-start gap-3 px-3 py-3 rounded-lg text-[#285c4b] hover:bg-[#e9f7e7] hover:text-red-600 transition-all duration-200"
         >
           <LogOut
             size={20}
@@ -123,7 +130,7 @@ const SidebarContent = ({ onNavigate }) => {
           />
 
           <span className="font-semibold">Sign out</span>
-        </Link>
+        </Button>
       </div>
     </div>
   );

@@ -10,3 +10,7 @@ class LoginIn(Schema):
 class LoginOut(Schema):
     # access_token = String()
     message = String(required=True)
+
+
+class LogoutOut(Schema):
+    success = String(required=True)

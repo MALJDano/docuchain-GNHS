@@ -5,7 +5,7 @@ import {
   Check,
   CheckCircle2,
   Edit3,
-  FileText,
+  // FileText,
   RotateCcw,
   X,
   XCircle,
@@ -428,9 +428,10 @@ const ReviewPage = () => {
       </Card>
 
       {/* Review Section */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      {/* <div className="grid grid-cols-1 gap-6 xl:grid-cols-2"> */}
+      <div className="grid grid-cols-1 gap-6  ">
         {/* Original Document */}
-        <Card className="overflow-hidden">
+        {/* <Card className="overflow-hidden">
           <CardHeader>
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -536,7 +537,7 @@ const ReviewPage = () => {
               </div>
             </div>
           </CardContent>
-        </Card>
+        </Card> */}
 
         {/* Digitized Data */}
         <Card>

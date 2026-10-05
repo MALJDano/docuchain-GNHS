@@ -1,4 +1,5 @@
 from apiflask import APIBlueprint
+from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from api.users import service
 from api.users.schema import CreateUserIn, EditUserIn, GetUserOut
@@ -12,11 +13,15 @@ bp = APIBlueprint(
 
 @bp.get("")
 @bp.output(GetUserOut(many=True))
+@jwt_required()
 def get_all_users():
-    return service.get_users()
+    user_id = get_jwt_identity()
+
+    return service.get_users(user_id)
 
 
 @bp.post("/create")
+@jwt_required()
 @bp.input(CreateUserIn)
 @bp.output(GetUserOut, status_code=201)
 def create_user(json_data):

@@ -2,11 +2,17 @@ from datetime import datetime, timezone
 
 from apiflask import HTTPError
 from werkzeug.security import generate_password_hash
+from api.users.repository import get_by_id
 
 from api.users import repository
 
 
-def get_users():
+def get_users(user_id):
+  isAdmin = get_by_id(user_id)
+
+  if not isAdmin:
+      raise HTTPError(403, message="You do not have permission to view this resource")
+  
   users = repository.get_all()
   return users
 

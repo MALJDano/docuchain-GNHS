@@ -1,4 +1,5 @@
 import axios from "axios";
+import { toast } from "sonner";
 
 const api = axios.create({
   // baseURL: "https://docuchain-backend-cu77.onrender.com",
@@ -14,6 +15,11 @@ const api = axios.create({
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (error.response?.status === 401 && !error.config?.skipAuthInterceptor) {
+      toast.error("Unauthorized. Please log in.");
+      // window.location.href = "/login";
+    }
+
     return Promise.reject({
       message: error.response?.data?.message || "Something went wrong",
       status: error.response?.status,
