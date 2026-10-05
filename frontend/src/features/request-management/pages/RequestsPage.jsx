@@ -131,7 +131,16 @@ const Requests = () => {
             </thead>
 
             <tbody className="divide-y divide-gray-200 text-[15px] text-gray-700">
-              {requests?.length > 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-16 text-center">
+                    <div className="flex flex-col items-center gap-3 text-gray-500">
+                      <div className="h-8 w-8 animate-spin rounded-full border-4 border-green-100 border-t-green-700" />
+                      <span className="text-sm">Loading requests...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : requests?.length > 0 ? (
                 requests.map((request, index) => (
                   <tr
                     key={index}
