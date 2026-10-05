@@ -1,39 +1,39 @@
+import { useCreateRequest } from "@/features/request-management/hooks/useRequests";
 import { Button } from "@/shared/components/ui/button";
 import { FileTextIcon, SendHorizonalIcon, UserCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
-// import { z } from "zod";
-// import { zodResolver } from "@hookform/resolvers/zod";
-// import { useCreateRequest } from "../../hooks/useRequests";
+import { z } from "zod";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 
-// const currentYear = new Date().getFullYear();
+const currentYear = new Date().getFullYear();
 
-// const formSchema = z
-//   .object({
-//     name: z.string().min(1, "Full name is required"),
+const formSchema = z
+  .object({
+    name: z.string().min(1, "Full name is required"),
 
-//     lrn: z.string().regex(/^\d{12}$/, "LRN must be exactly 12 digits"),
+    lrn: z.string().regex(/^\d{12}$/, "LRN must be exactly 12 digits"),
 
-//     academic_year_start: z.coerce
-//       .number()
-//       .min(1900, "Invalid year")
-//       .max(currentYear + 1, "Invalid year"),
+    academic_year_start: z.coerce
+      .number()
+      .min(1900, "Invalid year")
+      .max(currentYear + 1, "Invalid year"),
 
-//     academic_year_end: z.coerce
-//       .number()
-//       .min(1900, "Invalid year")
-//       .max(currentYear + 1, "Invalid year"),
+    academic_year_end: z.coerce
+      .number()
+      .min(1900, "Invalid year")
+      .max(currentYear + 1, "Invalid year"),
 
-//     purpose: z.string().min(1, "Purpose is required"),
+    purpose: z.string().min(1, "Purpose is required"),
 
-//     agreement: z.boolean().refine((value) => value === true, {
-//       message: "You must agree before submitting.",
-//     }),
-//   })
-//   .refine((data) => data.academic_year_end >= data.academic_year_start, {
-//     path: ["academic_year_end"],
-//     message: "End year must be greater than or equal to start year.",
-//   });
+    agreement: z.boolean().refine((value) => value === true, {
+      message: "You must agree before submitting.",
+    }),
+  })
+  .refine((data) => data.academic_year_end >= data.academic_year_start, {
+    path: ["academic_year_end"],
+    message: "End year must be greater than or equal to start year.",
+  });
 
 const NewRequestForm = () => {
   const {
@@ -42,7 +42,7 @@ const NewRequestForm = () => {
     reset,
     formState: { errors },
   } = useForm({
-    // resolver: zodResolver(formSchema),
+    resolver: zodResolver(formSchema),
     defaultValues: {
       name: "",
       lrn: "",
@@ -53,13 +53,20 @@ const NewRequestForm = () => {
     },
   });
 
-  // const createRequest = useCreateRequest();
+  const createRequest = useCreateRequest();
   // const isSubmitting = createRequest.isPending;
   // const isSubmitting = false;
 
-  const onSubmit = async () => {
+  const onSubmit = async (data) => {
     try {
-      // await createRequest.mutateAsync(data);
+      const payload = {
+        ...data,
+        academic_year_start: String(data.academic_year_start),
+        academic_year_end: String(data.academic_year_end),
+      };
+      delete payload.agreement;
+
+      await createRequest.mutateAsync(payload);
       toast.success("Request submitted successfully");
       reset();
     } catch (error) {

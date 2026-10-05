@@ -6,12 +6,12 @@ export const useRequestorLogin = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async () => {
-      // mutationFn: async (data) => {
-      // const { data: response } = await api.post("/api/requestor/login", data);
+    // mutationFn: async () => {
+    mutationFn: async (data) => {
+      const { data: response } = await api.post("/api/requestor/login", data);
 
-      // return response;
-      return true;
+      return response;
+      // return true;
     },
 
     onSuccess: async () => {
@@ -26,15 +26,15 @@ export const useVerifyRequestorOtp = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async () => {
-      // mutationFn: async (data) => {
-      //   const { data: response } = await api.post(
-      //     "/api/requestor/verify-otp",
-      //     data,
-      //   );
+    // mutationFn: async () => {
+    mutationFn: async (data) => {
+      const { data: response } = await api.post(
+        "/api/requestor/verify-otp",
+        data,
+      );
 
-      //   return response;
-      return true;
+      return response;
+      // return true;
     },
 
     onSuccess: async () => {

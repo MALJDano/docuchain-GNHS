@@ -7,6 +7,7 @@ from werkzeug.exceptions import HTTPException
 
 from api.auth.routes import bp as auth_bp
 from api.requests.routes import bp as requests_bp
+from api.requestor.routes import bp as requestor_bp
 from api.users.routes import bp as users_bp
 from api.cv.routes import bp as cv_bp
 from api.cv_external.routes import bp as cv_external_bp
@@ -35,9 +36,18 @@ CORS(
 
 app.register_blueprint(users_bp)
 app.register_blueprint(requests_bp)
+app.register_blueprint(requestor_bp)
 app.register_blueprint(auth_bp)
 app.register_blueprint(cv_bp)
 app.register_blueprint(cv_external_bp)
+
+app.security_schemes = {
+    "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+    }
+}
 
 
 @app.get("/api")
@@ -76,6 +86,6 @@ if __name__ == "__main__":
 
     app.run(
         host="0.0.0.0",
-        port=5001,
+        port=port,
         debug=True,
     )

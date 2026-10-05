@@ -144,8 +144,7 @@ const OTPInput = ({ email, onBack }) => {
 
         {verifyOtp.isError && (
           <FieldError className="text-center">
-            {verifyOtp.error?.response?.data?.message ||
-              "Invalid or expired OTP."}
+            {verifyOtp.error.message || "Invalid or expired OTP."}
           </FieldError>
         )}
 
