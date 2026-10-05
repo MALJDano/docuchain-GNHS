@@ -1,6 +1,6 @@
 from apiflask import APIBlueprint
 from flask import make_response
-from flask_jwt_extended import set_refresh_cookies
+from flask_jwt_extended import set_access_cookies, set_refresh_cookies
 
 from api.auth import service
 from api.auth.schema import LoginIn, LoginOut
@@ -23,12 +23,18 @@ def login(json_data):
     )
 
     response = make_response({
-        "access_token": result["access_token"],
+        # "access_token": result["access_token"],
+        "message": "Login successful"
     })
 
-    set_refresh_cookies(
+    # set_refresh_cookies(
+    #     response,
+    #     result["refresh_token"],
+    # )
+
+    set_access_cookies(
         response,
-        result["refresh_token"],
+        result["access_token"],
     )
 
     response.headers["Cache-Control"] = "no-store"

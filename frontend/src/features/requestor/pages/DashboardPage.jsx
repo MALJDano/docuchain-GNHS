@@ -1,58 +1,62 @@
+import { useRequests } from "@/features/request-management/hooks/useRequests";
+import { formatDate } from "@/shared/utils/formatDate";
 import { CheckLineIcon, ClipboardClockIcon, FileTextIcon } from "lucide-react";
 import { useNavigate } from "react-router";
 
 function RequestorDashboard() {
   const navigate = useNavigate();
 
-  const requests = [
-    {
-      id: 1,
-      name: "Juan Dela Cruz",
-      lrn: "123456789012",
-      academic_year: "2025-2026",
-      purpose: "Good Moral Certificate",
-      status: "Approved",
-      created_at: "08/01/2026",
-    },
-    {
-      id: 2,
-      name: "Maria Santos",
-      lrn: "987654321098",
-      academic_year: "2025-2026",
-      purpose: "Certificate of Enrollment",
-      status: "Pending",
-      created_at: "08/05/2026",
-    },
-    {
-      id: 3,
-      name: "John Reyes",
-      lrn: "456789123456",
-      academic_year: "2024-2025",
-      purpose: "Transcript of Records",
-      status: "Released",
-      created_at: "07/28/2026",
-    },
-    {
-      id: 4,
-      name: "Angela Garcia",
-      lrn: "741852963147",
-      academic_year: "2025-2026",
-      purpose: "Form 137",
-      status: "Processing",
-      created_at: "08/10/2026",
-    },
-    {
-      id: 5,
-      name: "Mark Lopez",
-      lrn: "852963741258",
-      academic_year: "2023-2024",
-      purpose: "Diploma Request",
-      status: "Rejected",
-      created_at: "07/15/2026",
-    },
-  ];
+  // const requests = [
+  //   {
+  //     id: 1,
+  //     name: "Juan Dela Cruz",
+  //     lrn: "123456789012",
+  //     academic_year: "2025-2026",
+  //     purpose: "Good Moral Certificate",
+  //     status: "Approved",
+  //     created_at: "08/01/2026",
+  //   },
+  //   {
+  //     id: 2,
+  //     name: "Maria Santos",
+  //     lrn: "987654321098",
+  //     academic_year: "2025-2026",
+  //     purpose: "Certificate of Enrollment",
+  //     status: "Pending",
+  //     created_at: "08/05/2026",
+  //   },
+  //   {
+  //     id: 3,
+  //     name: "John Reyes",
+  //     lrn: "456789123456",
+  //     academic_year: "2024-2025",
+  //     purpose: "Transcript of Records",
+  //     status: "Released",
+  //     created_at: "07/28/2026",
+  //   },
+  //   {
+  //     id: 4,
+  //     name: "Angela Garcia",
+  //     lrn: "741852963147",
+  //     academic_year: "2025-2026",
+  //     purpose: "Form 137",
+  //     status: "Processing",
+  //     created_at: "08/10/2026",
+  //   },
+  //   {
+  //     id: 5,
+  //     name: "Mark Lopez",
+  //     lrn: "852963741258",
+  //     academic_year: "2023-2024",
+  //     purpose: "Diploma Request",
+  //     status: "Rejected",
+  //     created_at: "07/15/2026",
+  //   },
+  // ];
 
-  let isLoading = false;
+  const { data: requests, isLoading } = useRequests();
+
+  // let isLoading = false;
 
   const statusColors = {
     Approved: "bg-green-100 text-green-700",
@@ -157,7 +161,7 @@ function RequestorDashboard() {
                 <td className="px-6 py-4">{request.name}</td>
                 <td className="px-6 py-4">{request.lrn}</td>
                 <td className="px-6 py-4">{request.academic_year}</td>
-                <td className="px-6 py-4">{request.created_at}</td>
+                <td className="px-6 py-4">{formatDate(request.created_at)}</td>
 
                 <td className="px-6 py-4">
                   <span

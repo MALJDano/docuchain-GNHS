@@ -13,22 +13,23 @@ bp = APIBlueprint(
 
 @bp.get("")
 @bp.output(GetAllRequestsOut(many=True))
-# @jwt_required()
+@bp.doc(security="bearerAuth")
+@jwt_required()
 def get_all_requests():
+    user_id = get_jwt_identity()
+    # print(user_id)
 
-    # user_id = get_jwt_identity()
-
-    return service.get_requests()
-
+    return service.get_requests(user_id)
+    
 
 @bp.post("")
 @bp.input(CreateRequestIn)
 @bp.output(CreateRequestOut, status_code=201)
+@bp.doc(security="bearerAuth")
 @jwt_required()
-def create_request(data):
+def create_request(json_data):
     user_id = get_jwt_identity()
-    # user_id = get_jwt_identity()
 
-    data["_id"] = user_id
+    json_data["_id"] = user_id
 
-    return service.create_request(data)
+    return service.create_request(json_data)
