@@ -11,6 +11,9 @@ class LoginOut(Schema):
     # access_token = String()
     message = String(required=True)
 
+class MeOut(Schema):
+    email = String(required=True)
+    role = String(required=True)
 
 class LogoutOut(Schema):
     success = String(required=True)

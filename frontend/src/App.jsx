@@ -18,6 +18,8 @@ import UploadPage from "./features/document-digitization/pages/UploadPage";
 import ReviewPage from "./features/document-digitization/pages/ReviewPage";
 import DocumentsPage from "./features/document-viewer/pages/DocumentsPage";
 import AccountsPage from "./features/account-management/pages/AccountsPage";
+import { ProtectedRoute } from "./shared/pages/ProtectedRoute";
+import { ProtectedRouteRequestor } from "./shared/pages/ProtectedRouteRequestor";
 
 function App() {
   return (
@@ -30,29 +32,33 @@ function App() {
           <Route path="/requestor/login" element={<RequestorLogin />} />
 
           {/* Admin */}
-          <Route element={<MasterLayout />}>
-            <Route path="/home" element={<Dashboard />} />
-            <Route path="/accounts" element={<AccountsPage />} />
-            <Route path="/requests">
-              <Route index element={<Requests />} />
-              <Route path=":id" element={<RequestDetails />} />
-              <Route path=":id/upload" element={<UploadPage />} />
-              <Route path=":id/review" element={<ReviewPage />} />
+          <Route element={<ProtectedRoute />}>
+            <Route element={<MasterLayout />}>
+              <Route path="/home" element={<Dashboard />} />
+              <Route path="/accounts" element={<AccountsPage />} />
+              <Route path="/requests">
+                <Route index element={<Requests />} />
+                <Route path=":id" element={<RequestDetails />} />
+                <Route path=":id/upload" element={<UploadPage />} />
+                <Route path=":id/review" element={<ReviewPage />} />
+              </Route>
+              <Route path="/documents" element={<DocumentsPage />} />
+              <Route path="/profile" element={<>Profile Page</>} />
             </Route>
-            <Route path="/documents" element={<DocumentsPage />} />
-            <Route path="/profile" element={<>Profile Page</>} />
           </Route>
 
           {/* Requestor */}
-          <Route path="/requestor" element={<RequestorLayout />}>
-            <Route index element={<Navigate to="dashboard" replace />} />
-            <Route path="dashboard" element={<RequestorDashboard />} />
-            <Route path="requests">
-              <Route index element={<RequestsPage />} />
-              <Route path=":requestId" element={<RequestDetailsPage />} />
+          <Route element={<ProtectedRouteRequestor />}>
+            <Route path="/requestor" element={<RequestorLayout />}>
+              <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="dashboard" element={<RequestorDashboard />} />
+              <Route path="requests">
+                <Route index element={<RequestsPage />} />
+                <Route path=":requestId" element={<RequestDetailsPage />} />
+              </Route>
+              <Route path="new-request" element={<NewRequestPage />} />
+              <Route path="documents" element={<>Approved Documents Page</>} />
             </Route>
-            <Route path="new-request" element={<NewRequestPage />} />
-            <Route path="documents" element={<>Approved Documents Page</>} />
           </Route>
 
           {/* Not Found Page */}

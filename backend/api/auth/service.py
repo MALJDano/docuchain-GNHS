@@ -4,11 +4,12 @@ from flask_jwt_extended import (
     create_refresh_token,
 )
 
-from api.auth import repository
+from api.auth import repository as auth_repository
+from api.requestor import repository as requestor_repository
 
 
 def login(email: str, password: str):
-    user = repository.get_by_email(email)
+    user = auth_repository.get_by_email(email)
 
     if not user:
         raise HTTPError(
@@ -22,7 +23,7 @@ def login(email: str, password: str):
             message="User account is inactive",
         )
 
-    if not repository.check_password(user, password):
+    if not auth_repository.check_password(user, password):
         raise HTTPError(
             401,
             message="Invalid email or password",
@@ -42,3 +43,25 @@ def login(email: str, password: str):
         "access_token": access_token,
         "refresh_token": refresh_token,
     }
+
+def get_current_user(user_id):
+    user = auth_repository.find_by_id(user_id)
+
+    if user:
+        return {
+            "email": user["email"],
+            "role": user["role"],
+        }
+
+    user = requestor_repository.find_by_id(user_id)
+
+    if user:
+        return {
+            "email": user["email"],
+            "role": "Requestor",
+        }
+
+    raise HTTPError(
+        401,
+        message="User not authenticated",
+    )

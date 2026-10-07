@@ -1,9 +1,9 @@
 from apiflask import APIBlueprint
 from flask import make_response
-from flask_jwt_extended import set_access_cookies, set_refresh_cookies, unset_jwt_cookies
+from flask_jwt_extended import get_jwt_identity, jwt_required, set_access_cookies, set_refresh_cookies, unset_jwt_cookies
 
 from api.auth import service
-from api.auth.schema import LoginIn, LoginOut, LogoutOut
+from api.auth.schema import LoginIn, LoginOut, LogoutOut, MeOut
 
 
 bp = APIBlueprint(
@@ -52,3 +52,10 @@ def logout():
     unset_jwt_cookies(response)
 
     return response
+
+@bp.get("/me")
+@bp.output(MeOut)
+@jwt_required()
+def me():
+    user_id = get_jwt_identity()
+    return service.get_current_user(user_id=user_id)

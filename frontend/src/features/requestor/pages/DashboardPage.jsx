@@ -1,3 +1,4 @@
+import { useMe } from "@/features/account-management/hooks/useAuth";
 import { useRequests } from "@/features/request-management/hooks/useRequests";
 import { formatDate } from "@/shared/utils/formatDate";
 import { CheckLineIcon, ClipboardClockIcon, FileTextIcon } from "lucide-react";
@@ -55,6 +56,10 @@ function RequestorDashboard() {
   // ];
 
   const { data: requests, isLoading } = useRequests();
+
+  const { data: me } = useMe();
+
+  console.log(me);
 
   // let isLoading = false;
 

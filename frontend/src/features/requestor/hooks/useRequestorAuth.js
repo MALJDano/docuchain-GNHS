@@ -8,6 +8,9 @@ export const useRequestorLogin = () => {
   return useMutation({
     // mutationFn: async () => {
     mutationFn: async (data) => {
+      await queryClient.cancelQueries();
+      queryClient.clear();
+
       const { data: response } = await api.post("/api/requestor/login", data);
 
       return response;
