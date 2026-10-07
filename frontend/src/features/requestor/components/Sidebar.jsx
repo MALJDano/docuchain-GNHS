@@ -7,9 +7,11 @@ import {
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router";
 import gulodLogo from "@/assets/images/gulodLogo.png";
+import { useLogout } from "@/features/account-management/hooks/useAuth";
 
 const Sidebar = () => {
   const navigate = useNavigate();
+  const { mutate: logout } = useLogout();
 
   return (
     <div className="flex flex-col max-w-72 w-full border-r h-full bg-white">
@@ -65,6 +67,7 @@ const Sidebar = () => {
         <button
           className="flex gap-4 px-4 py-2 items-center hover:bg-red-500/10 rounded-md w-full text-red-500 cursor-pointer"
           onClick={() => {
+            logout();
             navigate("/requestor/login");
           }}
         >

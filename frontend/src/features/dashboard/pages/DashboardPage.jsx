@@ -72,9 +72,14 @@ import {
   CardTitle,
 } from "@/shared/components/ui/card";
 import { Separator } from "@/shared/components/ui/separator";
+import { useMe } from "@/features/account-management/hooks/useAuth";
 
 const DashboardPage = () => {
   const navigate = useNavigate();
+
+  const { data: me } = useMe();
+
+  console.log(me);
 
   // UI-only mock data
   const stats = {
