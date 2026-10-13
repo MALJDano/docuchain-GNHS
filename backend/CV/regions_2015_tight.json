@@ -1,13 +1,13 @@
 {
     "_fixed_rotation": 0,
     "_raw_aspect": "landscape",
-    "_reference_image": "IMG_0957.HEIC",
+    "_reference_image": "IMG_0958.HEIC",
     "general_average": {
         "coordinates": [
-            0.81,
-            0.175,
-            0.86,
-            0.195
+            0.825,
+            0.155,
+            0.855,
+            0.178
         ],
         "type": "handwritten",
         "unit": "fraction",
@@ -15,10 +15,10 @@
     },
     "district": {
         "coordinates": [
-            0.55,
-            0.13,
-            0.65,
-            0.15
+            0.58,
+            0.105,
+            0.64,
+            0.13
         ],
         "type": "printed",
         "unit": "fraction",
@@ -27,10 +27,10 @@
     },
     "division": {
         "coordinates": [
-            0.55,
-            0.175,
-            0.68,
-            0.195
+            0.57,
+            0.145,
+            0.62,
+            0.17
         ],
         "type": "printed",
         "unit": "fraction",
@@ -39,10 +39,10 @@
     },
     "school_year": {
         "coordinates": [
-            0.68,
-            0.175,
+            0.685,
+            0.15,
             0.74,
-            0.195
+            0.172
         ],
         "type": "handwritten",
         "unit": "fraction",
@@ -50,10 +50,10 @@
     },
     "student_name": {
         "coordinates": [
-            0.14,
-            0.135,
-            0.35,
-            0.155
+            0.18,
+            0.095,
+            0.44,
+            0.12
         ],
         "type": "handwritten",
         "unit": "fraction",
@@ -61,10 +61,10 @@
     },
     "lrn": {
         "coordinates": [
-            0.175,
-            0.09,
+            0.16,
+            0.04,
             0.24,
-            0.105
+            0.065
         ],
         "type": "handwritten",
         "unit": "fraction",
@@ -72,10 +72,10 @@
     },
     "school": {
         "coordinates": [
-            0.437,
-            0.0815,
-            0.592,
-            0.0965
+            0.43,
+            0.045,
+            0.58,
+            0.075
         ],
         "type": "printed",
         "unit": "fraction",
