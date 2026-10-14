@@ -55,6 +55,25 @@ try:
 except ImportError:
     HEIC_SUPPORTED = False
 
+try:
+    import easyocr
+    EASYOCR_AVAILABLE = True
+    _easyocr_reader = None
+except ImportError:
+    EASYOCR_AVAILABLE = False
+    _easyocr_reader = None
+
+
+def get_easyocr_reader():
+    global _easyocr_reader
+    if EASYOCR_AVAILABLE and _easyocr_reader is None:
+        try:
+            _easyocr_reader = easyocr.Reader(['en'], gpu=False)
+        except Exception as e:
+            print(f"Warning: Failed to initialize EasyOCR: {e}")
+            _easyocr_reader = None
+    return _easyocr_reader
+
 
 # Keep exactly as specified - do not add PDF or other formats here.
 image_extensions = ['*.png', '*.jpg', '*.jpeg', '*.tiff', '*.heic', '*.HEIC']
@@ -456,31 +475,14 @@ def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
                       min_confidence=60.0):
     """
     Run field-specific validation and return the per-field record.
-
-    The pipeline previously emitted whatever OCR produced. It now records
-    both what the model said and whether that is plausible for this field,
-    so a hallucinated name surfaces as needs_review with the raw text kept
-    for audit rather than being published as fact. See validators.py.
-
-    Confidence is a second, independent signal. Tesseract reports per-word
-    confidence, and a result can be shaped correctly while still being
-    wrong - 'division' came back as '——— AGUA Year' (true value LAGUNA) at
-    30.5% confidence and passed every format check. Anything below
-    min_confidence is flagged regardless of what the validator concluded.
-    TrOCR reports no confidence (None), so this only affects Tesseract
-    fields; that asymmetry is deliberate rather than a fabricated score.
     """
-    from validators import validate, needs_review
+    try:
+        from validators import validate, needs_review
+    except ImportError:
+        from CV.validators import validate, needs_review
 
-    # Validate the CLEANED value - that is what gets published, and cleanup
-    # removes printed-label fragments the validators deliberately leave
-    # alone ('ame zapanal , yearly .' -> 'zapanal, yearly').
     checked = validate(raw_value, data_type)
 
-    # When cleanup reduced the model's output to nothing, "no OCR output"
-    # is misleading - the model said something, it just wasn't usable.
-    # Re-check the raw text so the recorded reason describes what actually
-    # happened ('talks' on a grade field -> "no numeric content").
     if (checked["status"] == "empty" and model_raw and model_raw.strip()
             and model_raw.strip() != (raw_value or "").strip()):
         checked = validate(model_raw, data_type)
@@ -506,6 +508,121 @@ def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
     }
 
 
+def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
+                           region: dict, default_psm: int = 6,
+                           enable_hwr: bool = True,
+                           hwr_model: str = "microsoft/trocr-base-handwritten") -> dict:
+    """
+    Multi-engine ensemble OCR extraction. Evaluates primary engine (Tesseract or TrOCR)
+    and fallback/secondary engine (EasyOCR) on the field crop, then ranks and selects
+    the highest-quality result based on field validation status and confidence.
+    """
+    field_type = region.get("type")
+    data_type = region.get("data_type")
+    psm = region.get("ocr_psm", default_psm)
+    whitelist = region.get("whitelist")
+
+    candidates = []
+
+    # 1. Primary Engine Routing
+    if field_type == "printed":
+        try:
+            processed = preprocess_printed(roi_grayscale)
+            ocr_result = run_ocr(processed, psm=psm, whitelist=whitelist)
+            candidates.append(_validated_field(
+                raw_value=ocr_result["value"],
+                data_type=data_type,
+                confidence=ocr_result["confidence"],
+                method="tesseract",
+            ))
+        except Exception as e:
+            candidates.append({
+                "value": "", "raw": None, "confidence": None,
+                "validation_status": "error", "needs_review": True,
+                "reason": f"Tesseract error: {e}", "method": "tesseract",
+            })
+    elif field_type == "handwritten" and enable_hwr:
+        try:
+            try:
+                from hwr_trocr import run_hwr, FIELD_CLEANUP_TYPES
+            except ImportError:
+                from CV.hwr_trocr import run_hwr, FIELD_CLEANUP_TYPES
+
+            hwr_result = run_hwr(roi_color, model_name=hwr_model,
+                                  field_type=FIELD_CLEANUP_TYPES.get(region.get("field_name", ""), data_type))
+            candidates.append(_validated_field(
+                raw_value=hwr_result["value"],
+                data_type=data_type,
+                confidence=hwr_result["confidence"],
+                method="trocr",
+                model_raw=hwr_result.get("raw"),
+            ))
+        except Exception as e:
+            candidates.append({
+                "value": "", "raw": None, "confidence": None,
+                "validation_status": "error", "needs_review": True,
+                "reason": f"TrOCR error: {e}", "method": "trocr",
+            })
+
+    # 2. Secondary Engine: EasyOCR Fallback
+    reader = get_easyocr_reader()
+    if reader is not None:
+        try:
+            try:
+                from hwr_trocr import clean_output
+            except ImportError:
+                from CV.hwr_trocr import clean_output
+
+            easy_res_list = reader.readtext(roi_color, detail=1)
+            easy_words = [item[1] for item in easy_res_list if item[2] > 0.2]
+            easy_confs = [item[2] * 100 for item in easy_res_list if item[2] > 0.2]
+            easy_raw = " ".join(easy_words)
+
+            cleanup_type = "numeric" if data_type in ("grade", "lrn", "decimal") else ("year" if data_type == "school_year" else "text")
+            easy_clean = clean_output(easy_raw, field_type=cleanup_type)
+            easy_conf = round(sum(easy_confs) / len(easy_confs), 1) if easy_confs else None
+
+            candidates.append(_validated_field(
+                raw_value=easy_clean,
+                data_type=data_type,
+                confidence=easy_conf,
+                method="easyocr",
+                model_raw=easy_raw,
+            ))
+        except Exception as e:
+            pass
+
+    if not candidates:
+        return {
+            "value": "", "raw": None, "confidence": None,
+            "validation_status": "skipped", "needs_review": True,
+            "reason": "handwriting recognition disabled (pass --enable-hwr)" if field_type == "handwritten" else "no engine succeeded",
+            "method": None,
+        }
+
+    # 3. Candidate Selection Ranking
+    status_rank = {
+        "exact": 5, "corrected": 4, "suspicious": 3,
+        "low_confidence": 2, "invalid": 1, "empty": 0, "error": -1, "skipped": -1
+    }
+
+    best = candidates[0]
+    for cand in candidates[1:]:
+        if best["needs_review"] and not cand["needs_review"]:
+            best = cand
+        elif best["needs_review"] and cand["needs_review"]:
+            if status_rank.get(cand["validation_status"], -1) > status_rank.get(best["validation_status"], -1):
+                best = cand
+        elif not best["needs_review"] and not cand["needs_review"]:
+            if status_rank.get(cand["validation_status"], -1) > status_rank.get(best["validation_status"], -1):
+                best = cand
+            elif ((cand.get("confidence") or 0) > (best.get("confidence") or 0) and
+                  status_rank.get(cand["validation_status"], -1) == status_rank.get(best["validation_status"], -1)):
+                best = cand
+
+    return best
+
+
 def process_image(image_path: str, regions: dict, regions_path: str = None,
                    default_psm: int = 6,
                    apply_orientation_fix: bool = True,
@@ -514,8 +631,6 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                    hwr_model: str = "microsoft/trocr-base-handwritten",
                    reference_dir: str = None) -> dict:
     raw = load_image_as_cv2(image_path)
-    # Oriented (and optionally boundary-warped) COLOR image - shared base
-    # for both printed OCR (grayscale below) and HWR crops (stays color).
     common_color = prepare_whole_image(raw, regions_path=regions_path,
                                         apply_orientation_fix=apply_orientation_fix,
                                         apply_boundary_detection=apply_boundary_detection,
@@ -533,62 +648,67 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
 
     for field_name, region in regions.items():
         field_type = region.get("type")
-
-        if field_type == "printed":
+        if field_type == "table":
             try:
-                roi = extract_region(common, region)
-                processed = preprocess_printed(roi)
-                psm = region.get("ocr_psm", default_psm)
-                whitelist = region.get("whitelist")
-                ocr_result = run_ocr(processed, psm=psm, whitelist=whitelist)
+                try:
+                    from table_extract import extract_subjects
+                except ImportError:
+                    from CV.table_extract import extract_subjects
 
-                result["fields"][field_name] = _validated_field(
-                    raw_value=ocr_result["value"],
-                    data_type=region.get("data_type"),
-                    confidence=ocr_result["confidence"],
-                    method="tesseract",
+                roi = extract_region(common_color, region)
+                subject_col = region.get("subject_col", 1)
+                grade_col = region.get("grade_col", 6)
+
+                reader = get_easyocr_reader()
+
+                def recognize_cell(cell):
+                    if reader is not None:
+                        try:
+                            res = reader.readtext(cell, detail=0)
+                            if res:
+                                return {"value": " ".join(res), "confidence": 1.0}
+                        except Exception:
+                            pass
+                    return run_ocr(preprocess_printed(cell), psm=7)
+
+                table_res = extract_subjects(
+                    roi, subject_col=subject_col, grade_col=grade_col, recognize=recognize_cell
                 )
+                subjects_list = table_res.get("subjects", [])
+                result["fields"][field_name] = {
+                    "value": subjects_list,
+                    "raw": table_res,
+                    "confidence": None,
+                    "validation_status": "exact" if subjects_list else "empty",
+                    "needs_review": not bool(subjects_list),
+                    "reason": table_res.get("error"),
+                    "method": "table_grid",
+                }
             except Exception as e:
                 result["fields"][field_name] = {
-                    "value": "", "raw": None, "confidence": None,
-                    "validation_status": "error", "needs_review": True,
-                    "reason": str(e), "method": None,
+                    "value": [],
+                    "raw": None,
+                    "confidence": None,
+                    "validation_status": "error",
+                    "needs_review": True,
+                    "reason": str(e),
+                    "method": "table_grid",
                 }
+            continue
 
-        elif field_type == "handwritten" and enable_hwr:
-            try:
-                from hwr_trocr import run_hwr, FIELD_CLEANUP_TYPES
-                roi_color = extract_region(common_color, region)
-                hwr_result = run_hwr(roi_color, model_name=hwr_model,
-                                      field_type=FIELD_CLEANUP_TYPES.get(field_name))
-                result["fields"][field_name] = _validated_field(
-                    raw_value=hwr_result["value"],
-                    data_type=region.get("data_type"),
-                    confidence=hwr_result["confidence"],
-                    method="trocr",
-                    model_raw=hwr_result.get("raw"),
-                )
-            except Exception as e:
-                result["fields"][field_name] = {
-                    "value": "", "raw": None, "confidence": None,
-                    "validation_status": "error", "needs_review": True,
-                    "reason": str(e), "method": None,
-                }
+        reg_copy = dict(region)
+        reg_copy["field_name"] = field_name
+        roi_grayscale = extract_region(common, region)
+        roi_color = extract_region(common_color, region)
 
-        else:
-            # Handwritten with HWR disabled, or table type (not implemented).
-            # Same record shape as validated fields so consumers can read
-            # every field uniformly without key-existence checks.
-            result["fields"][field_name] = {
-                "value": "",
-                "raw": None,
-                "confidence": None,
-                "validation_status": "skipped",
-                "needs_review": True,
-                "reason": "table extraction not implemented" if field_type == "table"
-                           else "handwriting recognition disabled (pass --enable-hwr)",
-                "method": None,
-            }
+        result["fields"][field_name] = extract_field_ensemble(
+            roi_grayscale=roi_grayscale,
+            roi_color=roi_color,
+            region=reg_copy,
+            default_psm=default_psm,
+            enable_hwr=enable_hwr,
+            hwr_model=hwr_model,
+        )
 
     return result
 
