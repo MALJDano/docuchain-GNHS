@@ -87,9 +87,15 @@ def to_target_schema(result: dict) -> dict:
         else:
             out[schema_key] = entry.get("value") or None
 
-    # Not implemented - see module docstring. Emitted so the key is always
-    # present rather than silently missing.
-    out["subjects"] = []
+    # Extract subjects if present in fields
+    subjects_entry = fields.get("subjects")
+    if subjects_entry and isinstance(subjects_entry.get("value"), list):
+        out["subjects"] = subjects_entry["value"]
+        if subjects_entry.get("needs_review"):
+            review.append("subjects")
+    else:
+        out["subjects"] = []
+
     out["verification_required"] = review
     return out
 
