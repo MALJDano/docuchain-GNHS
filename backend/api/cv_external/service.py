@@ -7,9 +7,14 @@ from google.genai import types
 from PIL import Image
 
 
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+def get_gemini_client(custom_api_key=None):
+    api_key = custom_api_key or os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        return None
+    try:
+        return genai.Client(api_key=api_key)
+    except Exception:
+        return None
 
 
 prompt = """
@@ -117,7 +122,13 @@ response_schema = {
 }
 
 
-def digitize_image_service(image_file):
+def digitize_image_service(image_file, api_key=None):
+    client = get_gemini_client(custom_api_key=api_key)
+    if client is None:
+        return {
+            "message": "Gemini API key is not configured or provided.",
+            "data": None,
+        }, 400
 
     image_bytes = image_file.read()
 
