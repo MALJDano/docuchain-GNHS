@@ -23,7 +23,7 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { Separator } from "@/shared/components/ui/separator";
 
-import { useDigitize } from "../hooks/useDigitize";
+import { useCvExternal } from "../hooks/useCvExternal";
 
 const getNestedValue = (value, path) =>
   path.split(".").reduce((current, key) => current?.[key], value);
@@ -47,10 +47,10 @@ const ReviewPage = () => {
   const { file, request } = location.state ?? {};
 
   const {
-    mutateAsync: digitize,
+    mutateAsync: cvexternal,
     reset: resetDigitization,
     isPending: isDigitizing,
-  } = useDigitize();
+  } = useCvExternal();
 
   const hasStartedDigitization = useRef(false);
 
@@ -82,57 +82,19 @@ const ReviewPage = () => {
       //   template: "2015",
       // });
 
-      const rawResult = await digitize({
-        detail: true,
-        enable_hwr: true,
+      const result = await cvexternal({
         image: file,
-        template: request?.template ?? "2015",
       });
 
-      console.log("Digitization result:", rawResult);
+      console.log("Digitization result:", result);
 
-      if (!rawResult) {
-        throw new Error("The digitization response was empty.");
+      if (!result?.data || typeof result.data !== "object") {
+        throw new Error("The digitization response did not contain data.");
       }
 
-      // Map local Form 137 OCR schema to ReviewPage UI schema
-      const mappedData = {
-        student: {
-          name: {
-            surname: rawResult.student_name ? rawResult.student_name.split(",")[0]?.trim() : "",
-            given_name: rawResult.student_name && rawResult.student_name.includes(",") ? rawResult.student_name.split(",")[1]?.trim() : (rawResult.student_name || ""),
-            middle_name: "",
-          },
-          lrn: rawResult.lrn || "",
-          date_of_birth: "",
-          sex: "",
-        },
-        school: {
-          name: rawResult.school || "",
-          school_id: "",
-          school_year: rawResult.school_year || "",
-        },
-        grades: [
-          {
-            grade_level: rawResult.grade_level || "Grade 10",
-            school_year: rawResult.school_year || "",
-            general_average: rawResult.general_average || "",
-            subjects: (rawResult.subjects || []).map((s) => ({
-              subject: s.name,
-              first_quarter: "",
-              second_quarter: "",
-              third_quarter: "",
-              fourth_quarter: "",
-              final_rating: s.grade || "",
-            })),
-          },
-        ],
-        general_average: rawResult.general_average || "",
-      };
-
-      setDigitizedData(mappedData);
-      setEditedData(mappedData);
-      setResponseMessage("Extracted locally using multi-engine Form 137 OCR.");
+      setDigitizedData(result.data);
+      setEditedData(result.data);
+      setResponseMessage(result.message ?? "");
       setDigitizationStatus("success");
     } catch (error) {
       console.error("Digitization failed:", error);
