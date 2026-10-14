@@ -193,7 +193,7 @@ def clean_output(raw: str, field_type: str = None) -> str:
         # the risk of eating a real surname outweighs the tidiness.
         label_fragments = [
             "i. name", "l. name", "lrn no", "name", "ame",
-            "division", "district", "school",
+            "division", "district", "school", "school year", "year",
         ]
         separators = " .:-_,;|"
 
