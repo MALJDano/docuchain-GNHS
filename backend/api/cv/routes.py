@@ -66,6 +66,8 @@ class Form137ExtractIn(Schema):
 
     enable_hwr = Boolean(load_default=True)
     detail = Boolean(load_default=False)
+    auto_restore = Boolean(load_default=True)
+    mode = String(load_default="auto", validate=validate.OneOf(["auto", "deep", "standard"]))
 
 
 @bp.post("/extract")
@@ -76,10 +78,13 @@ def extract_form137(files_data):
 
     # Convert the API template name to the actual regions JSON file.
     regions_file = TEMPLATE_REGIONS[template]
+    mode = files_data.get("mode", "auto")
+    auto_restore = files_data.get("auto_restore", True) if mode != "standard" else False
 
     return service.extract_form137(
         image=files_data["image"],
         template=regions_file,
         enable_hwr=files_data.get("enable_hwr", True),
         detail=files_data.get("detail", False),
+        auto_restore=auto_restore,
     )
