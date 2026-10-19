@@ -44,6 +44,12 @@ class TestForm137Pipeline(unittest.TestCase):
         if not os.path.exists(img_path) or not os.path.exists(reg_path):
             self.skipTest("Sample image or region file missing")
 
+        try:
+            import transformers
+            import torch
+        except ImportError:
+            self.skipTest("TrOCR dependencies (torch, transformers) not installed")
+
         regions = load_regions(reg_path)
         res = process_image(img_path, regions, regions_path=reg_path, enable_hwr=True, reference_dir="backend/CV/Images")
         schema = to_target_schema(res)

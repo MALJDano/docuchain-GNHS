@@ -14,6 +14,7 @@ class Form137ExtractOut(Schema):
     subjects = List(Dict(), allow_none=True)
 
     verification_required = List(String(), allow_none=True)
+    restored_fields = List(String(), allow_none=True)
 
 
 class Form137ExtractIn(Schema):
@@ -22,3 +23,5 @@ class Form137ExtractIn(Schema):
     enable_hwr = Boolean(load_default=True)
     combined = Boolean(load_default=True)
     detail = Boolean(load_default=False)
+    auto_restore = Boolean(load_default=True)
+    mode = String(load_default="auto")

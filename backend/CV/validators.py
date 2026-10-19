@@ -40,6 +40,50 @@ INVALID = "invalid"
 EMPTY = "empty"
 
 
+# PreP-OCR (arXiv:2505.20429) Systematic Confusion Map for Digits
+_PREP_OCR_NUMERIC_MAP = {
+    'O': '0', 'o': '0',
+    'S': '5', 's': '5',
+    'B': '8',
+    'Z': '2', 'z': '2',
+    'I': '1', 'l': '1', '|': '1',
+    'G': '6', 'b': '6',
+}
+
+# Local institutional gazetteer for fuzzy dictionary verification
+DEPED_GAZETTEER = [
+    "GULOD NATIONAL HIGH SCHOOL",
+    "GULOD NHS",
+    "CABUYAO",
+    "LAGUNA",
+    "CALAMBA",
+    "CAMARINES SUR",
+    "SAN ROQUE ELEM. SCH.",
+    "SAN ROQUE ELEMENTARY SCHOOL",
+    "MARINIG SOUTH ELEM.",
+    "TAWOG HIGH SCHOOL",
+    "GULOD BARANGAY HIGH",
+    "GULOD ELEM. SCHOOL",
+]
+
+
+def _levenshtein_distance(s1: str, s2: str) -> int:
+    if len(s1) < len(s2):
+        return _levenshtein_distance(s2, s1)
+    if len(s2) == 0:
+        return len(s1)
+    prev = range(len(s2) + 1)
+    for i, c1 in enumerate(s1):
+        curr = [i + 1]
+        for j, c2 in enumerate(s2):
+            insertions = prev[j + 1] + 1
+            deletions = curr[j] + 1
+            substitutions = prev[j] + (c1 != c2)
+            curr.append(min(insertions, deletions, substitutions))
+        prev = curr
+    return prev[-1]
+
+
 def _result(value, status, reason=None, raw=None):
     return {"value": value, "status": status, "reason": reason, "raw": raw}
 
@@ -55,18 +99,30 @@ def validate_lrn(raw: str) -> dict:
     Leading zeros are significant, so this never casts to int. Wrong digit
     counts are flagged, never padded or truncated - a 'repaired' LRN that
     points at the wrong student is worse than an admitted failure.
+    Includes PreP-OCR optical character confusion repair.
     """
     if not raw or not raw.strip():
         return _result(None, EMPTY, "no OCR output", raw)
 
     digits = re.sub(r"\D", "", raw)
     if not digits:
+        # Attempt PreP-OCR substitution
+        repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in raw.strip())
+        rep_digits = re.sub(r"\D", "", repaired)
+        if len(rep_digits) == 12:
+            return _result(rep_digits, CORRECTED, "repaired OCR letter-digit substitutions (PreP-OCR)", raw)
         return _result(None, INVALID, "no digits found", raw)
 
     if len(digits) == 12:
         status = VALID if digits == raw.strip() else CORRECTED
         reason = None if status == VALID else "stripped non-digit characters"
         return _result(digits, status, reason, raw)
+
+    # Attempt PreP-OCR substitution for dropped/confused digits (e.g. 'O' interpreted as letter)
+    repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in raw.strip())
+    rep_digits = re.sub(r"\D", "", repaired)
+    if len(rep_digits) == 12:
+        return _result(rep_digits, CORRECTED, "repaired OCR letter-digit substitutions (PreP-OCR)", raw)
 
     return _result(
         None, SUSPICIOUS,
@@ -148,9 +204,9 @@ def validate_grade(raw: str, lo: float = 50.0, hi: float = 100.0) -> dict:
     try:
         value = float(kept)
     except ValueError:
-        return _result(None, INVALID, f"not numeric: {kept!r}", raw)
+        value = None
 
-    if lo <= value <= hi:
+    if value is not None and lo <= value <= hi:
         status = VALID if kept == text else CORRECTED
         reason = None if status == VALID else "stripped non-numeric characters"
         return _result(kept, status, reason, raw)
@@ -158,11 +214,32 @@ def validate_grade(raw: str, lo: float = 50.0, hi: float = 100.0) -> dict:
     # Year-prefix repair, only for clean 4-digit integers
     if "." not in kept and len(kept) == 4 and kept[:2] in ("19", "20"):
         tail = kept[2:]
-        tail_val = float(tail)
-        if lo <= tail_val <= hi:
-            return _result(tail, CORRECTED,
-                            f"removed year-like prefix from {kept!r} "
-                            f"(4-digit value impossible for a grade)", raw)
+        try:
+            tail_val = float(tail)
+            if lo <= tail_val <= hi:
+                return _result(tail, CORRECTED,
+                                f"removed year-like prefix from {kept!r} "
+                                f"(4-digit value impossible for a grade)", raw)
+        except ValueError:
+            pass
+
+    # PreP-OCR optical character confusion repair (e.g. '78.2O' -> '78.20', '8Z' -> '82')
+    repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in text)
+    rep_kept = re.sub(r"[^\d.]", "", repaired).strip(".")
+    if rep_kept.count(".") > 1:
+        f_idx = rep_kept.find(".")
+        rep_kept = rep_kept[: f_idx + 1] + rep_kept[f_idx + 1:].replace(".", "")
+    if rep_kept:
+        try:
+            r_val = float(rep_kept)
+            if lo <= r_val <= hi:
+                return _result(rep_kept, CORRECTED, "PreP-OCR confusion repair: normalized optical digit misreads", raw)
+            if "." not in rep_kept and len(rep_kept) == 4 and rep_kept[:2] in ("19", "20"):
+                rtail = rep_kept[2:]
+                if lo <= float(rtail) <= hi:
+                    return _result(rtail, CORRECTED, "PreP-OCR repair + removed year prefix", raw)
+        except ValueError:
+            pass
 
     return _result(None, SUSPICIOUS,
                     f"{kept} outside plausible grade range {lo}-{hi} - "
@@ -331,6 +408,20 @@ def validate_school(raw: str, require_keyword: bool = True) -> dict:
                             "academy/college) - cannot confirm this is a school "
                             "name rather than a misread", raw)
 
+    # Check local gazetteer for typo recovery
+    up_text = text.upper()
+    best_match = None
+    min_dist = 999
+    for entry in DEPED_GAZETTEER:
+        if require_keyword and not any(k in entry.lower() for k in keywords):
+            continue
+        dist = _levenshtein_distance(up_text, entry)
+        if dist <= 2 and dist < min_dist:
+            min_dist = dist
+            best_match = entry
+    if best_match is not None and min_dist > 0:
+        return _result(best_match, CORRECTED, f"fuzzy-matched local gazetteer entry (edit dist {min_dist})", raw)
+
     status = VALID if text == raw.strip() else CORRECTED
     reason = None if status == VALID else "trimmed surrounding OCR noise"
     return _result(text, status, reason, raw)
@@ -376,3 +467,44 @@ ACCEPTED = {VALID, CORRECTED}
 
 def needs_review(status: str) -> bool:
     return status not in ACCEPTED
+
+
+def rank_and_arbitrate_candidates(candidates: list) -> dict:
+    """
+    Ranks multi-candidate outputs and arbitrates consensus across preprocessing filters.
+    Scores candidates based on:
+    1. Validation status rank: exact (5) > corrected (4) > suspicious (2) > low_confidence (1) > invalid (0) > empty (-1) > error (-1)
+    2. Multi-engine/multi-candidate consensus bonus (matching clean values get boosted)
+    3. Engine confidence
+    """
+    if not candidates:
+        return {
+            "value": "", "raw": None, "confidence": None,
+            "validation_status": "empty", "needs_review": True,
+            "reason": "no candidates evaluated", "method": None,
+        }
+
+    status_rank = {
+        "exact": 5, "corrected": 4, "suspicious": 2,
+        "low_confidence": 1, "invalid": 0, "empty": -1, "error": -1, "skipped": -1
+    }
+
+    val_counts = {}
+    for c in candidates:
+        v = c.get("value")
+        st = c.get("validation_status")
+        if v and st in ("exact", "corrected", "suspicious"):
+            val_counts[v] = val_counts.get(v, 0) + 1
+
+    def score_candidate(cand):
+        st = cand.get("validation_status", "empty")
+        s = status_rank.get(st, -1) * 10.0
+        conf = cand.get("confidence") or 0.0
+        s += min(conf, 100.0) * 0.05
+        v = cand.get("value")
+        if v and val_counts.get(v, 0) > 1:
+            s += 3.0 * val_counts[v]
+        return s
+
+    return max(candidates, key=score_candidate)
+

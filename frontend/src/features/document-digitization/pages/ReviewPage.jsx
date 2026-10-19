@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   CheckCircle2,
   Edit3,
   // FileText,
   RotateCcw,
+  Sparkles,
   X,
   XCircle,
 } from "lucide-react";
@@ -63,6 +65,9 @@ const ReviewPage = () => {
   const [responseMessage, setResponseMessage] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const [reviewStatus, setReviewStatus] = useState(null);
+  const [verificationRequired, setVerificationRequired] = useState([]);
+  const [restoredFields, setRestoredFields] = useState([]);
+  const [restorationMode, setRestorationMode] = useState("auto");
 
   /*
    * Run digitization.
@@ -75,18 +80,12 @@ const ReviewPage = () => {
     setDigitizationStatus("loading");
 
     try {
-      // const result = await digitize({
-      //   detail: true,
-      //   enable_hwr: true,
-      //   image: file,
-      //   template: "2015",
-      // });
-
       const rawResult = await digitize({
         detail: true,
         enable_hwr: true,
         image: file,
         template: request?.template ?? "2015",
+        mode: restorationMode,
       });
 
       console.log("Digitization result:", rawResult);
@@ -94,6 +93,9 @@ const ReviewPage = () => {
       if (!rawResult) {
         throw new Error("The digitization response was empty.");
       }
+
+      setVerificationRequired(rawResult.verification_required || []);
+      setRestoredFields(rawResult.restored_fields || []);
 
       // Map local Form 137 OCR schema to ReviewPage UI schema
       const mappedData = {
@@ -132,7 +134,12 @@ const ReviewPage = () => {
 
       setDigitizedData(mappedData);
       setEditedData(mappedData);
-      setResponseMessage("Extracted locally using multi-engine Form 137 OCR.");
+      const isRestored = (rawResult.restored_fields || []).length > 0;
+      setResponseMessage(
+        isRestored
+          ? `Extracted locally. Adaptive PreP-OCR restoration recovered ${rawResult.restored_fields.length} degraded field(s).`
+          : "Extracted locally using multi-engine Form 137 OCR."
+      );
       setDigitizationStatus("success");
     } catch (error) {
       console.error("Digitization failed:", error);
@@ -359,17 +366,55 @@ const ReviewPage = () => {
     setReviewStatus("rejected");
   };
 
+  const isFieldRestored = (path) => {
+    if (!restoredFields || restoredFields.length === 0) return false;
+    if (path.startsWith("student.name") && restoredFields.includes("student_name")) return true;
+    if (path === "student.lrn" && restoredFields.includes("lrn")) return true;
+    if (path === "school.name" && restoredFields.includes("school")) return true;
+    if (path.includes("school_year") && restoredFields.includes("school_year")) return true;
+    if (path.includes("general_average") && restoredFields.includes("general_average")) return true;
+    if (path.includes("grade_level") && restoredFields.includes("grade_level")) return true;
+    return false;
+  };
+
+  const isFieldNeedsReview = (path) => {
+    if (!verificationRequired || verificationRequired.length === 0) return false;
+    if (path.startsWith("student.name") && verificationRequired.includes("student_name")) return true;
+    if (path === "student.lrn" && verificationRequired.includes("lrn")) return true;
+    if (path === "school.name" && verificationRequired.includes("school")) return true;
+    if (path.includes("school_year") && verificationRequired.includes("school_year")) return true;
+    if (path.includes("general_average") && verificationRequired.includes("general_average")) return true;
+    if (path.includes("grade_level") && verificationRequired.includes("grade_level")) return true;
+    return false;
+  };
+
   const renderField = (label, path) => {
     const value = getNestedValue(isEditing ? editedData : digitizedData, path);
+    const restored = isFieldRestored(path);
+    const needsReview = isFieldNeedsReview(path);
 
     return (
       <div key={path} className="space-y-2">
-        <label
-          htmlFor={path}
-          className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-        >
-          {label}
-        </label>
+        <div className="flex items-center justify-between">
+          <label
+            htmlFor={path}
+            className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
+          >
+            {label}
+          </label>
+          <div className="flex items-center gap-1.5">
+            {restored && (
+              <Badge variant="outline" className="border-amber-400 bg-amber-50 text-[10px] text-amber-700 font-medium">
+                Auto-Restored
+              </Badge>
+            )}
+            {needsReview && (
+              <Badge variant="outline" className="border-red-400 bg-red-50 text-[10px] text-red-700 font-medium">
+                Needs Review
+              </Badge>
+            )}
+          </div>
+        </div>
         {isEditing ? (
           <Input
             id={path}
@@ -377,7 +422,11 @@ const ReviewPage = () => {
             onChange={(event) => handleChange(path, event.target.value)}
           />
         ) : (
-          <div className="rounded-md border bg-background px-3 py-2.5 text-sm font-medium">
+          <div
+            className={`rounded-md border bg-background px-3 py-2.5 text-sm font-medium ${
+              needsReview ? "border-red-300 bg-red-50/20" : restored ? "border-amber-300 bg-amber-50/20" : ""
+            }`}
+          >
             {value || "—"}
           </div>
         )}
@@ -580,7 +629,7 @@ const ReviewPage = () => {
         {/* Digitized Data */}
         <Card>
           <CardHeader>
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-base">Digitized Data</CardTitle>
 
@@ -590,16 +639,50 @@ const ReviewPage = () => {
                 </CardDescription>
               </div>
 
-              {!isEditing && (
-                <Button variant="outline" size="sm" onClick={handleEdit}>
-                  <Edit3 className="mr-2 size-4" />
-                  Edit Data
-                </Button>
-              )}
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="font-medium">Mode:</span>
+                  <select
+                    value={restorationMode}
+                    onChange={(e) => setRestorationMode(e.target.value)}
+                    className="rounded border border-input bg-background px-2 py-1 text-xs font-medium"
+                    disabled={isDigitizing}
+                  >
+                    <option value="auto">Auto Adaptive</option>
+                    <option value="deep">Always Deep</option>
+                    <option value="standard">Standard Only</option>
+                  </select>
+                </div>
+
+                {!isEditing && (
+                  <Button variant="outline" size="sm" onClick={handleEdit}>
+                    <Edit3 className="mr-2 size-4" />
+                    Edit Data
+                  </Button>
+                )}
+              </div>
             </div>
           </CardHeader>
 
           <CardContent className="space-y-5">
+            {restoredFields.length > 0 && (
+              <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+                <Sparkles className="size-4 shrink-0 text-amber-600" />
+                <span>
+                  <strong>Adaptive Restoration Recovered {restoredFields.length} field(s):</strong> Directional crease shadows and paper degradation were filtered using PreP-OCR median fusion and digital restoration.
+                </span>
+              </div>
+            )}
+
+            {verificationRequired.length > 0 && (
+              <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50/70 px-3.5 py-2.5 text-xs text-red-900">
+                <AlertTriangle className="size-4 shrink-0 text-red-600" />
+                <span>
+                  <strong>Manual Verification Needed:</strong> {verificationRequired.length} field(s) were flagged by domain validators. Please visually verify against the document preview before approving.
+                </span>
+              </div>
+            )}
+
             {responseMessage && (
               <p className="rounded-md border bg-muted/20 px-3 py-2 text-sm text-muted-foreground">
                 {responseMessage}

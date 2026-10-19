@@ -32,6 +32,12 @@ export const useDigitize = () => {
       formData.append("enable_hwr", String(data.enable_hwr));
       formData.append("image", data.image);
       formData.append("template", String(data.template));
+      if (data.mode) {
+        formData.append("mode", String(data.mode));
+      }
+      if (data.auto_restore !== undefined) {
+        formData.append("auto_restore", String(data.auto_restore));
+      }
 
       const response = await api.post("/api/form137/extract", formData);
 
