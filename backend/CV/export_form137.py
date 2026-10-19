@@ -72,34 +72,91 @@ def to_target_schema(result: dict) -> dict:
     For historical records an admitted gap is more useful than a confident
     fabrication - "student_name": null beats "student_name":
     "Attendance 400 000 in.000 Illinois".
+
+    Provisional values, raw OCR candidates, and confidence scores are
+    retained in "field_metadata" to empower Human-in-the-Loop review and
+    one-click registrar confirmation.
     """
     fields = result.get("fields", {})
     out, review, restored = {}, [], []
+    field_metadata = {}
 
     for schema_key, region_name in SIMPLE_FIELDS.items():
         entry = fields.get(region_name)
         if not entry:
             out[schema_key] = None
+            field_metadata[schema_key] = {
+                "provisional_value": None,
+                "raw": None,
+                "confidence": None,
+                "validation_status": "missing_region",
+                "needs_review": False,
+                "restored": False,
+                "reason": "Region not defined for this template",
+                "method": None,
+            }
             continue
-        if entry.get("restored"):
+
+        is_restored = bool(entry.get("restored"))
+        needs_rev = bool(entry.get("needs_review"))
+
+        if is_restored:
             restored.append(schema_key)
-        if entry.get("needs_review"):
+
+        if needs_rev:
             out[schema_key] = None
             review.append(schema_key)
         else:
             out[schema_key] = entry.get("value") or None
 
+        raw_val = entry.get("raw")
+        val = entry.get("value")
+        provisional = val if (val is not None and str(val).strip() != "") else (raw_val if (raw_val is not None and str(raw_val).strip() != "") else None)
+
+        field_metadata[schema_key] = {
+            "provisional_value": provisional,
+            "raw": raw_val,
+            "confidence": entry.get("confidence"),
+            "validation_status": entry.get("validation_status"),
+            "needs_review": needs_rev,
+            "restored": is_restored,
+            "reason": entry.get("reason"),
+            "method": entry.get("method"),
+        }
+
     # Extract subjects if present in fields
     subjects_entry = fields.get("subjects")
     if subjects_entry and isinstance(subjects_entry.get("value"), list):
         out["subjects"] = subjects_entry["value"]
-        if subjects_entry.get("needs_review"):
+        needs_sub_rev = bool(subjects_entry.get("needs_review"))
+        if needs_sub_rev:
             review.append("subjects")
+        field_metadata["subjects"] = {
+            "provisional_value": subjects_entry.get("value"),
+            "raw": subjects_entry.get("raw"),
+            "confidence": subjects_entry.get("confidence"),
+            "validation_status": subjects_entry.get("validation_status"),
+            "needs_review": needs_sub_rev,
+            "restored": bool(subjects_entry.get("restored")),
+            "reason": subjects_entry.get("reason"),
+            "method": subjects_entry.get("method", "table_grid"),
+        }
     else:
         out["subjects"] = []
+        field_metadata["subjects"] = {
+            "provisional_value": [],
+            "raw": None,
+            "confidence": None,
+            "validation_status": "empty",
+            "needs_review": False,
+            "restored": False,
+            "reason": None,
+            "method": None,
+        }
 
     out["verification_required"] = review
     out["restored_fields"] = restored
+    out["field_metadata"] = field_metadata
     return out
 
 
