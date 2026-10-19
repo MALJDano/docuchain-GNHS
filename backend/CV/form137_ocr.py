@@ -599,6 +599,82 @@ def preprocess_printed(
     return img
 
 
+def suppress_horizontal_rulings(binary: np.ndarray, min_line_width: int = 25,
+                                protect_vertical_stems: bool = True) -> np.ndarray:
+    """
+    Detect and suppress horizontal printed form underlines (e.g. 'Name: ______')
+    that cut across or intersect character descenders and baselines.
+
+    Parameters:
+        binary: 2D uint8 image (0 = background, 255 = ink / foreground)
+        min_line_width: minimum span of the horizontal line
+        protect_vertical_stems: preserves vertical strokes intersecting the underline
+    """
+    img = binary.copy()
+    h, w = img.shape[:2]
+    min_w = max(min_line_width, int(w * 0.08))
+
+    # Detect horizontal lines
+    h_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (min_w, 1))
+    horizontal_lines = cv2.morphologyEx(img, cv2.MORPH_OPEN, h_kernel)
+
+    if protect_vertical_stems:
+        # Detect vertical strokes crossing the horizontal line
+        v_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 6))
+        vertical_strokes = cv2.morphologyEx(img, cv2.MORPH_OPEN, v_kernel)
+        # Intersections between vertical strokes and horizontal lines
+        intersections = cv2.bitwise_and(horizontal_lines, vertical_strokes)
+        # Dilate intersections slightly to protect letter junctions
+        intersections_dilated = cv2.dilate(intersections, cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)))
+        # Remove protected intersections from lines to be subtracted
+        lines_to_remove = cv2.subtract(horizontal_lines, intersections_dilated)
+    else:
+        lines_to_remove = horizontal_lines
+
+    cleaned = cv2.subtract(img, lines_to_remove)
+    return cleaned
+
+
+def preprocess_typewriter(roi: np.ndarray) -> np.ndarray:
+    """
+    Specialized pipeline for mechanical typewriter and dot-matrix impact print
+    on pre-printed form blanks (such as the 2008 Form 137 copy):
+        1. Grayscale + CLAHE contrast boost
+        2. Unsharp masking to sharpen broken ribbon strokes
+        3. Adaptive Gaussian binarization (inverted for morphology)
+        4. Horizontal form ruling line suppression
+        5. Dot-matrix 2x2 dilation bridge to reconnect micro-dots and ribbon speckles
+        6. Inverted back to standard black-on-white image for OCR engines
+    """
+    img = roi.copy()
+    if img.ndim == 3:
+        img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+    # 1. CLAHE contrast
+    clahe_op = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
+    enhanced = clahe_op.apply(img)
+
+    # 2. Unsharp mask
+    enhanced = unsharp_mask(enhanced, sigma=1.0, strength=1.2)
+
+    # 3. Binarize (white ink on black background for morphological line removal)
+    inv_binary = cv2.adaptiveThreshold(
+        enhanced, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+        cv2.THRESH_BINARY_INV, blockSize=25, C=10
+    )
+
+    # 4. Suppress horizontal underlines
+    no_underline = suppress_horizontal_rulings(inv_binary, min_line_width=25)
+
+    # 5. Dot-matrix ribbon dilation bridge
+    bridge_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2, 2))
+    bridged = cv2.dilate(no_underline, bridge_kernel, iterations=1)
+
+    # Invert back to standard black ink on white background for OCR engines
+    final_img = cv2.bitwise_not(bridged)
+    return final_img
+
+
 # ---------------------------------------------------------------------------
 # 4. Tesseract OCR with confidence
 # ---------------------------------------------------------------------------
@@ -703,7 +779,23 @@ def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
     candidates = []
 
     # 1. Primary Engine Routing (Baseline)
-    if field_type == "printed":
+    if field_type == "typewriter":
+        try:
+            processed = preprocess_typewriter(roi_grayscale)
+            ocr_result = run_ocr(processed, psm=psm, whitelist=whitelist)
+            candidates.append(_validated_field(
+                raw_value=ocr_result["value"],
+                data_type=data_type,
+                confidence=ocr_result["confidence"],
+                method="typewriter_dilated",
+            ))
+        except Exception as e:
+            candidates.append({
+                "value": "", "raw": None, "confidence": None,
+                "validation_status": "error", "needs_review": True,
+                "reason": f"Typewriter OCR error: {e}", "method": "typewriter_dilated",
+            })
+    elif field_type == "printed":
         try:
             processed = preprocess_printed(roi_grayscale)
             ocr_result = run_ocr(processed, psm=psm, whitelist=whitelist)
@@ -851,7 +943,7 @@ def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
         # Sauvola Local Variance Adaptive Binarization
         try:
             sauvola_crop = sauvola_binarize(roi_grayscale, window_size=25, k=0.2)
-            if field_type == "printed" or data_type in ("grade", "lrn", "decimal", "school_year"):
+            if field_type in ("printed", "typewriter") or data_type in ("grade", "lrn", "decimal", "school_year"):
                 sauv_ocr = run_ocr(sauvola_crop, psm=psm, whitelist=whitelist)
                 candidates.append(_validated_field(
                     raw_value=sauv_ocr["value"],
@@ -859,6 +951,19 @@ def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
                     confidence=sauv_ocr["confidence"],
                     method="sauvola",
                 ))
+        except Exception:
+            pass
+
+        # Typewriter & Underline Suppression Candidate
+        try:
+            tw_crop = preprocess_typewriter(roi_grayscale)
+            tw_ocr = run_ocr(tw_crop, psm=psm, whitelist=whitelist)
+            candidates.append(_validated_field(
+                raw_value=tw_ocr["value"],
+                data_type=data_type,
+                confidence=tw_ocr["confidence"],
+                method="typewriter_suppressed",
+            ))
         except Exception:
             pass
 
@@ -930,7 +1035,8 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                     return run_ocr(preprocess_printed(cell), psm=7)
 
                 table_res = extract_subjects(
-                    roi, subject_col=subject_col, grade_col=grade_col, recognize=recognize_cell
+                    roi, subject_col=subject_col, grade_col=grade_col,
+                    recognize=recognize_cell, col_ranges=region.get("col_ranges")
                 )
                 subjects_list = table_res.get("subjects", [])
                 result["fields"][field_name] = {
