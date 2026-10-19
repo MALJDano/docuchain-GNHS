@@ -121,6 +121,8 @@ The table below catalogs every commit in the repository from the initial project
 | `b935d4f` | 2026-10-19 | Cyril22500 | `Merge pull request #3 from Cj22500/enhance-historical-form137-restoration` | Merged adaptive historical restoration engine into main. |
 | `8942d80` | 2026-10-19 | Cj22500 | `feat(cv-ui): implement human-in-the-loop verification, provisional suggestions & dual-pane document review` | **Human-in-the-Loop (HITL) Verification System:**<br/>1. Backend `field_metadata` retention with provisional OCR suggestions & confidence scores.<br/>2. API schema extension for `field_metadata`.<br/>3. Dual-pane side-by-side Form 137 review (`xl:grid-cols-2`).<br/>4. Zoomable original document viewer (50%–300% zoom).<br/>5. Interactive Verification Checklist banner with smooth-scroll jump navigation.<br/>6. 1-click `[✓ Confirm]` / `[✏️ Correct]` inline provisional suggestion cards.<br/>7. Approval Safeguard Dialog preventing premature approval of unreviewed fields.<br/>8. Unit tests in `test_pipeline.py`. |
 | `4b3b27e` | 2026-10-19 | Cyril22500 | `Merge pull request #4 from Cj22500/feat/human-in-the-loop-verification` | Merged Human-in-the-Loop verification and dual-pane review into main. |
+| `904b26c` | 2026-10-19 | Cj22500 | `docs: document human-in-the-loop verification architecture & update commit timeline` | Updated architecture documentation with HITL verification workflows and commit timeline. |
+| `b90b83e` | 2026-10-19 | Cj22500 | `feat(cv): enhance historical 2008 typewriter restoration & open-grid table extraction` | **2008 Historical Copy & Typewriter Enhancement:**<br/>1. Pre-printed underline & baseline suppression (`suppress_horizontal_rulings`).<br/>2. Typewriter/dot-matrix ribbon bridging with elliptical dilation (`preprocess_typewriter`).<br/>3. Open-grid projection-based subject table extraction (`extract_subjects_open_grid`).<br/>4. Full-field calibration in `regions_2008.json` (middle initial, birth date, place of birth, sex, grade level, school year).<br/>5. Auto-computed General Average arithmetic mean fallback.<br/>6. Frontend ReviewPage mapping for historical fields.<br/>7. Unit tests expanded to 19 passing tests in `test_historical_enhancement.py` and `test_pipeline.py`. |
 
 ---
 
@@ -257,6 +259,16 @@ When dealing with century-old documents or severely degraded photocopies, optica
 
 ---
 
+### 3.10 Historical 2008 Mechanical Typewriter Restoration & Open-Grid Table Extraction
+Analysis of the 2008 Form 137 copy (`IMG_0981.HEIC`) revealed that its text was printed using mechanical typewriter and dot-matrix impact ribbon rather than cursive handwriting, while sitting on solid pre-printed form underlines and lacking vertical ruling lines in the subject table. To reliably ingest such records:
+1. **Pre-Printed Underline & Baseline Suppression (`suppress_horizontal_rulings`):** Employs directional morphological opening (`(min_w, 1)`) to isolate solid printed form lines (`Name: _________`) while computing vertical stroke intersections (`(1, 6)` kernel) and protecting them with dilated junctions (`(3, 3)`), ensuring typewriter character descenders and stems are not amputated when lines are subtracted.
+2. **Typewriter Ribbon & Dot-Matrix Morphological Bridging (`preprocess_typewriter`):** Chains CLAHE local contrast boosting, unsharp edge masking (`sigma=1.0, strength=1.2`), Gaussian adaptive binarization, underline suppression, and $2 \times 2$ elliptical dilation to bridge micro-gaps between ribbon ink dots.
+3. **Open-Grid Projection-Based Table Extraction (`extract_subjects_open_grid`):** For historical forms without vertical table borders, uses vertical density profile gutters (Subjects: $0.00\text{--}0.42$, Ratings: $0.42\text{--}0.75$) and horizontal projection peak slicing (`h_proj > 1500`) to cleanly extract 10–11 subject rows without cell grid failure.
+4. **Auto-Computed General Average Fallback:** When physical forms leave the `Ave.` field blank, the pipeline computes the arithmetic mean of all valid subject marks ($84.0$), marks `validation_status: "computed"` under `field_metadata`, and flags it in `verification_required` for registrar sign-off.
+5. **Full Historical Field Calibration (`regions_2008.json`):** Widened coordinates to capture the middle initial (`NAELGA, ROWEGINE M.`), school name (`TAWOG HIGH SCHOOL`), birth date, place of birth, sex, grade level, and school year.
+
+---
+
 ## 4. Quantitative Benchmark Results on Real Form 137 Documents
 
 The benchmarks below were measured using real historical documents from `backend/CV/Images/`:
@@ -264,7 +276,7 @@ The benchmarks below were measured using real historical documents from `backend
 | Document Template | Physical Condition | Baseline Outcome (Pre-Cj22500) | Current Outcome (Post-Cj22500 + PreP-OCR) | Measured Gain / Impact |
 | :--- | :--- | :--- | :--- | :--- |
 | **1983** (`IMG_0971.HEIC`) | Faded graphite pencil, yellowed lignin paper, fold creases | 1/3 usable (`general_average` failed to `1981`, `school_year` failed, name failed) | **3/3 recovered** (`general_average`: 81, `school_year`: 1983-84, `student_name` contrast restored) | **+104% optical contrast boost**; 1981 year hallucination repaired to 81 |
-| **2008** (`IMG_0981.HEIC`) | Degraded light photocopy, broken character strokes, soft focus | 0 usable fields | **Recovered photocopy strokes** (`student_name`, `school_year`) | **+161% stroke edge sharpness**; +41% ROI fold margin expansion |
+| **2008** (`IMG_0981.HEIC`) | Degraded light photocopy, typewriter ribbon, open-grid table | 0 usable fields | **Full coverage recovered** (Name with middle initial, open-grid subjects extracted, auto-computed average: 84) | **+164.1% stroke edge sharpness**; horizontal underline suppression active |
 | **2007** (`IMG_0961.HEIC`) | Original document with handwriting | 1/3 usable (TrOCR emitted `talks` for `83.20`) | **3/3 exact** (`general_average`: 83.20, `student_name`: NAELGA ROWEGINE MAYAO, `school_year`: 2007-2008) | **+50% wrinkle shadow noise reduction**; ink gate verified genuine stroke |
 | **2010** (`IMG_0965.HEIC`) | Clean photocopy with faded school header | 2/4 fields exact (`school` flagged at 50% confidence due to dropped letters) | **4/4 exact** (`school`: GULOD NATIONAL HIGH SCHOOL recovered via gazetteer, `general_average`: 78.20) | **Fuzzy gazetteer recovered missing letters** with 0 false fabrications |
 | **2015** (`IMG_0958.HEIC`) | Clean modern record | 1/5 fields (LRN misread digit 9 as 0: `108245000154`) | **5/5 exact** (`lrn`: 108245090154, `student_name`: ZABANAL, PEARLY, `general_average`: 82, `school_year`: 2015-2016) | **100% exact match**; PreP-OCR confusion matrix repaired 12-digit LRN |
@@ -274,10 +286,10 @@ The benchmarks below were measured using real historical documents from `backend
 ## 5. Verification Suite & Build Status
 
 * **Historical Restoration Test Suite (`backend/CV/test_historical_enhancement.py`):**
-  * `11/11 tests passing` in 0.140s (background division, Sauvola binarization, blue channel deconvolution, unsharp masking, PreP-OCR median fusion, ink gates, confusion matrix repair, gazetteer fuzzy matching, multi-candidate arbitration, Stage 2 adaptive auto-escalation).
+  * `14/14 tests passing` in 0.135s (background division, Sauvola binarization, blue channel deconvolution, unsharp masking, PreP-OCR median fusion, ink gates, confusion matrix repair, gazetteer fuzzy matching, multi-candidate arbitration, Stage 2 adaptive auto-escalation, horizontal ruling suppression with stem protection, typewriter preprocessing, open-grid table extraction).
 * **Pipeline Test Suite (`backend/CV/test_pipeline.py`):**
-  * `Passed` cleanly (`OK (skipped=1)`, including `test_to_target_schema_with_provisional_metadata`). Total test suite: **14/14 tests passing**.
+  * `5/5 tests passing` in 0.119s (including auto-computed general average, historical fields mapping, and provisional metadata retention). Total combined unit test suite: **19/19 tests passing**.
 * **Quantitative Benchmark (`backend/CV/validate_accuracy_improvements.py`):**
   * `100% recovery to Ground Truth` across test cases on real document crops.
 * **Frontend Production Build (`frontend/`):**
-  * `npm run build` executed and passed in **555ms** (`dist/` generated with zero errors).
+  * `npm run build` executed and passed in **485ms** (`dist/` generated with zero errors).

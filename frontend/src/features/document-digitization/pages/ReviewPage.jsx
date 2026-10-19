@@ -61,6 +61,9 @@ const FIELD_DEFINITIONS = {
   grade_level: { label: "Grade Level", elementId: "field-grades-0-grade_level" },
   general_average: { label: "General Average", elementId: "field-grades-0-general_average" },
   subjects: { label: "Subjects Table", elementId: "field-grades-subjects-table" },
+  birth_date: { label: "Date of Birth", elementId: "field-student-date_of_birth" },
+  place_of_birth: { label: "Place of Birth", elementId: "field-student-place_of_birth" },
+  sex: { label: "Sex", elementId: "field-student-sex" },
 };
 
 const SCHEMA_KEY_TO_ELEMENT_ID = {
@@ -71,11 +74,17 @@ const SCHEMA_KEY_TO_ELEMENT_ID = {
   grade_level: "field-grades-0-grade_level",
   general_average: "field-grades-0-general_average",
   subjects: "field-grades-subjects-table",
+  birth_date: "field-student-date_of_birth",
+  place_of_birth: "field-student-place_of_birth",
+  sex: "field-student-sex",
 };
 
 const pathToSchemaKey = (path) => {
   if (path.startsWith("student.name")) return "student_name";
   if (path === "student.lrn") return "lrn";
+  if (path === "student.date_of_birth") return "birth_date";
+  if (path === "student.place_of_birth") return "place_of_birth";
+  if (path === "student.sex") return "sex";
   if (path === "school.name") return "school";
   if (path.includes("school_year")) return "school_year";
   if (path.includes("grade_level")) return "grade_level";
@@ -187,8 +196,9 @@ const ReviewPage = () => {
             middle_name: "",
           },
           lrn: rawResult.lrn || "",
-          date_of_birth: "",
-          sex: "",
+          date_of_birth: rawResult.birth_date || rawResult.date_of_birth || "",
+          place_of_birth: rawResult.place_of_birth || "",
+          sex: rawResult.sex || "",
         },
         school: {
           name: rawResult.school || "",
@@ -543,6 +553,9 @@ const ReviewPage = () => {
     if (!restoredFields || restoredFields.length === 0) return false;
     if (path.startsWith("student.name") && restoredFields.includes("student_name")) return true;
     if (path === "student.lrn" && restoredFields.includes("lrn")) return true;
+    if (path === "student.date_of_birth" && (restoredFields.includes("birth_date") || restoredFields.includes("date_of_birth"))) return true;
+    if (path === "student.place_of_birth" && restoredFields.includes("place_of_birth")) return true;
+    if (path === "student.sex" && restoredFields.includes("sex")) return true;
     if (path === "school.name" && restoredFields.includes("school")) return true;
     if (path.includes("school_year") && restoredFields.includes("school_year")) return true;
     if (path.includes("general_average") && restoredFields.includes("general_average")) return true;
@@ -554,6 +567,9 @@ const ReviewPage = () => {
     if (!verificationRequired || verificationRequired.length === 0) return false;
     if (path.startsWith("student.name") && verificationRequired.includes("student_name")) return true;
     if (path === "student.lrn") return verificationRequired.includes("lrn");
+    if (path === "student.date_of_birth") return verificationRequired.includes("birth_date") || verificationRequired.includes("date_of_birth");
+    if (path === "student.place_of_birth") return verificationRequired.includes("place_of_birth");
+    if (path === "student.sex") return verificationRequired.includes("sex");
     if (path === "school.name") return verificationRequired.includes("school");
     if (path.includes("school_year")) return verificationRequired.includes("school_year");
     if (path.includes("general_average")) return verificationRequired.includes("general_average");
@@ -1005,6 +1021,7 @@ const ReviewPage = () => {
                 {renderField("Middle Name", "student.name.middle_name")}
                 {renderField("LRN", "student.lrn")}
                 {renderField("Date of Birth", "student.date_of_birth")}
+                {renderField("Place of Birth", "student.place_of_birth")}
                 {renderField("Sex", "student.sex")}
               </div>
             </section>

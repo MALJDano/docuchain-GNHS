@@ -60,6 +60,9 @@ SIMPLE_FIELDS = {
     "grade_level": "grade_level",
     "school_year": "school_year",
     "general_average": "general_average",
+    "birth_date": "date_of_birth",
+    "place_of_birth": "place_of_birth",
+    "sex": "sex",
 }
 
 
@@ -153,6 +156,35 @@ def to_target_schema(result: dict) -> dict:
             "reason": None,
             "method": None,
         }
+
+    # Auto-compute general_average if blank/null on the form but subjects are available
+    if not out.get("general_average"):
+        valid_numeric_grades = []
+        for s in out.get("subjects", []):
+            g = s.get("grade")
+            if g is not None:
+                try:
+                    num = float(g)
+                    if 60.0 <= num <= 100.0:
+                        valid_numeric_grades.append(num)
+                except (ValueError, TypeError):
+                    pass
+
+        if valid_numeric_grades:
+            mean_grade = sum(valid_numeric_grades) / len(valid_numeric_grades)
+            computed_str = f"{mean_grade:.1f}" if not mean_grade.is_integer() else str(int(mean_grade))
+            field_metadata["general_average"] = {
+                "provisional_value": computed_str,
+                "raw": None,
+                "confidence": 95.0,
+                "validation_status": "computed",
+                "needs_review": True,
+                "restored": True,
+                "reason": f"Auto-computed from {len(valid_numeric_grades)} subject ratings (form field was blank)",
+                "method": "computed_average",
+            }
+            if "general_average" not in review:
+                review.append("general_average")
 
     out["verification_required"] = review
     out["restored_fields"] = restored
