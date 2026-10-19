@@ -122,6 +122,83 @@ class TestForm137Pipeline(unittest.TestCase):
         self.assertIsNone(meta["school"]["provisional_value"])
         self.assertEqual(meta["school"]["validation_status"], "missing_region")
 
+    def test_auto_computed_general_average(self):
+        mock_result = {
+            "fields": {
+                "subjects": {
+                    "value": [
+                        {"name": "ENGLISH I", "grade": "85"},
+                        {"name": "FILIPINO I", "grade": "83"},
+                        {"name": "MATHEMATICS I", "grade": "84"},
+                        {"name": "SCIENCE I", "grade": "84"},
+                    ],
+                    "raw": "...",
+                    "confidence": 85.0,
+                    "validation_status": "exact",
+                    "needs_review": False,
+                }
+            }
+        }
+        schema = to_target_schema(mock_result)
+
+        # In root schema, general_average is None until human confirms
+        self.assertIsNone(schema["general_average"])
+        # Flagged in verification_required
+        self.assertIn("general_average", schema["verification_required"])
+        # Populated in field_metadata with calculated arithmetic mean (84)
+        meta = schema["field_metadata"]["general_average"]
+        self.assertEqual(meta["provisional_value"], "84")
+        self.assertEqual(meta["validation_status"], "computed")
+        self.assertTrue(meta["needs_review"])
+        self.assertIn("Auto-computed", meta["reason"])
+
+    def test_historical_fields_mapping(self):
+        mock_result = {
+            "fields": {
+                "student_name": {
+                    "value": "NAELGA, ROWEGINE M.",
+                    "raw": "NAELGA, ROWEGINE M.",
+                    "confidence": 88.0,
+                    "validation_status": "exact",
+                    "needs_review": False,
+                },
+                "school": {
+                    "value": "TAWOG HIGH SCHOOL",
+                    "raw": "TAWOG HIGH SCHOOL",
+                    "confidence": 91.0,
+                    "validation_status": "exact",
+                    "needs_review": False,
+                },
+                "date_of_birth": {
+                    "value": "OCTOBER 30, 1995",
+                    "raw": "OCTOBER 30, 1995",
+                    "confidence": 86.0,
+                    "validation_status": "exact",
+                    "needs_review": False,
+                },
+                "place_of_birth": {
+                    "value": "CALOOCAN CITY",
+                    "raw": "CALOOCAN CITY",
+                    "confidence": 89.0,
+                    "validation_status": "exact",
+                    "needs_review": False,
+                },
+                "sex": {
+                    "value": "FEMALE",
+                    "raw": "FEMALE",
+                    "confidence": 95.0,
+                    "validation_status": "exact",
+                    "needs_review": False,
+                },
+            }
+        }
+        schema = to_target_schema(mock_result)
+        self.assertEqual(schema["student_name"], "NAELGA, ROWEGINE M.")
+        self.assertEqual(schema["school"], "TAWOG HIGH SCHOOL")
+        self.assertEqual(schema["birth_date"], "OCTOBER 30, 1995")
+        self.assertEqual(schema["place_of_birth"], "CALOOCAN CITY")
+        self.assertEqual(schema["sex"], "FEMALE")
+
 
 if __name__ == "__main__":
     unittest.main()
