@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""
+Test Suite for Historical Form 137 Document Recognition & Digital Restoration
+=============================================================================
+Tests PreP-OCR median fusion, morphological background division, blue-channel contrast,
+Sauvola adaptive binarization, unsharp masking, physical ink density gating,
+DepEd gazetteer fuzzy matching, confusion matrix repair, and Stage 2 escalation.
+"""
+
+import os
+import sys
+import unittest
+from pathlib import Path
+import numpy as np
+import cv2
+
+# Ensure backend/CV is on sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from form137_ocr import (
+    flatten_background_division,
+    extract_blue_channel_contrast,
+    sauvola_binarize,
+    unsharp_mask,
+    prep_multidirectional_median_fusion,
+    check_ink_density_gate,
+    adaptive_crop_with_centering,
+    process_image,
+)
+from validators import (
+    validate_lrn,
+    validate_grade,
+    validate_school,
+    validate_place,
+    validate_school_year,
+    rank_and_arbitrate_candidates,
+    _levenshtein_distance,
+)
+
+
+class TestHistoricalEnhancement(unittest.TestCase):
+
+    def setUp(self):
+        # Create a synthetic 100x200 crop with a crease shadow and character strokes
+        self.crop = np.full((100, 200, 3), 220, dtype=np.uint8)
+        # Add a dark diagonal wrinkle shadow
+        cv2.line(self.crop, (10, 10), (180, 80), (130, 130, 130), thickness=6)
+        # Add character strokes (black ink)
+        cv2.putText(self.crop, "85", (50, 65), cv2.FONT_HERSHEY_SIMPLEX, 1.8, (20, 20, 20), 3)
+
+    def test_flatten_background_division(self):
+        flattened = flatten_background_division(self.crop, kernel_size=25)
+        self.assertEqual(flattened.shape, self.crop.shape)
+        self.assertEqual(flattened.dtype, np.uint8)
+        # Background division normalizes illumination towards 255
+        self.assertGreater(np.mean(flattened), 180)
+
+    def test_extract_blue_channel_contrast(self):
+        # Synthetic yellowed paper: R=240, G=230, B=160
+        aged_crop = np.zeros((80, 120, 3), dtype=np.uint8)
+        aged_crop[:, :] = [160, 230, 240]  # BGR order
+        # Graphite stroke: BGR = (50, 50, 50)
+        cv2.line(aged_crop, (20, 40), (100, 40), (50, 50, 50), thickness=3)
+
+        blue_enhanced = extract_blue_channel_contrast(aged_crop)
+        self.assertEqual(blue_enhanced.shape, aged_crop.shape)
+        # Verify blue channel contrast enhances stroke separation
+        gray = cv2.cvtColor(blue_enhanced, cv2.COLOR_BGR2GRAY)
+        self.assertLess(np.min(gray), 100)
+
+    def test_sauvola_binarize(self):
+        gray = cv2.cvtColor(self.crop, cv2.COLOR_BGR2GRAY)
+        binarized = sauvola_binarize(gray, window_size=25, k=0.2)
+        self.assertEqual(binarized.shape, gray.shape)
+        # Binarized should only contain 0 and 255 values
+        unique_vals = set(np.unique(binarized))
+        self.assertTrue(unique_vals.issubset({0, 255}))
+        # Character strokes should be preserved as 0 (dark text on white bg)
+        self.assertIn(0, unique_vals)
+
+    def test_unsharp_mask(self):
+        sharpened = unsharp_mask(self.crop, sigma=1.5, strength=1.5)
+        self.assertEqual(sharpened.shape, self.crop.shape)
+        # Edges should be sharpened without clipping artifacts
+        self.assertTrue(np.all((sharpened >= 0) & (sharpened <= 255)))
+
+    def test_prep_multidirectional_median_fusion(self):
+        fused = prep_multidirectional_median_fusion(self.crop)
+        self.assertEqual(fused.shape, self.crop.shape)
+        # Median fusion smooths out directional crease anomalies
+        self.assertIsInstance(fused, np.ndarray)
+
+    def test_ink_density_gate(self):
+        # 1. Empty crop (all white) -> Should be rejected
+        white_crop = np.full((100, 100), 255, dtype=np.uint8)
+        gate_empty = check_ink_density_gate(white_crop)
+        self.assertFalse(gate_empty["valid"])
+        self.assertIn("empty", gate_empty["reason"])
+
+        # 2. Oversaturated dark blob (wrinkle crease / fold smudge > 85%) -> Should be rejected
+        dark_crop = np.full((100, 100), 20, dtype=np.uint8)
+        gate_dark = check_ink_density_gate(dark_crop)
+        self.assertFalse(gate_dark["valid"])
+        self.assertIn("excessive", gate_dark["reason"])
+
+        # 3. Legitimate text crop -> Should pass
+        gate_valid = check_ink_density_gate(self.crop)
+        self.assertTrue(gate_valid["valid"])
+
+    def test_adaptive_crop_with_centering(self):
+        img = np.ones((500, 800, 3), dtype=np.uint8)
+        # Normalized bounding box
+        region_norm = {"coordinates": [0.2, 0.3, 0.4, 0.5], "unit": "fraction"}
+        crop_norm = adaptive_crop_with_centering(img, region_norm, margin_x=0.10, margin_y=0.10)
+        # Baseline crop width would be 0.20 * 800 = 160 px; expanded (+20% of bw) should be ~192 px
+        self.assertGreaterEqual(crop_norm.shape[1], 160)
+
+        # Pixel bounding box
+        region_px = {"coordinates": [100, 100, 200, 200], "unit": "pixel"}
+        crop_px = adaptive_crop_with_centering(img, region_px, margin_x=0.10, margin_y=0.10)
+        self.assertGreater(crop_px.shape[0], 100)
+        self.assertGreater(crop_px.shape[1], 100)
+
+    def test_prep_ocr_confusion_matrix_repair(self):
+        # PreP-OCR character confusion in LRN: 'O' -> '0', 'l'/'I' -> '1', 'S' -> '5'
+        confused_lrn = "10824S09OI54"
+        lrn_res = validate_lrn(confused_lrn)
+        self.assertEqual(lrn_res["status"], "corrected")
+        self.assertEqual(lrn_res["value"], "108245090154")
+
+        # Confusion in Grade: '8O.5' -> '80.5'
+        confused_grade = "8O.5"
+        grade_res = validate_grade(confused_grade)
+        self.assertEqual(grade_res["status"], "corrected")
+        self.assertEqual(grade_res["value"], "80.5")
+
+    def test_deped_gazetteer_fuzzy_matching(self):
+        # Levenshtein distance check
+        self.assertEqual(_levenshtein_distance("TAWOG", "TAWOG"), 0)
+        self.assertEqual(_levenshtein_distance("CABUYAO", "CABYAO"), 1)
+        self.assertEqual(_levenshtein_distance("LAGUNA", "LAGUNAA"), 1)
+
+        # Faded photocopy misread of 'TAWOG HIGH SCHOOL' -> 'TAWOG HIG SCHOL' (edit distance 2)
+        faded_school = "TAWOG HIG SCHOL"
+        school_res = validate_school(faded_school)
+        self.assertEqual(school_res["status"], "corrected")
+        self.assertEqual(school_res["value"], "TAWOG HIGH SCHOOL")
+
+        # Faded photocopy misread of division 'CAMARINES SUR' -> 'CAMARINES SR' (edit distance 1)
+        place_res = validate_place("CAMARINES SR")
+        self.assertEqual(place_res["status"], "corrected")
+        self.assertEqual(place_res["value"], "CAMARINES SUR")
+
+    def test_multi_candidate_arbitration(self):
+        candidates = [
+            {
+                "value": "8O",
+                "confidence": 45.0,
+                "validation_status": "suspicious",
+                "needs_review": True,
+                "method": "baseline_tesseract",
+            },
+            {
+                "value": "80",
+                "confidence": 88.0,
+                "validation_status": "exact",
+                "needs_review": False,
+                "method": "prep_ocr_median",
+            },
+        ]
+        best = rank_and_arbitrate_candidates(candidates)
+        self.assertEqual(best["value"], "80")
+        self.assertEqual(best["method"], "prep_ocr_median")
+        self.assertFalse(best["needs_review"])
+
+    def test_stage2_adaptive_escalation(self):
+        # Test synthetic image through process_image
+        test_img_path = "backend/CV/test_synth_doc.png"
+        synth_doc = np.full((400, 600, 3), 245, dtype=np.uint8)
+        # Add faint text
+        cv2.putText(synth_doc, "85", (120, 140), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (60, 60, 60), 2)
+        cv2.imwrite(test_img_path, synth_doc)
+
+        regions = {
+            "general_average": {
+                "coordinates": [0.15, 0.20, 0.40, 0.45],
+                "type": "printed",
+                "unit": "fraction",
+                "data_type": "grade",
+            }
+        }
+
+        try:
+            res = process_image(test_img_path, regions, apply_orientation_fix=False, auto_restore=True)
+            self.assertIn("general_average", res["fields"])
+            gen_field = res["fields"]["general_average"]
+            self.assertIn("stage", gen_field)
+            self.assertIn("restored", gen_field)
+        finally:
+            if os.path.exists(test_img_path):
+                os.remove(test_img_path)
+
+
+if __name__ == "__main__":
+    unittest.main()

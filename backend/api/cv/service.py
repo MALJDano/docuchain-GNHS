@@ -62,6 +62,7 @@ def extract_form137(
     psm: int = 6,
     reference_dir: Path | None = None,
     detail: bool = False,
+    auto_restore: bool = True,
 ):
     """
     Extract a single Form 137 image.
@@ -191,6 +192,7 @@ def extract_form137(
                 enable_hwr=enable_hwr,
                 hwr_model=hwr_model,
                 reference_dir=str(reference_dir),
+                auto_restore=auto_restore,
             )
         except Exception as exc:
             raise HTTPError(

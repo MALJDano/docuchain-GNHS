@@ -74,13 +74,15 @@ def to_target_schema(result: dict) -> dict:
     "Attendance 400 000 in.000 Illinois".
     """
     fields = result.get("fields", {})
-    out, review = {}, []
+    out, review, restored = {}, [], []
 
     for schema_key, region_name in SIMPLE_FIELDS.items():
         entry = fields.get(region_name)
         if not entry:
             out[schema_key] = None
             continue
+        if entry.get("restored"):
+            restored.append(schema_key)
         if entry.get("needs_review"):
             out[schema_key] = None
             review.append(schema_key)
@@ -97,6 +99,7 @@ def to_target_schema(result: dict) -> dict:
         out["subjects"] = []
 
     out["verification_required"] = review
+    out["restored_fields"] = restored
     return out
 
 
