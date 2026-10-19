@@ -1,29 +1,5 @@
 #!/usr/bin/env python3
-"""
-TrOCR Fine-Tuning Script
-===========================
-Fine-tunes microsoft/trocr-base-handwritten on your own labeled Form 137
-crops (from label_tool.py + hand-filled labels.csv), so the model adapts
-to your actual students' handwriting instead of relying on the generic
-pretrained model.
 
-WHY THIS EXISTS:
-The baseline TrOCR model (tested via hwr_trocr.py / hwr_accuracy.py) is
-trained on general handwriting datasets, not Filipino students' handwriting
-on this specific form. Fine-tuning on even 50-150 labeled examples can
-meaningfully improve accuracy toward your 80% target.
-
-Usage:
-    python finetune_trocr.py ./dataset -o ./finetuned_model --epochs 10
-
-Requirements:
-    pip install torch transformers datasets accelerate
-
-This needs a reasonable amount of compute - a GPU is strongly recommended.
-On CPU-only, this WILL run but could take hours even for a small dataset.
-If you don't have a GPU available, Google Colab's free tier (with a GPU
-runtime) is a practical option - upload dataset/ there and run this script.
-"""
 
 import argparse
 import csv
@@ -32,16 +8,9 @@ import os
 from PIL import Image
 
 
-def load_dataset_from_csv(dataset_dir: str, val_split: float = 0.15):
-    """
-    Load labeled crops from dataset/labels.csv (produced by label_tool.py),
-    skipping any row where the label is empty (not yet labeled, or
-    intentionally left blank because the crop was unusable).
+def load_dataset_from_csv(dataset_dir: str, val_split: float = 0.15,
+                           group_col: str = "source_image", seed: int = 42):
 
-    Splits into train/validation sets. With small datasets, val_split may
-    need to be adjusted (or set to 0) if you don't have enough examples
-    per field to spare any for validation - the script will warn you.
-    """
     labels_path = os.path.join(dataset_dir, "labels.csv")
     images_dir = os.path.join(dataset_dir, "images")
 
@@ -49,8 +18,11 @@ def load_dataset_from_csv(dataset_dir: str, val_split: float = 0.15):
         raise FileNotFoundError(f"{labels_path} not found. Run label_tool.py first.")
 
     examples = []
+    csv_columns = []
     with open(labels_path, "r", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
+        reader = csv.DictReader(f)
+        csv_columns = list(reader.fieldnames or [])
+        for row in reader:
             label = row["label"].strip()
             if not label:
                 continue
@@ -58,7 +30,11 @@ def load_dataset_from_csv(dataset_dir: str, val_split: float = 0.15):
             if not os.path.isfile(img_path):
                 print(f"  WARNING: {img_path} referenced in labels.csv but missing on disk, skipping.")
                 continue
-            examples.append({"image_path": img_path, "text": label, "field": row["field_name"]})
+            example = {"image_path": img_path, "text": label, "field": row["field_name"]}
+            # Keep the grouping value on the example so the split can use it.
+            if group_col and group_col in row:
+                example["group"] = (row[group_col] or "").strip() or "__ungrouped__"
+            examples.append(example)
 
     if len(examples) == 0:
         raise ValueError(
@@ -71,24 +47,116 @@ def load_dataset_from_csv(dataset_dir: str, val_split: float = 0.15):
         print(f"  WARNING: {len(examples)} examples is quite small for fine-tuning. "
               f"Results may be unstable. Consider labeling more before trusting this run.")
 
-    import random
-    random.seed(42)
-    random.shuffle(examples)
-
-    n_val = max(1, int(len(examples) * val_split)) if len(examples) >= 10 else 0
-    if n_val == 0:
+    if len(examples) < 10:
         print("  Dataset too small for a validation split - training on all examples, "
               "no held-out accuracy check during training.")
-    val_examples = examples[:n_val]
-    train_examples = examples[n_val:]
+        print(f"  Train: {len(examples)}  |  Validation: 0")
+        return examples, []
 
-    print(f"  Train: {len(train_examples)}  |  Validation: {len(val_examples)}")
+    # Decide whether a grouped split is possible, and say plainly when it
+    # isn't - a silent fallback to row-level splitting would quietly
+    # reintroduce the inflated validation score this option exists to stop.
+    if group_col and group_col not in csv_columns:
+        print(f"  WARNING: --group-col '{group_col}' is not a column in labels.csv "
+              f"(columns: {', '.join(csv_columns)}). Falling back to a row-level "
+              f"random split; validation loss may be optimistic.")
+        group_col = None
+
+    if group_col:
+        groups = {}
+        for ex in examples:
+            groups.setdefault(ex["group"], []).append(ex)
+        print(f"  Grouping by '{group_col}': {len(groups)} distinct group(s).")
+
+        if len(groups) < 2:
+            only = next(iter(groups))
+            print(f"  WARNING: every labeled row has the same '{group_col}' value "
+                  f"('{only}'), so there is nothing to hold out at the group level.")
+            print(f"  Falling back to a row-level random split. Treat the resulting "
+                  f"validation loss as a training-fit number, NOT as evidence the "
+                  f"model generalizes to an unseen document.")
+            print(f"  (Synthetic data generated by generate_synthetic.py has one "
+                  f"source value by construction. To get a meaningful grouped split, "
+                  f"label crops from several real documents, or make "
+                  f"generate_synthetic.py write a distinct source per synthetic page.)")
+            group_col = None
+
+    if group_col:
+        return _split_by_group(groups, val_split, seed)
+    return _split_by_row(examples, val_split, seed)
+
+
+def _split_by_row(examples, val_split, seed):
+    """Original behavior: shuffle rows and take the first val_split fraction."""
+    import random
+    rng = random.Random(seed)
+    shuffled = list(examples)
+    rng.shuffle(shuffled)
+
+    n_val = max(1, int(len(shuffled) * val_split))
+    val_examples = shuffled[:n_val]
+    train_examples = shuffled[n_val:]
+
+    print(f"  Train: {len(train_examples)}  |  Validation: {len(val_examples)}  "
+          f"(row-level split)")
+    return train_examples, val_examples
+
+
+def _split_by_group(groups, val_split, seed):
+    """
+    Assign whole groups to validation until the target row count is reached.
+
+    Groups are shuffled (seeded, so the split is reproducible across runs)
+    and then consumed one at a time. Because groups differ in size, the
+    realized validation fraction rarely lands exactly on val_split - that
+    is the intended trade: an honest split of uneven groups beats an exact
+    fraction that leaks documents across the line. At least one group is
+    always held out, and at least one is always kept for training.
+    """
+    import random
+    rng = random.Random(seed)
+
+    group_names = sorted(groups)          # sort first so dict order can't
+    rng.shuffle(group_names)              # make the shuffle machine-dependent
+
+    total_rows = sum(len(groups[g]) for g in group_names)
+    target_val_rows = max(1, int(total_rows * val_split))
+
+    val_groups, val_rows = [], 0
+    for name in group_names:
+        # Stop before consuming the last group - training needs data too.
+        if len(val_groups) == len(group_names) - 1:
+            break
+        if val_rows >= target_val_rows:
+            break
+        val_groups.append(name)
+        val_rows += len(groups[name])
+
+    train_groups = [g for g in group_names if g not in set(val_groups)]
+
+    val_examples = [ex for g in val_groups for ex in groups[g]]
+    train_examples = [ex for g in train_groups for ex in groups[g]]
+
+    print(f"  Train: {len(train_examples)} rows from {len(train_groups)} group(s)  |  "
+          f"Validation: {len(val_examples)} rows from {len(val_groups)} group(s)  "
+          f"(grouped split)")
+    print(f"  Held out for validation: {', '.join(val_groups)}")
+    realized = len(val_examples) / total_rows if total_rows else 0
+    print(f"  Realized validation fraction: {realized:.0%} (requested {val_split:.0%}; "
+          f"whole groups rarely divide evenly)")
+
+    # Same handwriting appearing on both sides is exactly what this split
+    # prevents, so verify it rather than assuming the logic above held.
+    overlap = set(val_groups) & set(train_groups)
+    if overlap:
+        raise AssertionError(f"grouped split leaked groups across sides: {overlap}")
+
     return train_examples, val_examples
 
 
 def build_torch_dataset(examples, processor, max_target_length=32):
     """
-    Wraps our example list in a torch Dataset that TrOCR's Trainer can
+    Wraps the example list in a torch Dataset that TrOCR's Trainer can
     consume: loads the image, runs it through the processor (resize/
     normalize to what the model expects), and tokenizes the label text.
     """
@@ -138,10 +206,20 @@ def main():
                          help="Lower this if you get out-of-memory errors (default: %(default)s)")
     parser.add_argument("--learning-rate", type=float, default=5e-5)
     parser.add_argument("--val-split", type=float, default=0.15)
+    parser.add_argument("--group-col", default="source_image",
+                         help="labels.csv column used to keep related crops on the "
+                              "same side of the train/validation split (default: "
+                              "%(default)s). Crops from one document share handwriting, "
+                              "paper and lighting, so splitting them across train and "
+                              "validation inflates the validation score. Pass "
+                              "--group-col none for the old row-level random split.")
     args = parser.parse_args()
 
+    group_col = None if args.group_col.lower() in ("none", "") else args.group_col
+
     print("Loading dataset...")
-    train_examples, val_examples = load_dataset_from_csv(args.dataset_dir, args.val_split)
+    train_examples, val_examples = load_dataset_from_csv(
+        args.dataset_dir, args.val_split, group_col=group_col)
 
     print(f"\nLoading base model ({args.base_model})...")
     print("(First run downloads ~1.3GB from Hugging Face - needs internet access)")
