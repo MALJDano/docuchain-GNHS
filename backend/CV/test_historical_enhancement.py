@@ -26,7 +26,10 @@ from form137_ocr import (
     check_ink_density_gate,
     adaptive_crop_with_centering,
     process_image,
+    suppress_horizontal_rulings,
+    preprocess_typewriter,
 )
+from table_extract import extract_subjects_open_grid
 from validators import (
     validate_lrn,
     validate_grade,
@@ -199,6 +202,79 @@ class TestHistoricalEnhancement(unittest.TestCase):
         finally:
             if os.path.exists(test_img_path):
                 os.remove(test_img_path)
+
+    def test_suppress_horizontal_rulings(self):
+        # Create a binary image (0 = bg, 255 = ink)
+        # Dimensions: height 60, width 120
+        binary = np.zeros((60, 120), dtype=np.uint8)
+        # Horizontal underline at y=35 spanning x=10..110
+        binary[35, 10:110] = 255
+        # Vertical character stem at x=50 spanning y=15..50 (crosses underline)
+        binary[15:50, 50] = 255
+
+        # Suppress horizontal ruling with protect_vertical_stems=True
+        cleaned = suppress_horizontal_rulings(binary, min_line_width=25, protect_vertical_stems=True)
+
+        # The underline far away from the vertical stem (e.g. x=90, y=35) should be suppressed (0)
+        self.assertEqual(cleaned[35, 90], 0)
+        # The vertical stem above the underline (x=50, y=25) should be intact (255)
+        self.assertEqual(cleaned[25, 50], 255)
+        # The junction / intersection area at (x=50, y=35) should be preserved
+        self.assertEqual(cleaned[35, 50], 255)
+
+    def test_preprocess_typewriter(self):
+        # Create synthetic typewriter crop with degraded text and underline
+        roi = np.full((80, 200, 3), 210, dtype=np.uint8)
+        # Add horizontal pre-printed line
+        cv2.line(roi, (10, 50), (190, 50), (40, 40, 40), 1)
+        # Add text characters crossing or sitting on line
+        cv2.putText(roi, "NAELGA", (20, 48), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (30, 30, 30), 2)
+
+        processed = preprocess_typewriter(roi)
+        self.assertEqual(processed.shape[:2], roi.shape[:2])
+        # Output should be uint8 single-channel
+        self.assertEqual(processed.dtype, np.uint8)
+        # Black ink (<= 50) on white background (>= 200)
+        self.assertLess(np.min(processed), 50)
+        self.assertGreater(np.max(processed), 200)
+
+    def test_extract_subjects_open_grid(self):
+        # Create an open-grid crop (no vertical lines) with 2 subject rows
+        # Image size: 240 height x 300 width
+        table_crop = np.full((240, 300, 3), 255, dtype=np.uint8)
+
+        # Draw horizontal ruling lines at row boundaries (semi-ruled)
+        for y in [40, 95, 150, 205]:
+            cv2.line(table_crop, (0, y), (300, y), (180, 180, 180), 1)
+
+        # Add text in row 1: y ~ 70
+        cv2.putText(table_crop, "ENGLISH I", (15, 75), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
+        cv2.putText(table_crop, "85", (160, 75), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
+
+        # Add text in row 2: y ~ 125
+        cv2.putText(table_crop, "FILIPINO I", (15, 130), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
+        cv2.putText(table_crop, "83", (160, 130), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
+
+        # Mock recognize callback
+        def mock_recognize(cell):
+            if cell.shape[1] < 120:
+                # Grade column
+                return {"value": "85"}
+            else:
+                # Subject column
+                return {"value": "ENGLISH I"}
+
+        result = extract_subjects_open_grid(
+            table_crop,
+            mock_recognize,
+            col_ranges=[[0.0, 0.50], [0.50, 0.85]],
+            min_row_height=25,
+        )
+
+        self.assertEqual(result["method"], "open_grid_projection")
+        self.assertGreaterEqual(len(result["subjects"]), 2)
+        subject_names = [s["name"] for s in result["subjects"]]
+        self.assertTrue(any("ENGLISH" in s for s in subject_names))
 
 
 if __name__ == "__main__":
