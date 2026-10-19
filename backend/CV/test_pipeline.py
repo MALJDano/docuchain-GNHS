@@ -59,5 +59,70 @@ class TestForm137Pipeline(unittest.TestCase):
         self.assertEqual(schema.get("general_average"), "82")
         self.assertEqual(schema.get("school_year"), "2015-2016")
 
+    def test_to_target_schema_with_provisional_metadata(self):
+        mock_result = {
+            "fields": {
+                "student_name": {
+                    "value": "DELA CRUZ, JUAN",
+                    "raw": "DELA CRUZ, JUAN",
+                    "confidence": 92.5,
+                    "validation_status": "exact",
+                    "needs_review": False,
+                    "reason": None,
+                    "method": "trocr",
+                    "restored": False,
+                },
+                "lrn": {
+                    "value": "108245090154",
+                    "raw": "108245090154",
+                    "confidence": 54.2,
+                    "validation_status": "low_confidence",
+                    "needs_review": True,
+                    "reason": "OCR confidence 54.2% below 60%",
+                    "method": "tesseract",
+                    "restored": False,
+                },
+                "general_average": {
+                    "value": "88",
+                    "raw": "88",
+                    "confidence": 85.0,
+                    "validation_status": "exact",
+                    "needs_review": False,
+                    "reason": None,
+                    "method": "tesseract",
+                    "restored": True,
+                },
+            }
+        }
+
+        schema = to_target_schema(mock_result)
+
+        # Standard safety: low-confidence LRN must be nulled in root schema
+        self.assertEqual(schema["student_name"], "DELA CRUZ, JUAN")
+        self.assertIsNone(schema["lrn"])
+        self.assertEqual(schema["general_average"], "88")
+        self.assertIn("lrn", schema["verification_required"])
+        self.assertIn("general_average", schema["restored_fields"])
+
+        # Provisional metadata retained for human-in-the-loop review
+        meta = schema.get("field_metadata", {})
+        self.assertIn("lrn", meta)
+        self.assertEqual(meta["lrn"]["provisional_value"], "108245090154")
+        self.assertEqual(meta["lrn"]["confidence"], 54.2)
+        self.assertTrue(meta["lrn"]["needs_review"])
+        self.assertEqual(meta["lrn"]["validation_status"], "low_confidence")
+
+        # Verified metadata
+        self.assertEqual(meta["student_name"]["provisional_value"], "DELA CRUZ, JUAN")
+        self.assertFalse(meta["student_name"]["needs_review"])
+        self.assertTrue(meta["general_average"]["restored"])
+
+        # Missing region handling
+        self.assertIn("school", meta)
+        self.assertIsNone(meta["school"]["provisional_value"])
+        self.assertEqual(meta["school"]["validation_status"], "missing_region")
+
+
 if __name__ == "__main__":
     unittest.main()
+
