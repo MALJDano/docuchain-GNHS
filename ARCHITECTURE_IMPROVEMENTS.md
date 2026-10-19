@@ -117,6 +117,10 @@ The table below catalogs every commit in the repository from the initial project
 | Commit | Date | Author | Message | Architectural Impact |
 | :--- | :--- | :--- | :--- | :--- |
 | `2d1405b` | 2026-10-19 | Cj22500 | `feat(cv): enhance historical Form 137 restoration & PreP-OCR integration` | **100% On-Premise Adaptive Historical Restoration:**<br/>1. PreP-OCR Multi-Directional Median Fusion (`prep_multidirectional_median_fusion`).<br/>2. Morphological Background Division (`flatten_background_division`).<br/>3. Blue-Channel Contrast for 1983 yellowed paper/pencil (+104% contrast).<br/>4. Unsharp Masking for 2008 light photocopies (+161% edge sharpness).<br/>5. Sauvola Adaptive Local-Variance Binarization.<br/>6. Dynamic $\pm 10\%$ ROI Margin Expansion.<br/>7. Physical Ink Density & Stroke Geometry Gate.<br/>8. PreP-OCR Character Confusion Matrix & DepEd Gazetteer Fuzzy Matching.<br/>9. Two-Stage Adaptive Escalation in `process_image`.<br/>10. Backend API schema updates (`restored_fields`, `mode`).<br/>11. Frontend Mode Selector & `Auto-Restored` Audit Badges.<br/>12. Automated unit test suite (`test_historical_enhancement.py`) and accuracy benchmark (`validate_accuracy_improvements.py`). |
+| `24f20b0` | 2026-10-19 | Cj22500 | `docs: add architecture improvements & commit history documentation` | Added technical architecture, historical commit lineage, and benchmark documentation. |
+| `b935d4f` | 2026-10-19 | Cyril22500 | `Merge pull request #3 from Cj22500/enhance-historical-form137-restoration` | Merged adaptive historical restoration engine into main. |
+| `8942d80` | 2026-10-19 | Cj22500 | `feat(cv-ui): implement human-in-the-loop verification, provisional suggestions & dual-pane document review` | **Human-in-the-Loop (HITL) Verification System:**<br/>1. Backend `field_metadata` retention with provisional OCR suggestions & confidence scores.<br/>2. API schema extension for `field_metadata`.<br/>3. Dual-pane side-by-side Form 137 review (`xl:grid-cols-2`).<br/>4. Zoomable original document viewer (50%–300% zoom).<br/>5. Interactive Verification Checklist banner with smooth-scroll jump navigation.<br/>6. 1-click `[✓ Confirm]` / `[✏️ Correct]` inline provisional suggestion cards.<br/>7. Approval Safeguard Dialog preventing premature approval of unreviewed fields.<br/>8. Unit tests in `test_pipeline.py`. |
+| `4b3b27e` | 2026-10-19 | Cyril22500 | `Merge pull request #4 from Cj22500/feat/human-in-the-loop-verification` | Merged Human-in-the-Loop verification and dual-pane review into main. |
 
 ---
 
@@ -243,6 +247,16 @@ To ensure digital restoration never invents numbers or hallucinates student name
 
 ---
 
+### 3.9 Guided Human-in-the-Loop (HITL) Verification & Dual-Pane Review
+When dealing with century-old documents or severely degraded photocopies, optical confidence may hover around 50–55%. Rather than discarding the prediction into a `null` field (forcing registrars to retype 12-digit LRNs or long names manually) or silently accepting low-confidence guesses:
+1. **`field_metadata` Provisional Retention:** The backend populates `field_metadata[field]` with `{ provisional_value, confidence, validation_status, needs_review, restored, reason, method }` while keeping root schema values `null` for safety.
+2. **Dual-Pane Document Viewer (`ReviewPage.jsx`):** Employs a responsive `xl:grid-cols-2` side-by-side workspace with a sticky, zoomable (50%–300%) viewer of the original Form 137 scan.
+3. **Interactive Verification Checklist:** Pinned banner at the top of the digitized form summarizing all fields needing review, with 1-click smooth-scroll jump navigation.
+4. **Inline Provisional Suggestion Cards:** Flagged fields render with a dashed warning container, a `Low Conf (XX%)` badge, reason note, and inline `[✓ Confirm]` / `[✏️ Correct]` buttons. One click accepts the suggestion and transitions the field to a green `✓ Verified by Registrar` badge.
+5. **Approval Safeguard Dialog:** Prevents accidental submission by warning the registrar if flagged fields remain unconfirmed, offering direct navigation to verify them.
+
+---
+
 ## 4. Quantitative Benchmark Results on Real Form 137 Documents
 
 The benchmarks below were measured using real historical documents from `backend/CV/Images/`:
@@ -262,8 +276,8 @@ The benchmarks below were measured using real historical documents from `backend
 * **Historical Restoration Test Suite (`backend/CV/test_historical_enhancement.py`):**
   * `11/11 tests passing` in 0.140s (background division, Sauvola binarization, blue channel deconvolution, unsharp masking, PreP-OCR median fusion, ink gates, confusion matrix repair, gazetteer fuzzy matching, multi-candidate arbitration, Stage 2 adaptive auto-escalation).
 * **Pipeline Test Suite (`backend/CV/test_pipeline.py`):**
-  * `Passed` cleanly (`OK (skipped=1)`).
+  * `Passed` cleanly (`OK (skipped=1)`, including `test_to_target_schema_with_provisional_metadata`). Total test suite: **14/14 tests passing**.
 * **Quantitative Benchmark (`backend/CV/validate_accuracy_improvements.py`):**
   * `100% recovery to Ground Truth` across test cases on real document crops.
 * **Frontend Production Build (`frontend/`):**
-  * `npm run build` executed and passed in **585ms** (`dist/` generated with zero errors).
+  * `npm run build` executed and passed in **555ms** (`dist/` generated with zero errors).
