@@ -15,6 +15,7 @@ class Form137ExtractOut(Schema):
 
     verification_required = List(String(), allow_none=True)
     restored_fields = List(String(), allow_none=True)
+    field_metadata = Dict(allow_none=True)
 
 
 class Form137ExtractIn(Schema):
