@@ -25,9 +25,16 @@ import cv2
 import numpy as np
 from PIL import Image
 
-_processor = None
-_model = None
-_loaded_model_name = None
+import json
+import os
+
+# Loaded models, keyed by model name/path. A DICT rather than a single
+# cached model on purpose: per-field routing (see FIELD_MODELS) alternates
+# between checkpoints within one document, and a single-slot cache would
+# reload ~1.3GB of weights on every field. Each resident model costs
+# roughly 1.3GB of RAM, so keep the routing table to two or three distinct
+# checkpoints unless you have memory to spare.
+_LOADED = {}
 
 # Maps the field names used in regions_*.json to the cleanup rule that
 # suits them. Used to auto-select cleanup from a crop's filename.
@@ -40,24 +47,121 @@ FIELD_CLEANUP_TYPES = {
     "district": "text",
 }
 
+BASELINE_MODEL = "microsoft/trocr-base-handwritten"
 
-def load_model(model_name: str = "microsoft/trocr-base-handwritten"):
+# Path to the fine-tuned checkpoint produced by finetune_trocr.py. Edit this
+# (or override per run with --field-models) if yours lives elsewhere.
+FINETUNED_MODEL = os.environ.get("FORM137_FINETUNED_MODEL", "./eos_only")
+
+# -------------------- Per-field model routing --------------------
+#
+# No single checkpoint wins on every field, so each field is routed to
+# whichever model measured better. Numbers below are character accuracy on
+# the 14 real labeled crops in dataset/labels.csv - the only real-document
+# evaluation we have, so treat them as directional rather than precise:
+#
+#     field             baseline    fine-tuned    routed to
+#     general_average      33.3%        73.3%     fine-tuned
+#     lrn                  91.7%        58.3%     baseline     (n=1)
+#     school_year          53.3%        52.4%     baseline     (tie)
+#     student_name         32.9%        28.4%     baseline
+#
+# Fine-tuning helps exactly where it was targeted - the grade field, where
+# the pretrained decoder's language-model prior turns an isolated '81' into
+# '1981'. It hurts on the text fields, where synthetic training narrowed the
+# model's vocabulary toward form boilerplate. Routing takes the win without
+# paying for the losses.
+#
+# RE-MEASURE THIS after any retraining. These assignments are evidence from
+# one small evaluation, not permanent facts; a model trained on real crops
+# would very likely win more fields.
+FIELD_MODELS = {
+    "general_average": FINETUNED_MODEL,
+    "lrn": BASELINE_MODEL,
+    "school_year": BASELINE_MODEL,
+    "student_name": BASELINE_MODEL,
+    "division": BASELINE_MODEL,
+    "district": BASELINE_MODEL,
+}
+
+_MISSING_WARNED = set()
+
+
+def load_field_models(path: str) -> dict:
     """
-    Load TrOCR processor + model once and cache in module-level globals,
-    so repeated calls to run_hwr() in a batch don't reload the model
-    every time (that would be extremely slow). Re-loads if a DIFFERENT
-    model_name is requested than what's currently cached (e.g. switching
-    between the base model and a fine-tuned checkpoint in the same run).
+    Load a {"field_name": "model path or HF name"} routing table from JSON,
+    so a routing change doesn't require editing code. Unlisted fields fall
+    back to FIELD_MODELS and then to BASELINE_MODEL.
     """
-    global _processor, _model, _loaded_model_name
-    if _model is None or _loaded_model_name != model_name:
+    with open(path, "r", encoding="utf-8") as f:
+        table = json.load(f)
+    if not isinstance(table, dict):
+        raise ValueError(f"{path} must contain a JSON object mapping field -> model")
+    return table
+
+
+def resolve_model_for_field(field_name: str, override: str = None,
+                             field_models: dict = None) -> str:
+    """
+    Decide which checkpoint reads this field.
+
+    override wins outright - that is the --hwr-model escape hatch, for
+    evaluating one model across every field. Otherwise the routing table
+    decides, falling back to the baseline for unlisted fields.
+
+    A routed-to local checkpoint that does not exist falls back to the
+    baseline with a warning rather than crashing. Someone who clones this
+    repo gets the code but not the 1.3GB checkpoints (they are gitignored),
+    so the default path WILL be missing for them - degrading to baseline
+    with a clear message beats an import-time stack trace.
+    """
+    if override:
+        return override
+
+    table = field_models if field_models is not None else FIELD_MODELS
+    model = table.get(field_name, BASELINE_MODEL)
+
+    if os.path.isdir(model):
+        return model
+
+    # Only a LOCAL path can be "missing" - a Hugging Face hub id resolves at
+    # download time, so it must not be probed on disk. Testing for os.sep is
+    # wrong: on Linux that matches the '/' in 'microsoft/trocr-base-handwritten'
+    # and reports the baseline model itself as a missing checkpoint. A hub id
+    # is 'org/name' with a forward slash and no leading dot; a local path is
+    # explicitly relative, absolute, or Windows-style.
+    #
+    # A bare relative name with no './' prefix (just 'eos_only') is treated as
+    # a hub id and will fail at load time with a Hugging Face error. Write it
+    # as './eos_only' to get the friendly fallback instead.
+    looks_local = (model.startswith((".", "/", "~"))
+                   or "\\" in model
+                   or os.path.isabs(model))
+    if looks_local:
+        if model not in _MISSING_WARNED:
+            _MISSING_WARNED.add(model)
+            print(f"  NOTE: fine-tuned checkpoint '{model}' not found - "
+                  f"falling back to {BASELINE_MODEL} for fields routed to it. "
+                  f"Train one with: python finetune_trocr.py ./synthetic "
+                  f"-o {model} --epochs 3")
+        return BASELINE_MODEL
+    return model
+
+
+def load_model(model_name: str = BASELINE_MODEL):
+    """
+    Load a TrOCR processor + model and keep it resident, so repeated calls
+    to run_hwr() in a batch don't reload the model every time (that would be
+    extremely slow). Several models can be cached at once - see _LOADED.
+    """
+    if model_name not in _LOADED:
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
         print(f"Loading {model_name} (first run of a HF model name downloads ~1.3GB, cached after)...")
-        _processor = TrOCRProcessor.from_pretrained(model_name)
-        _model = VisionEncoderDecoderModel.from_pretrained(model_name)
-        _loaded_model_name = model_name
+        processor = TrOCRProcessor.from_pretrained(model_name)
+        model = VisionEncoderDecoderModel.from_pretrained(model_name)
+        _LOADED[model_name] = (processor, model)
         print("Model loaded.")
-    return _processor, _model
+    return _LOADED[model_name]
 
 
 def preprocess_handwritten(roi: np.ndarray, denoise: bool = True,
@@ -193,7 +297,7 @@ def clean_output(raw: str, field_type: str = None) -> str:
         # the risk of eating a real surname outweighs the tidiness.
         label_fragments = [
             "i. name", "l. name", "lrn no", "name", "ame",
-            "division", "district", "school", "school year", "year",
+            "division", "district", "school",
         ]
         separators = " .:-_,;|"
 

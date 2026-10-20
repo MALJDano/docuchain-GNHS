@@ -1,16 +1,71 @@
 #!/usr/bin/env python3
+"""
+TrOCR Fine-Tuning Script
+===========================
+Fine-tunes microsoft/trocr-base-handwritten on your own labeled Form 137
+crops (from label_tool.py + hand-filled labels.csv), so the model adapts
+to your actual students' handwriting instead of relying on the generic
+pretrained model.
 
+WHY THIS EXISTS:
+The baseline TrOCR model (tested via hwr_trocr.py / hwr_accuracy.py) is
+trained on general handwriting datasets, not Filipino students' handwriting
+on this specific form. Fine-tuning on even 50-150 labeled examples can
+meaningfully improve accuracy toward your 80% target.
+
+Usage:
+    python finetune_trocr.py ./dataset -o ./finetuned_model --epochs 10
+
+Requirements:
+    pip install torch transformers datasets accelerate
+
+This needs a reasonable amount of compute - a GPU is strongly recommended.
+On CPU-only, this WILL run but could take hours even for a small dataset.
+If you don't have a GPU available, Google Colab's free tier (with a GPU
+runtime) is a practical option - upload dataset/ there and run this script.
+"""
 
 import argparse
 import csv
+import math
 import os
+import random
 
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter
 
 
 def load_dataset_from_csv(dataset_dir: str, val_split: float = 0.15,
                            group_col: str = "source_image", seed: int = 42):
+    """
+    Load labeled crops from dataset/labels.csv (produced by label_tool.py),
+    skipping any row where the label is empty (not yet labeled, or
+    intentionally left blank because the crop was unusable).
 
+    Splits into train/validation sets. With small datasets, val_split may
+    need to be adjusted (or set to 0) if you don't have enough examples
+    per field to spare any for validation - the script will warn you.
+
+    GROUPED SPLITTING (group_col):
+    A plain random row-level split puts crops from the SAME document on
+    both sides of the train/validation line. Those crops share the same
+    handwriting, the same paper, the same lighting and the same scan
+    artifacts, so the model can score well on validation by having
+    memorized that document rather than by having learned to read. The
+    reported validation loss then looks better than the model's real
+    accuracy on a document it has never seen - which is the only number
+    that matters here, since every new record photographed in future IS
+    an unseen document.
+
+    Passing group_col (default "source_image", the column label_tool.py
+    already writes) splits at the GROUP level instead: every crop from one
+    source document lands entirely in train or entirely in validation,
+    never split across both. Validation loss then measures what we
+    actually care about. Pass group_col=None for the old row-level random
+    split.
+
+    Borrowed from the HW-Recog project's --group_col, which solves the
+    same problem for per-writer splits.
+    """
     labels_path = os.path.join(dataset_dir, "labels.csv")
     images_dir = os.path.join(dataset_dir, "images")
 
@@ -154,11 +209,101 @@ def _split_by_group(groups, val_split, seed):
     return train_examples, val_examples
 
 
-def build_torch_dataset(examples, processor, max_target_length=32):
+# ---------------------------------------------------------------------------
+# Train-time augmentation
+# ---------------------------------------------------------------------------
+#
+# generate_synthetic.py bakes degradation (ruling lines, paper texture, blur,
+# noise, JPEG artifacts) into each PNG once, at generation time. So a 3-epoch
+# run shows the model the SAME 600 images three times. Augmenting here instead
+# re-degrades every crop differently on every epoch, which multiplies the
+# effective variety of a small dataset without generating more files.
+#
+# Written with PIL rather than torchvision on purpose: torchvision pins
+# specific torch versions, and installing it can silently replace a working
+# CUDA build of torch with a CPU one. PIL is already a dependency.
+#
+# Ranges follow the CVVModel2 notebook's torchvision pipeline
+# (RandomAffine(2, translate=(0.01,0.03), scale=(0.9,1.05), shear=(-5,5)),
+# ColorJitter(0.4,0.4,0.3), GaussianBlur(5, (0.1,1.5))), with the same
+# per-transform probabilities.
+
+
+def _random_affine(img, degrees=2.0, translate=(0.01, 0.03),
+                    scale=(0.9, 1.05), shear=5.0, fill=None):
     """
-    Wraps the example list in a torch Dataset that TrOCR's Trainer can
+    Small random rotation / translation / scale / shear, filling exposed
+    edges with white so the crop still looks like ink on paper rather than
+    ink on a black border.
+
+    PIL's AFFINE maps OUTPUT coordinates back to input, so the matrix here
+    is the inverse of the transform being applied, taken about the image
+    centre. With angle=shear=0, scale=1 and no translation it reduces to
+    the identity - which is asserted in the self-test at the bottom of
+    this file, because an inverse-affine sign error is easy to make and
+    produces subtly shifted crops rather than an obvious crash.
+    """
+    # A bare 255 fills only the FIRST channel of an RGB image, giving a red
+    # border rather than a white one - and since scale can drop below 1.0,
+    # most augmented crops expose that border. Match the fill to the mode.
+    if fill is None:
+        fill = 255 if img.mode in ("L", "1") else (255,) * len(img.getbands())
+
+    w, h = img.size
+    angle = math.radians(random.uniform(-degrees, degrees))
+    shear_x = math.radians(random.uniform(-shear, shear))
+    s = random.uniform(*scale)
+    tx = random.uniform(-translate[0], translate[0]) * w
+    ty = random.uniform(-translate[1], translate[1]) * h
+    cx, cy = w / 2.0, h / 2.0
+
+    cos_a, sin_a, tan_s = math.cos(angle), math.sin(angle), math.tan(shear_x)
+    a = (cos_a + sin_a * tan_s) / s
+    b = (sin_a - cos_a * tan_s) / s
+    d = -sin_a / s
+    e = cos_a / s
+    c = cx - a * (cx + tx) - b * (cy + ty)
+    f = cy - d * (cx + tx) - e * (cy + ty)
+
+    return img.transform((w, h), Image.AFFINE, (a, b, c, d, e, f),
+                          resample=Image.BILINEAR, fillcolor=fill)
+
+
+def _random_photometric(img, brightness=0.4, contrast=0.4, saturation=0.3):
+    """Brightness / contrast / saturation jitter - stands in for the varying
+    lighting and exposure of handheld photos."""
+    for enhancer, amount in ((ImageEnhance.Brightness, brightness),
+                              (ImageEnhance.Contrast, contrast),
+                              (ImageEnhance.Color, saturation)):
+        if amount > 0:
+            img = enhancer(img).enhance(random.uniform(1 - amount, 1 + amount))
+    return img
+
+
+def augment(img):
+    """
+    Apply the augmentation stack with per-transform probabilities. Returns a
+    new image; the original is untouched.
+    """
+    if random.random() < 0.7:
+        img = _random_affine(img)
+    if random.random() < 0.7:
+        img = _random_photometric(img)
+    if random.random() < 0.3:
+        img = img.filter(ImageFilter.GaussianBlur(random.uniform(0.1, 1.5)))
+    return img
+
+
+def build_torch_dataset(examples, processor, max_target_length=32,
+                         augment_images: bool = False):
+    """
+    Wraps our example list in a torch Dataset that TrOCR's Trainer can
     consume: loads the image, runs it through the processor (resize/
     normalize to what the model expects), and tokenizes the label text.
+
+    augment_images must be True ONLY for the training set. Augmenting the
+    validation set would make the held-out score move for reasons unrelated
+    to the model, so validation always sees the unmodified crop.
     """
     import torch
     from torch.utils.data import Dataset
@@ -170,6 +315,8 @@ def build_torch_dataset(examples, processor, max_target_length=32):
         def __getitem__(self, idx):
             example = examples[idx]
             image = Image.open(example["image_path"]).convert("RGB")
+            if augment_images:
+                image = augment(image)
             pixel_values = processor(images=image, return_tensors="pt").pixel_values.squeeze()
 
             labels = processor.tokenizer(
@@ -213,9 +360,17 @@ def main():
                               "paper and lighting, so splitting them across train and "
                               "validation inflates the validation score. Pass "
                               "--group-col none for the old row-level random split.")
+    parser.add_argument("--no-augment", action="store_true",
+                         help="Disable train-time image augmentation (small random "
+                              "affine / brightness / contrast / blur applied fresh "
+                              "each epoch). Augmentation is ON by default because "
+                              "the synthetic PNGs are otherwise identical on every "
+                              "epoch; use this flag to reproduce the old behavior "
+                              "for comparison. Validation crops are never augmented.")
     args = parser.parse_args()
 
     group_col = None if args.group_col.lower() in ("none", "") else args.group_col
+    augment_images = not args.no_augment
 
     print("Loading dataset...")
     train_examples, val_examples = load_dataset_from_csv(
@@ -231,15 +386,36 @@ def main():
 
     # Required config for TrOCR fine-tuning - without these the model
     # doesn't know how to start/pad/end generated sequences correctly.
-    model.config.decoder_start_token_id = processor.tokenizer.cls_token_id
-    model.config.pad_token_id = processor.tokenizer.pad_token_id
+    #
+    # eos_token_id and the generation settings are set on BOTH model.config
+    # and model.generation_config, and on purpose. generation_config is what
+    # .generate() actually reads; setting only model.config leaves generation
+    # falling back to defaults. The earlier run showed exactly what that
+    # looks like - the model knew the right digits but not when to stop:
+    #     2015-2016 -> 2015201620162016
+    #     2010-2011 -> 19912010201020102011
+    # Both are saved with save_pretrained, so inference through hwr_trocr.py
+    # picks these up automatically without needing its own copy.
+    for cfg in (model.config, model.generation_config):
+        cfg.decoder_start_token_id = processor.tokenizer.cls_token_id
+        cfg.pad_token_id = processor.tokenizer.pad_token_id
+        cfg.eos_token_id = processor.tokenizer.sep_token_id
     model.config.vocab_size = model.config.decoder.vocab_size
 
-    train_dataset = build_torch_dataset(train_examples, processor)
+    # Form 137 fields are short - the longest real label is a full name at
+    # roughly 25 characters. Capping generation near the label budget stops
+    # a non-terminating decode from running on for dozens of tokens.
+    model.generation_config.max_length = 32
+    model.generation_config.num_beams = 1
+
+    train_dataset = build_torch_dataset(train_examples, processor,
+                                         augment_images=augment_images)
     val_dataset = build_torch_dataset(val_examples, processor) if val_examples else None
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"\nTraining device: {device}")
+    print(f"Train-time augmentation: {'ON' if augment_images else 'OFF'}"
+          f"{'' if augment_images else ' (--no-augment)'}")
     if device == "cpu":
         print("  WARNING: no GPU detected. Fine-tuning on CPU will be SLOW - "
               "could take hours even for a small dataset. Consider Google Colab "
@@ -283,5 +459,80 @@ def main():
     print(f"actually improved over the baseline - don't assume it did without checking.")
 
 
+def _selftest():
+    """
+    Check the augmentation in isolation, without torch or a dataset:
+        python finetune_trocr.py --selftest
+
+    Exists because an inverse-affine sign error does not crash - it shifts
+    every training crop slightly, which would look like a model problem.
+    """
+    import numpy as np
+
+    def ink_contrast(im):
+        """
+        How far the darkest ink sits below the paper level, in grey levels.
+
+        Deliberately RELATIVE rather than an absolute "darker than 128"
+        count: brightness and contrast jitter legitimately lift ink from
+        near-black to mid-grey, which an absolute threshold reads as the
+        text having vanished when it is still perfectly legible. What has
+        to hold is that ink stays separable from paper, not that it stays
+        black - the processor normalizes the crop afterwards anyway.
+        """
+        a = np.asarray(im.convert("L"), dtype=float)
+        return float(np.median(a) - np.percentile(a, 2))
+
+    # Strokes 3px wide, closer to real pen/pencil than a 1px hairline.
+    img = Image.new("RGB", (120, 40), "white")
+    for x in range(20, 100, 8):
+        for dx in range(3):
+            for y in range(12, 28):
+                img.putpixel((min(x + dx, 119), y), (0, 0, 0))
+
+    # 1. Identity: no rotation, no shear, unit scale, no translation must
+    #    return the image unchanged.
+    ident = _random_affine(img, degrees=0, translate=(0, 0), scale=(1.0, 1.0), shear=0)
+    diff = np.abs(np.asarray(img, dtype=int) - np.asarray(ident, dtype=int)).max()
+    assert diff == 0, f"identity affine altered the image (max diff {diff})"
+    print("identity affine        OK (unchanged)")
+
+    # 2. Shape preserved and text still separable from paper across many
+    #    draws, including the unluckiest combination of all three stages.
+    random.seed(0)
+    worst = 1e9
+    for i in range(300):
+        out = augment(img)
+        assert out.size == img.size, f"augment changed size: {out.size}"
+        worst = min(worst, ink_contrast(out))
+    assert worst > 20, f"augmentation left ink only {worst:.1f} levels below paper"
+    print(f"300x augment           OK (size preserved, "
+          f"worst ink/paper contrast {worst:.0f} levels)")
+
+    # 3. Edge fill must be white, not black - a black border would teach the
+    #    model that crops have dark edges, which real crops do not.
+    shifted = _random_affine(img, degrees=0, translate=(0, 0),
+                              scale=(0.8, 0.8), shear=0)
+    corners = [shifted.getpixel(p) for p in
+               ((0, 0), (119, 0), (0, 39), (119, 39))]
+    assert all(c == (255, 255, 255) for c in corners), \
+        f"exposed edges not filled white: {corners}"
+    print("edge fill              OK (white)")
+
+    # 4. Augmentation must actually vary between calls, otherwise it is
+    #    doing nothing and the per-epoch variety claim is false.
+    random.seed(1)
+    a = np.asarray(augment(img), dtype=int)
+    b = np.asarray(augment(img), dtype=int)
+    assert np.abs(a - b).max() > 0, "two augment calls produced identical output"
+    print("variation between runs OK")
+
+    print("\nAll augmentation self-tests passed.")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--selftest" in sys.argv:
+        _selftest()
+    else:
+        main()
