@@ -162,9 +162,10 @@ const ReviewPage = () => {
    *
    * This is shared by the initial request and Retry.
    */
-  const runDigitization = async () => {
+  const runDigitization = async (overrideMode = null) => {
     if (!file) return;
 
+    const currentMode = overrideMode || restorationMode;
     setDigitizationStatus("loading");
 
     try {
@@ -173,7 +174,7 @@ const ReviewPage = () => {
         enable_hwr: true,
         image: file,
         template: request?.template ?? "2015",
-        mode: restorationMode,
+        mode: currentMode,
       });
 
       console.log("Digitization result:", rawResult);
@@ -921,7 +922,11 @@ const ReviewPage = () => {
                   <span className="font-medium">Mode:</span>
                   <select
                     value={restorationMode}
-                    onChange={(e) => setRestorationMode(e.target.value)}
+                    onChange={(e) => {
+                      const newMode = e.target.value;
+                      setRestorationMode(newMode);
+                      runDigitization(newMode);
+                    }}
                     className="rounded border border-input bg-background px-2 py-1 text-xs font-medium"
                     disabled={isDigitizing}
                   >

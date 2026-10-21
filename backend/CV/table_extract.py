@@ -187,6 +187,75 @@ def extract_cells(gray, rows, cols, pad=3):
     return cells
 
 
+
+# ---------------------------------------------------------------------------
+# DepEd Curriculum Subject Gazetteer
+# ---------------------------------------------------------------------------
+DEPED_SUBJECT_GAZETTEER = [
+    "FILIPINO",
+    "ENGLISH",
+    "MATHEMATICS",
+    "SCIENCE",
+    "ARALING PANLIPUNAN",
+    "EDUKASYON SA PAGPAPAKATAO",
+    "TECHNOLOGY AND LIVELIHOOD EDUCATION",
+    "T.L.E.",
+    "MAPEH",
+    "MUSIC",
+    "ARTS",
+    "PHYSICAL EDUCATION",
+    "HEALTH",
+    "VALUES EDUCATION",
+    "PEHM",
+    "CITIZENSHIP TRAINING",
+    "CAT",
+]
+
+
+def clean_subject_name(raw: str) -> str:
+    """
+    Cleans OCR output for a subject cell:
+    Strips leading bullets (*, -, ., etc.), trims edge noise,
+    and applies conservative fuzzy matching against DepEd subject gazetteer.
+    """
+    import re
+    if not raw:
+        return ""
+    name = re.sub(r"^[\*•\-\.\s_~|]+", "", raw.strip())
+    name = re.sub(r"[\*•\-\.\s_~|]+$", "", name).strip()
+    if len(name) < 2:
+        return ""
+
+    up = name.upper()
+    try:
+        from validators import _levenshtein_distance
+    except ImportError:
+        def _levenshtein_distance(s1, s2):
+            if len(s1) < len(s2):
+                return _levenshtein_distance(s2, s1)
+            if len(s2) == 0:
+                return len(s1)
+            prev = range(len(s2) + 1)
+            for i, c1 in enumerate(s1):
+                curr = [i + 1]
+                for j, c2 in enumerate(s2):
+                    curr.append(min(prev[j + 1] + 1, curr[j] + 1, prev[j] + (c1 != c2)))
+                prev = curr
+            return prev[-1]
+
+    # Check for small typo against standard curriculum subjects
+    for standard in DEPED_SUBJECT_GAZETTEER:
+        if up == standard:
+            return standard
+        if len(standard) >= 5 and abs(len(up) - len(standard)) <= 2:
+            if _levenshtein_distance(up, standard) <= (1 if len(standard) < 7 else 2):
+                suffix_match = re.search(r"\b(I|II|III|IV|1|2|3|4)\b$", up)
+                if suffix_match and not standard.endswith(suffix_match.group(1)):
+                    return f"{standard} {suffix_match.group(1)}"
+                return standard
+
+    return name
+
 def extract_subjects_open_grid(crop, recognize, col_ranges=None, min_row_height=20):
     """
     Open-grid table extraction for semi-ruled and open-column Form 137 grade tables
@@ -245,24 +314,21 @@ def extract_subjects_open_grid(crop, recognize, col_ranges=None, min_row_height=
         grade_cell = gray[row_y1:row_y2, grade_x1:grade_x2]
 
         subj_res = recognize(subj_cell)
-        name = (subj_res.get("value") or "").strip()
+        raw_name = (subj_res.get("value") or "").strip()
+        name = clean_subject_name(raw_name)
 
         if len(name) < 3 or not any(ch.isalpha() for ch in name):
             continue
-        name = re.sub(r"^[\*•\-\.\s]+", "", name)
 
         grade_res = recognize(grade_cell)
         grade_str = (grade_res.get("value") or "").strip()
-        digits = "".join(ch for ch in grade_str if ch.isdigit() or ch == ".")
-
-        grade_val = None
-        if digits:
-            try:
-                g_float = float(digits)
-                if 50.0 <= g_float <= 100.0:
-                    grade_val = str(int(g_float)) if g_float.is_integer() else f"{g_float:.2f}"
-            except ValueError:
-                pass
+        try:
+            from validators import validate_grade
+            val_res = validate_grade(grade_str)
+            grade_val = val_res.get("value")
+        except Exception:
+            digits = "".join(ch for ch in grade_str if ch.isdigit() or ch == ".")
+            grade_val = digits or None
 
         subjects.append({"name": name, "grade": grade_val})
 
@@ -318,17 +384,22 @@ def extract_subjects(crop, subject_col, grade_col, recognize,
         subject_cell = cells.get((r, subject_col))
         if subject_cell is None:
             continue
-        name = (recognize(subject_cell).get("value") or "").strip()
-        # Require some alphabetic content - header and spacer rows produce
-        # punctuation or nothing.
+        raw_name = (recognize(subject_cell).get("value") or "").strip()
+        name = clean_subject_name(raw_name)
         if len(name) < 3 or not any(ch.isalpha() for ch in name):
             continue
 
         grade_cell = cells.get((r, grade_col))
         grade = (recognize(grade_cell).get("value") or "").strip() if grade_cell is not None else ""
-        digits = "".join(ch for ch in grade if ch.isdigit() or ch == ".")
+        try:
+            from validators import validate_grade
+            val_res = validate_grade(grade)
+            grade_val = val_res.get("value")
+        except Exception:
+            digits = "".join(ch for ch in grade if ch.isdigit() or ch == ".")
+            grade_val = digits or None
 
-        subjects.append({"name": name, "grade": digits or None})
+        subjects.append({"name": name, "grade": grade_val})
 
     return {"subjects": subjects, "rows": len(rows), "cols": len(cols),
             "skew": angle, "error": None}
