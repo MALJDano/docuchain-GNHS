@@ -63,6 +63,8 @@ SIMPLE_FIELDS = {
     "birth_date": "date_of_birth",
     "place_of_birth": "place_of_birth",
     "sex": "sex",
+    "division": "division",
+    "district": "district",
 }
 
 

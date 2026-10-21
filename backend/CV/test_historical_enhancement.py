@@ -29,13 +29,16 @@ from form137_ocr import (
     suppress_horizontal_rulings,
     preprocess_typewriter,
 )
-from table_extract import extract_subjects_open_grid
+from table_extract import extract_subjects_open_grid, clean_subject_name
 from validators import (
     validate_lrn,
     validate_grade,
     validate_school,
     validate_place,
     validate_school_year,
+    validate_sex,
+    validate_date,
+    validate_grade_level,
     rank_and_arbitrate_candidates,
     _levenshtein_distance,
 )
@@ -276,6 +279,57 @@ class TestHistoricalEnhancement(unittest.TestCase):
         subject_names = [s["name"] for s in result["subjects"]]
         self.assertTrue(any("ENGLISH" in s for s in subject_names))
 
+
+
+    def test_school_year_prep_ocr_repair(self):
+        # 1. Optical confusion 'O' -> '0'
+        res1 = validate_school_year("2OO8-2OO9")
+        self.assertEqual(res1["status"], "corrected")
+        self.assertEqual(res1["value"], "2008-2009")
+
+        # 2. Optical confusion 'B' -> '8'
+        res2 = validate_school_year("19B3-84")
+        self.assertEqual(res2["status"], "corrected")
+        self.assertEqual(res2["value"], "1983-84")
+
+    def test_validate_sex(self):
+        self.assertEqual(validate_sex("FEMALE")["status"], "exact")
+        self.assertEqual(validate_sex("female")["value"], "FEMALE")
+        self.assertEqual(validate_sex("F.")["value"], "FEMALE")
+        self.assertEqual(validate_sex("MALE")["status"], "exact")
+        self.assertEqual(validate_sex("m")["value"], "MALE")
+        self.assertTrue(validate_sex("invalid_text")["status"] in ("suspicious", "invalid"))
+
+    def test_validate_date(self):
+        self.assertEqual(validate_date("OCTOBER 30, 1995")["status"], "exact")
+        # PreP-OCR confusion repair in date: 'OCTOBER 3O, 199S' -> 'OCTOBER 30, 1995'
+        res_conf = validate_date("OCTOBER 3O, 199S")
+        self.assertEqual(res_conf["value"], "OCTOBER 30, 1995")
+        self.assertEqual(res_conf["status"], "corrected")
+        # ISO format
+        self.assertEqual(validate_date("1995-10-30")["status"], "exact")
+
+    def test_validate_grade_level(self):
+        self.assertEqual(validate_grade_level("First Year")["status"], "exact")
+        self.assertEqual(validate_grade_level("1st Year")["value"], "First Year")
+        self.assertEqual(validate_grade_level("Grade 10")["status"], "exact")
+        self.assertEqual(validate_grade_level("fourth year")["value"], "Fourth Year")
+
+    def test_clean_subject_name(self):
+        # Strips leading bullets and asterisks
+        self.assertEqual(clean_subject_name("*Araling Panlipunan"), "ARALING PANLIPUNAN")
+        self.assertEqual(clean_subject_name("• FILIPINO I"), "FILIPINO I")
+        self.assertEqual(clean_subject_name("ENGLISH"), "ENGLISH")
+        # Fuzzy recovers typo in DepEd subject
+        self.assertEqual(clean_subject_name("MATHEMETICS"), "MATHEMATICS")
+
+    def test_deskew_fast_ink_mask(self):
+        from form137_ocr import deskew
+        # Clean white document with horizontal line
+        doc = np.full((300, 400), 255, dtype=np.uint8)
+        cv2.line(doc, (50, 150), (350, 150), 0, 2)
+        res = deskew(doc)
+        self.assertEqual(res.shape, doc.shape)
 
 if __name__ == "__main__":
     unittest.main()

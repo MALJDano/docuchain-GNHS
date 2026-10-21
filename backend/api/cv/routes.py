@@ -81,10 +81,13 @@ def extract_form137(files_data):
     mode = files_data.get("mode", "auto")
     auto_restore = files_data.get("auto_restore", True) if mode != "standard" else False
 
+    force_deep = (mode == "deep")
+
     return service.extract_form137(
         image=files_data["image"],
         template=regions_file,
         enable_hwr=files_data.get("enable_hwr", True),
         detail=files_data.get("detail", False),
         auto_restore=auto_restore,
+        force_deep=force_deep,
     )

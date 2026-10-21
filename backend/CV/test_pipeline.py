@@ -200,6 +200,55 @@ class TestForm137Pipeline(unittest.TestCase):
         self.assertEqual(schema["sex"], "FEMALE")
 
 
+
+    def test_export_schema_with_division_district_sex(self):
+        mock_result = {
+            "fields": {
+                "student_name": {"value": "DELA CRUZ, JUAN", "raw": "DELA CRUZ, JUAN", "confidence": 90.0, "validation_status": "exact", "needs_review": False},
+                "sex": {"value": "MALE", "raw": "MALE", "confidence": 95.0, "validation_status": "exact", "needs_review": False},
+                "division": {"value": "LAGUNA", "raw": "LAGUNA", "confidence": 88.0, "validation_status": "exact", "needs_review": False},
+                "district": {"value": "CABUYAO", "raw": "CABUYAO", "confidence": 92.0, "validation_status": "exact", "needs_review": False},
+            }
+        }
+        schema = to_target_schema(mock_result)
+        self.assertEqual(schema["sex"], "MALE")
+        self.assertEqual(schema["division"], "LAGUNA")
+        self.assertEqual(schema["district"], "CABUYAO")
+        self.assertIn("division", schema["field_metadata"])
+        self.assertIn("district", schema["field_metadata"])
+
+    def test_api_schema_serialization_includes_metadata_and_sex(self):
+        try:
+            try:
+                from api.cv.schema import Form137ExtractOut
+            except ImportError:
+                sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+                from api.cv.schema import Form137ExtractOut
+        except (ImportError, ModuleNotFoundError):
+            self.skipTest("apiflask not installed in test environment")
+
+        data = {
+            "student_name": "DELA CRUZ, JUAN",
+            "sex": "MALE",
+            "division": "LAGUNA",
+            "district": "CABUYAO",
+            "school": "GULOD NHS",
+            "school_year": "2015-2016",
+            "general_average": "88",
+            "lrn": "108245090154",
+            "grade_level": "Grade 10",
+            "subjects": [{"name": "ENGLISH", "grade": "85"}],
+            "verification_required": [],
+            "restored_fields": ["general_average"],
+            "field_metadata": {"general_average": {"restored": True}},
+            "details": {"test": 123},
+        }
+        serialized = Form137ExtractOut().dump(data)
+        self.assertEqual(serialized["sex"], "MALE")
+        self.assertEqual(serialized["division"], "LAGUNA")
+        self.assertEqual(serialized["district"], "CABUYAO")
+        self.assertEqual(serialized["details"], {"test": 123})
+
 if __name__ == "__main__":
     unittest.main()
 
