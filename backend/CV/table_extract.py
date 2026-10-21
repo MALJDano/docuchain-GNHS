@@ -187,8 +187,97 @@ def extract_cells(gray, rows, cols, pad=3):
     return cells
 
 
+def extract_subjects_open_grid(crop, recognize, col_ranges=None, min_row_height=20):
+    """
+    Open-grid table extraction for semi-ruled and open-column Form 137 grade tables
+    (e.g. 2008 Secondary Permanent Record and 1983 historical forms) where vertical
+    ruling lines are absent.
+
+    Uses vertical density gutters to segment columns and horizontal projection
+    peaks to segment subject rows.
+    """
+    import re
+    gray = _gray(crop)
+    h, w = gray.shape[:2]
+
+    # 1. Binarize
+    binary = _binary(gray)
+
+    # 2. Deskew based on horizontal lines if present
+    horizontal, _ = detect_lines(binary, min_ratio=0.08)
+    angle = estimate_skew(horizontal)
+    if abs(angle) >= 0.1:
+        gray = rotate(gray, angle)
+        binary = rotate(binary, angle)
+        h, w = gray.shape[:2]
+
+    # 3. Derive column boundaries
+    if col_ranges and len(col_ranges) >= 2:
+        subj_x1 = int(w * col_ranges[0][0])
+        subj_x2 = int(w * col_ranges[0][1])
+        grade_x1 = int(w * col_ranges[1][0])
+        grade_x2 = int(w * col_ranges[1][1])
+    else:
+        # Default whitespace gutters: Subject: 0.00-0.42, Final Rating: 0.42-0.75
+        subj_x1, subj_x2 = 0, int(w * 0.42)
+        grade_x1, grade_x2 = int(w * 0.42), int(w * 0.75)
+
+    # 4. Derive row boundaries from horizontal density profile (ignoring header top 16%)
+    header_offset = int(h * 0.16)
+    body_binary = binary[header_offset:int(h * 0.96), :grade_x2]
+    h_proj = body_binary.sum(axis=1)
+
+    min_dist = max(18, min_row_height)
+    peaks = []
+    for y in range(min_dist, len(h_proj) - min_dist):
+        val = h_proj[y]
+        if val > 1500 and val == max(h_proj[max(0, y - min_dist // 2) : min(len(h_proj), y + min_dist // 2 + 1)]):
+            if not peaks or (y - peaks[-1]) >= min_dist:
+                peaks.append(y)
+
+    subjects = []
+    for peak_y in peaks:
+        center_y = header_offset + peak_y
+        row_y1 = max(0, center_y - min_dist // 2)
+        row_y2 = min(h, center_y + min_dist // 2)
+
+        subj_cell = gray[row_y1:row_y2, subj_x1:subj_x2]
+        grade_cell = gray[row_y1:row_y2, grade_x1:grade_x2]
+
+        subj_res = recognize(subj_cell)
+        name = (subj_res.get("value") or "").strip()
+
+        if len(name) < 3 or not any(ch.isalpha() for ch in name):
+            continue
+        name = re.sub(r"^[\*•\-\.\s]+", "", name)
+
+        grade_res = recognize(grade_cell)
+        grade_str = (grade_res.get("value") or "").strip()
+        digits = "".join(ch for ch in grade_str if ch.isdigit() or ch == ".")
+
+        grade_val = None
+        if digits:
+            try:
+                g_float = float(digits)
+                if 50.0 <= g_float <= 100.0:
+                    grade_val = str(int(g_float)) if g_float.is_integer() else f"{g_float:.2f}"
+            except ValueError:
+                pass
+
+        subjects.append({"name": name, "grade": grade_val})
+
+    return {
+        "subjects": subjects,
+        "rows": len(peaks),
+        "cols": 2,
+        "skew": angle,
+        "error": None if subjects else "no subject rows extracted in open-grid mode",
+        "method": "open_grid_projection",
+    }
+
+
 def extract_subjects(crop, subject_col, grade_col, recognize,
-                      min_row_height=28, debug_dir=None):
+                      min_row_height=28, debug_dir=None, col_ranges=None):
     """
     Extract [{"name", "grade"}] by OCRing two columns of the detected grid.
 
@@ -205,9 +294,10 @@ def extract_subjects(crop, subject_col, grade_col, recognize,
     """
     rows, cols, gray, angle = find_grid(crop, min_row_height=min_row_height)
 
-    if len(rows) < 2 or len(cols) < 2:
-        return {"subjects": [], "rows": len(rows), "cols": len(cols),
-                "skew": angle, "error": "no table grid detected"}
+    if len(rows) < 2 or len(cols) < 2 or col_ranges is not None:
+        open_res = extract_subjects_open_grid(crop, recognize, col_ranges=col_ranges, min_row_height=min_row_height)
+        if open_res.get("subjects") or len(cols) < 2 or len(rows) < 2:
+            return open_res
 
     if subject_col >= len(cols) - 1 or grade_col >= len(cols) - 1:
         return {"subjects": [], "rows": len(rows), "cols": len(cols),

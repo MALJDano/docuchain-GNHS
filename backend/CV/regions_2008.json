@@ -5,24 +5,91 @@
     "student_name": {
         "coordinates": [
             0.178,
-            0.213,
-            0.4,
-            0.227
+            0.208,
+            0.445,
+            0.228
         ],
-        "type": "handwritten",
+        "type": "typewriter",
         "unit": "fraction",
         "data_type": "name"
     },
+    "school": {
+        "coordinates": [
+            0.350,
+            0.140,
+            0.550,
+            0.160
+        ],
+        "type": "typewriter",
+        "unit": "fraction",
+        "data_type": "school"
+    },
+    "date_of_birth": {
+        "coordinates": [
+            0.510,
+            0.176,
+            0.645,
+            0.198
+        ],
+        "type": "typewriter",
+        "unit": "fraction"
+    },
+    "place_of_birth": {
+        "coordinates": [
+            0.260,
+            0.212,
+            0.400,
+            0.229
+        ],
+        "type": "typewriter",
+        "unit": "fraction",
+        "data_type": "place"
+    },
+    "sex": {
+        "coordinates": [
+            0.640,
+            0.202,
+            0.710,
+            0.220
+        ],
+        "type": "typewriter",
+        "unit": "fraction"
+    },
     "school_year": {
         "coordinates": [
-            0.28,
-            0.265,
-            0.46,
-            0.283
+            0.360,
+            0.258,
+            0.460,
+            0.275
         ],
-        "type": "handwritten",
+        "type": "typewriter",
         "unit": "fraction",
-        "_note": "This template has MULTIPLE S/Y blocks on one page (one per school year of records). These coordinates target the FIRST one only. district, lrn, and division do not exist on this template at all - it's a different form ('Secondary Student Permanent Record') than the DepEd Form 137-A used by the other versions. general_average also does not exist as a single filled field - there's an 'Ave.' label near the top but it was blank on the sample checked; this template instead has a per-subject 'Final Rating' inside each year's table, with no single overall average value.",
         "data_type": "school_year"
+    },
+    "grade_level": {
+        "coordinates": [
+            0.180,
+            0.278,
+            0.250,
+            0.297
+        ],
+        "type": "typewriter",
+        "unit": "fraction"
+    },
+    "subjects": {
+        "coordinates": [
+            0.160,
+            0.275,
+            0.460,
+            0.415
+        ],
+        "type": "table",
+        "unit": "fraction",
+        "subject_col": 0,
+        "grade_col": 1,
+        "col_ranges": [
+            [0.0, 0.42],
+            [0.42, 0.75]
+        ]
     }
 }
