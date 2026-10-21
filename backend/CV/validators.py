@@ -299,6 +299,29 @@ def validate_name(raw: str, min_alpha_ratio: float = 0.55) -> dict:
         return _result(None, INVALID,
                         f"more digits than letters ({digits} vs {letters})", raw)
 
+    # A person's name on this form contains no digits at all. The digits>letters
+    # test above proved far too permissive: '3 1 1 Development' has 11 letters
+    # to 3 digits and a 79% alphabetic ratio, and 'development' is not a prose
+    # marker - so it passed as a VALID name with needs_review=false, off an
+    # image that had already failed alignment. '2ADDANAL, PEARLY' (true value
+    # ZABANAL, PEARLY) passed the same way.
+    #
+    # Any digit means the model hallucinated or the crop caught a neighbouring
+    # numeric field; both deserve a human look. This flags rather than rejects,
+    # so the raw text stays in the record for audit.
+    if digits:
+        return _result(None, SUSPICIOUS,
+                        f"contains {digits} digit(s) - a name should have none; "
+                        f"likely a misread or a crop overlapping another field", raw)
+
+    # The same signature from another angle. Kept as its own check so the
+    # recorded reason stays accurate if the rule above is ever loosened.
+    numeric_tokens = [w for w in text.split() if w.strip(",.'-").isdigit()]
+    if numeric_tokens:
+        return _result(None, SUSPICIOUS,
+                        f"contains standalone number(s) {numeric_tokens} - "
+                        f"not part of a name", raw)
+
     ratio = letters / meaningful
     if ratio < min_alpha_ratio:
         return _result(None, SUSPICIOUS,

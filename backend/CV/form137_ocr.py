@@ -51,16 +51,38 @@ try:
 except ImportError:
     from document_boundary import detect_and_warp
 
-# Auto-detect Tesseract binary on Windows if not already in PATH
-if sys.platform == "win32":
-    for _p in [
+
+def _configure_tesseract():
+    """
+    Point pytesseract at the Tesseract binary, looking in the usual install
+    locations when it is not on PATH.
+    """
+    import shutil
+
+    explicit = os.environ.get("TESSERACT_CMD")
+    if explicit and os.path.isfile(explicit):
+        pytesseract.pytesseract.tesseract_cmd = explicit
+        return
+
+    if shutil.which("tesseract"):
+        return  # on PATH; pytesseract's default already works
+
+    for candidate in (
         r"C:\Program Files\Tesseract-OCR\tesseract.exe",
         r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+        os.path.expandvars(r"%LOCALAPPDATA%\Programs\Tesseract-OCR\tesseract.exe"),
+        os.path.expandvars(r"%LOCALAPPDATA%\Tesseract-OCR\tesseract.exe"),
         os.path.expanduser(r"~\AppData\Local\Programs\Tesseract-OCR\tesseract.exe"),
-    ]:
-        if os.path.exists(_p):
-            pytesseract.pytesseract.tesseract_cmd = _p
-            break
+        "/usr/bin/tesseract",
+        "/usr/local/bin/tesseract",
+        "/opt/homebrew/bin/tesseract",
+    ):
+        if os.path.isfile(candidate):
+            pytesseract.pytesseract.tesseract_cmd = candidate
+            return
+
+
+_configure_tesseract()
 
 try:
     import pillow_heif
@@ -197,7 +219,8 @@ def prepare_whole_image(image: np.ndarray, regions_path: str = None,
                          apply_boundary_detection: bool = False,
                          image_path: str = None,
                          use_alignment: bool = True,
-                         reference_dir: str = None) -> np.ndarray:
+                         reference_dir: str = None,
+                         report: dict = None) -> np.ndarray:
     """
     Whole-image prep, color, before any grayscale conversion: orientation
     fix -> (optional) align to reference -> (optional) boundary warp.
@@ -213,7 +236,20 @@ def prepare_whole_image(image: np.ndarray, regions_path: str = None,
 
     image_path is needed to tell whether this image IS the reference
     (warping the reference to itself adds RANSAC noise for no benefit).
+
+    report, if given, is filled in with what happened during alignment:
+        {"attempted": bool, "ok": bool, "inliers": int, "detail": str}
+    The caller needs this because alignment failure invalidates every
+    field on the page - the crops land somewhere other than intended -
+    and that was previously only printed to the console. IMG_0959 failed
+    alignment at 253 inliers and still published student_name
+    '3 1 1 Development' with needs_review=false. Passing a dict here is
+    optional so existing callers (label_tool, roi_preview, batch_preview,
+    calibrate_regions) keep working unchanged.
     """
+    if report is not None:
+        report.update({"attempted": False, "ok": None, "inliers": None,
+                        "detail": "alignment not attempted"})
     img = orient_image(image, regions_path=regions_path,
                         apply_orientation_fix=apply_orientation_fix)
 
@@ -225,6 +261,12 @@ def prepare_whole_image(image: np.ndarray, regions_path: str = None,
             if not ref_file:
                 print(f"  (reference image '{ref_name}' not found - alignment skipped; "
                       f"pass --reference-dir pointing at the folder containing it)")
+                if report is not None:
+                    report.update({
+                        "attempted": False, "ok": False, "inliers": None,
+                        "detail": f"reference image '{ref_name}' not found - "
+                                   f"coordinates were calibrated against it, so "
+                                   f"crops may be off-target"})
             if ref_file:
                 try:
                     from align_to_reference import align_to_reference
@@ -232,11 +274,22 @@ def prepare_whole_image(image: np.ndarray, regions_path: str = None,
                                             regions_path=regions_path,
                                             apply_orientation_fix=apply_orientation_fix)
                     img, inliers, ok = align_to_reference(img, ref_img)
+                    if report is not None:
+                        report.update({
+                            "attempted": True, "ok": bool(ok), "inliers": int(inliers),
+                            "detail": (None if ok else
+                                        f"alignment failed ({inliers} inliers) - the "
+                                        f"page was not warped into the reference frame, "
+                                        f"so every crop may be off-target")})
                     if not ok:
                         print(f"  (align failed: {inliers} inliers - field values "
                               f"for this image are likely unreliable)")
                 except Exception as e:
                     print(f"  (alignment skipped: {e})")
+                    if report is not None:
+                        report.update({"attempted": True, "ok": False,
+                                        "inliers": None,
+                                        "detail": f"alignment errored: {e}"})
 
     if apply_boundary_detection:
         img, _success = detect_and_warp(img)
@@ -715,17 +768,35 @@ def run_ocr(image: np.ndarray, psm: int = 6, lang: str = "eng",
 
 
 def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
-                      min_confidence=60.0):
+                      min_confidence=60.0, model=None,
+                      align_failed=False, align_detail=None):
     """
     Run field-specific validation and return the per-field record.
-    """
-    try:
-        from validators import validate, needs_review
-    except ImportError:
-        from CV.validators import validate, needs_review
 
+    The pipeline previously emitted whatever OCR produced. It now records
+    both what the model said and whether that is plausible for this field,
+    so a hallucinated name surfaces as needs_review with the raw text kept
+    for audit rather than being published as fact. See validators.py.
+
+    Confidence is a second, independent signal. Tesseract reports per-word
+    confidence, and a result can be shaped correctly while still being
+    wrong - 'division' came back as '——— AGUA Year' (true value LAGUNA) at
+    30.5% confidence and passed every format check. Anything below
+    min_confidence is flagged regardless of what the validator concluded.
+    TrOCR reports no confidence (None), so this only affects Tesseract
+    fields; that asymmetry is deliberate rather than a fabricated score.
+    """
+    from validators import validate, needs_review
+
+    # Validate the CLEANED value - that is what gets published, and cleanup
+    # removes printed-label fragments the validators deliberately leave
+    # alone ('ame zapanal , yearly .' -> 'zapanal, yearly').
     checked = validate(raw_value, data_type)
 
+    # When cleanup reduced the model's output to nothing, "no OCR output"
+    # is misleading - the model said something, it just wasn't usable.
+    # Re-check the raw text so the recorded reason describes what actually
+    # happened ('talks' on a grade field -> "no numeric content").
     if (checked["status"] == "empty" and model_raw and model_raw.strip()
             and model_raw.strip() != (raw_value or "").strip()):
         checked = validate(model_raw, data_type)
@@ -740,6 +811,19 @@ def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
         detail = f"OCR confidence {confidence:.1f}% below {min_confidence:.0f}%"
         reason = f"{reason}; {detail}" if reason else detail
 
+    # Alignment failure invalidates the whole page, not one field: the crops
+    # were taken from coordinates calibrated against a reference the image was
+    # never warped into, so every value may come from the wrong part of the
+    # paper. A well-formed value is not evidence the crop was right - IMG_0959
+    # produced a clean-looking student_name off a page that failed alignment
+    # at 253 inliers. This overrides a passing validation precisely because
+    # passing validation is what makes such a value dangerous.
+    if align_failed:
+        review = True
+        status = "unaligned"
+        detail = align_detail or "page alignment failed - crops may be off-target"
+        reason = f"{reason}; {detail}" if reason else detail
+
     return {
         "value": checked["value"] if checked["value"] is not None else "",
         "raw": model_raw if model_raw is not None else raw_value,
@@ -748,14 +832,22 @@ def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
         "needs_review": review,
         "reason": reason,
         "method": method,
+        # Which checkpoint produced this value. With per-field routing
+        # different fields in one document can come from different models,
+        # so recording it per field is the only way to audit a result later
+        # or reproduce it. None for Tesseract fields.
+        "model": model,
     }
 
 
 def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
                            region: dict, default_psm: int = 6,
                            enable_hwr: bool = True,
-                           hwr_model: str = "microsoft/trocr-base-handwritten",
-                           deep_restore: bool = False) -> dict:
+                           hwr_model: str = None,
+                           deep_restore: bool = False,
+                           field_models: dict = None,
+                           align_failed: bool = False,
+                           align_detail: str = None) -> dict:
     """
     Multi-engine ensemble OCR extraction with PreP-OCR median fusion and digital restoration.
     Evaluates primary engine (Tesseract or TrOCR) and fallback/secondary engine (EasyOCR)
@@ -816,18 +908,25 @@ def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
         if enable_hwr:
             try:
                 try:
-                    from hwr_trocr import run_hwr, FIELD_CLEANUP_TYPES
+                    from hwr_trocr import run_hwr, FIELD_CLEANUP_TYPES, resolve_model_for_field
                 except ImportError:
-                    from CV.hwr_trocr import run_hwr, FIELD_CLEANUP_TYPES
+                    from CV.hwr_trocr import run_hwr, FIELD_CLEANUP_TYPES, resolve_model_for_field
 
-                hwr_result = run_hwr(roi_color, model_name=hwr_model,
-                                      field_type=FIELD_CLEANUP_TYPES.get(region.get("field_name", ""), data_type))
+                field_name = region.get("field_name", "")
+                chosen_model = resolve_model_for_field(
+                    field_name, override=hwr_model, field_models=field_models
+                )
+                hwr_result = run_hwr(roi_color, model_name=chosen_model,
+                                      field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type))
                 candidates.append(_validated_field(
                     raw_value=hwr_result["value"],
                     data_type=data_type,
                     confidence=hwr_result["confidence"],
                     method="trocr",
                     model_raw=hwr_result.get("raw"),
+                    model=chosen_model,
+                    align_failed=align_failed,
+                    align_detail=align_detail,
                 ))
                 trocr_success = True
             except Exception as e:
@@ -990,27 +1089,38 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                    apply_orientation_fix: bool = True,
                    apply_boundary_detection: bool = False,
                    enable_hwr: bool = False,
-                   hwr_model: str = "microsoft/trocr-base-handwritten",
+hwr_model: str = None,
                    reference_dir: str = None,
-                   auto_restore: bool = True) -> dict:
+                   auto_restore: bool = True,
+                   field_models: dict = None) -> dict:
     raw = load_image_as_cv2(image_path)
+    # Oriented (and optionally boundary-warped) COLOR image - shared base
+    # for both printed OCR (grayscale below) and HWR crops (stays color).
+    align_report = {}
     common_color = prepare_whole_image(raw, regions_path=regions_path,
                                         apply_orientation_fix=apply_orientation_fix,
                                         apply_boundary_detection=apply_boundary_detection,
                                         image_path=image_path,
-                                        reference_dir=reference_dir)
+                                        reference_dir=reference_dir,
+                                        report=align_report)
     common = preprocess_common(common_color)
+    alignment_failed = align_report.get("ok") is False
 
     result = {
         "document": {
             "filename": os.path.basename(image_path),
             "document_type": "Form 137",
+            # Recorded per document so a reviewer can see at a glance whether
+            # every field on this page is suspect for one shared reason,
+            # rather than inferring it from identical per-field notes.
+            "alignment": align_report or None,
         },
         "fields": {},
     }
 
     for field_name, region in regions.items():
         field_type = region.get("type")
+
         if field_type == "table":
             try:
                 try:
@@ -1074,6 +1184,9 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
             enable_hwr=enable_hwr,
             hwr_model=hwr_model,
             deep_restore=False,
+            field_models=field_models,
+            align_failed=alignment_failed,
+            align_detail=align_report.get("detail"),
         )
         field_res["stage"] = 1
         field_res["restored"] = False
@@ -1092,6 +1205,9 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                 enable_hwr=enable_hwr,
                 hwr_model=hwr_model,
                 deep_restore=True,
+                field_models=field_models,
+                align_failed=alignment_failed,
+                align_detail=align_report.get("detail"),
             )
 
             # If Stage 2 restored the field to a valid state, accept it
@@ -1112,7 +1228,8 @@ def process_directory(input_dir: str, regions_path: str, output_dir: str,
                        default_psm: int = 6, apply_orientation_fix: bool = True,
                        apply_boundary_detection: bool = False,
                        enable_hwr: bool = False,
-                       hwr_model: str = "microsoft/trocr-base-handwritten"):
+                       hwr_model: str = None,
+                       field_models: dict = None):
     regions = load_regions(regions_path)
     image_paths = find_images(input_dir)
 
@@ -1132,7 +1249,8 @@ def process_directory(input_dir: str, regions_path: str, output_dir: str,
                                     apply_orientation_fix=apply_orientation_fix,
                                     apply_boundary_detection=apply_boundary_detection,
                                     enable_hwr=enable_hwr,
-                                    hwr_model=hwr_model)
+                                    hwr_model=hwr_model,
+                                    field_models=field_models)
             out_path = os.path.join(output_dir, f"{name}.json")
             with open(out_path, "w", encoding="utf-8") as f:
                 json.dump(result, f, indent=2, ensure_ascii=False)
@@ -1176,10 +1294,23 @@ def main():
                               "type regions. Requires: pip install torch transformers. "
                               "First run downloads ~1.3GB model weights from Hugging Face "
                               "- needs normal internet access.")
-    parser.add_argument("--hwr-model", default="microsoft/trocr-base-handwritten",
-                         help="Model name (Hugging Face) or local path to a fine-tuned "
-                              "checkpoint from finetune_trocr.py (default: %(default)s)")
+    parser.add_argument("--hwr-model", default=None,
+                         help="Force ONE model for every handwritten field (Hugging "
+                              "Face name or local checkpoint from finetune_trocr.py). "
+                              "By default each field is routed to whichever model "
+                              "measured best for it - see FIELD_MODELS in hwr_trocr.py. "
+                              "Use this to evaluate a single model across all fields.")
+    parser.add_argument("--field-models",
+                         help="Path to a JSON object mapping field name -> model, "
+                              "overriding the built-in routing table. Example: "
+                              '{\"general_average\": \"./eos_only\"}. Fields not '
+                              "listed fall back to the baseline model.")
     args = parser.parse_args()
+
+    field_models = None
+    if args.field_models:
+        from hwr_trocr import load_field_models
+        field_models = load_field_models(args.field_models)
 
     if not os.path.isdir(args.input_dir):
         print(f"Error: '{args.input_dir}' is not a valid directory.")
@@ -1196,7 +1327,8 @@ def main():
                        apply_orientation_fix=not args.no_orientation_fix,
                        apply_boundary_detection=args.boundary_detection,
                        enable_hwr=args.enable_hwr,
-                       hwr_model=args.hwr_model)
+                       hwr_model=args.hwr_model,
+                       field_models=field_models)
 
 
 if __name__ == "__main__":

@@ -25,17 +25,6 @@ crops look synthetic. Expect the year bias to improve and the degraded
 documents to stay hard. Say so when reporting results rather than
 attributing any overall gain to this data.
 
-DESIGN NOTES
-------------
-- Labels are generated first and rendered second, so ground truth is exact
-  by construction. No transcription step, no labelling errors.
-- Degradation is applied to mimic photographed forms: ruling lines, paper
-  texture, blur, noise, rotation, uneven lighting, JPEG artefacts. Without
-  these the model learns to read clean renders and transfers poorly.
-- Field types mirror the real regions files (grade, lrn, school_year,
-  name, school) so the synthetic set matches what the pipeline asks for.
-- A held-out split is written separately. Never train on it.
-
 Usage:
     python generate_synthetic.py --out synthetic --count 2000
     python generate_synthetic.py --out synthetic --count 500 --fields grade lrn
@@ -306,7 +295,15 @@ def generate(out_dir, count, fields, font_dir, val_split=0.15, seed=42,
 
             name = f"{field}_{i:05d}.png"
             img.save(os.path.join(images_dir, name))
-            rows.append({"crop_filename": name, "source_image": "synthetic",
+            # Record WHICH font rendered this crop, rather than a constant
+            # "synthetic". The font is the only writer identity synthetic
+            # data has, so this is what makes finetune_trocr.py's
+            # --group-col able to hold out an entire handwriting style -
+            # i.e. to validate on letterforms the model never trained on.
+            # With a constant value here, every row falls in one group and
+            # grouped splitting has nothing to hold out.
+            rows.append({"crop_filename": name,
+                          "source_image": f"synthetic:{os.path.basename(font)}",
                           "field_name": field, "label": text})
 
         print(f"  {field}: {per_field}")
