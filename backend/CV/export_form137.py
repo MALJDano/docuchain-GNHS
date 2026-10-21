@@ -202,7 +202,13 @@ def main():
     parser.add_argument("-o", "--output-dir", required=True, help="Where to write JSON files")
     parser.add_argument("--enable-hwr", action="store_true",
                          help="Enable TrOCR for handwritten fields (needs torch/transformers)")
-    parser.add_argument("--hwr-model", default="microsoft/trocr-base-handwritten")
+    parser.add_argument("--hwr-model", default=None,
+                         help="Force ONE model for every handwritten field. By "
+                              "default each field is routed to whichever model "
+                              "measured best for it (see hwr_trocr.FIELD_MODELS).")
+    parser.add_argument("--field-models",
+                         help="JSON file mapping field name -> model, overriding "
+                              "the built-in routing table.")
     parser.add_argument("--psm", type=int, default=6)
     parser.add_argument("--reference-dir", default=None,
                          help="Folder to search for the regions file's _reference_image "
@@ -249,6 +255,11 @@ def main():
         print(f"Note: no region defined for {', '.join(missing)} in "
               f"{os.path.basename(args.regions)} - these will be empty.\n")
 
+    field_models = None
+    if args.field_models:
+        from hwr_trocr import load_field_models
+        field_models = load_field_models(args.field_models)
+
     all_records = []
     for path in images:
         stem = Path(path).stem
@@ -257,7 +268,7 @@ def main():
             result = process_image(
                 path, regions, regions_path=args.regions, default_psm=args.psm,
                 enable_hwr=args.enable_hwr, hwr_model=args.hwr_model,
-                reference_dir=args.reference_dir,
+                reference_dir=args.reference_dir, field_models=field_models,
             )
         except Exception as e:
             print(f"  ERROR: {e}")
