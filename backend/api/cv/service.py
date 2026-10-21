@@ -63,6 +63,7 @@ def extract_form137(
     reference_dir: Path | None = None,
     detail: bool = False,
     auto_restore: bool = True,
+    force_deep: bool = False,
 ):
     """
     Extract a single Form 137 image.
@@ -155,7 +156,8 @@ def extract_form137(
     with TemporaryDirectory(prefix="form137_") as temp_dir:
         temp_dir = Path(temp_dir)
 
-        image_path = temp_dir / f"input{extension}"
+        orig_name = Path(image.filename).name if image.filename else f"input{extension}"
+        image_path = temp_dir / orig_name
 
         try:
             image.save(str(image_path))
@@ -193,6 +195,7 @@ def extract_form137(
                 hwr_model=hwr_model,
                 reference_dir=str(reference_dir),
                 auto_restore=auto_restore,
+                force_deep=force_deep,
             )
         except Exception as exc:
             raise HTTPError(

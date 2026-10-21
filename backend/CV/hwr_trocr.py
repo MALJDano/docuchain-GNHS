@@ -394,6 +394,7 @@ def run_hwr(roi_bgr: np.ndarray, model_name: str = "microsoft/trocr-base-handwri
     the returned logits - left out here to keep this a minimal
     working version you can extend.
     """
+    model_name = model_name or BASELINE_MODEL
     processor, model = load_model(model_name)
 
     processed = preprocess_handwritten(roi_bgr)

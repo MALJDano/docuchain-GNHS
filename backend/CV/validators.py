@@ -146,8 +146,14 @@ def validate_school_year(raw: str) -> dict:
 
     text = raw.strip()
     m = re.search(r"(\d{4})\s*[-–—/]\s*(\d{2,4})", text)
+    repaired_confusion = False
     if not m:
-        return _result(None, INVALID, "no YYYY-YYYY or YYYY-YY pattern", raw)
+        # PreP-OCR optical character confusion repair for year digits ('O'->'0', 'S'->'5', 'B'->'8', etc.)
+        repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in text)
+        m = re.search(r"(\d{4})\s*[-–—/]\s*(\d{2,4})", repaired)
+        if not m:
+            return _result(None, INVALID, "no YYYY-YYYY or YYYY-YY pattern", raw)
+        repaired_confusion = True
 
     start, end = m.group(1), m.group(2)
     start_i = int(start)
@@ -167,8 +173,12 @@ def validate_school_year(raw: str) -> dict:
                             f"'{start}-{end}' not consecutive years", raw)
         normalized = f"{start}-{end}"
 
-    status = VALID if normalized == text else CORRECTED
-    reason = None if status == VALID else "normalized separators/whitespace"
+    if repaired_confusion:
+        status = CORRECTED
+        reason = "repaired OCR letter-digit substitutions (PreP-OCR)"
+    else:
+        status = VALID if normalized == text else CORRECTED
+        reason = None if status == VALID else "normalized separators/whitespace"
     return _result(normalized, status, reason, raw)
 
 
@@ -451,6 +461,91 @@ def validate_school(raw: str, require_keyword: bool = True) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Sex / Gender - FEMALE / MALE
+# ---------------------------------------------------------------------------
+
+def validate_sex(raw: str) -> dict:
+    """Accepts FEMALE / MALE or F / M."""
+    if not raw or not raw.strip():
+        return _result(None, EMPTY, "no OCR output", raw)
+    text = re.sub(r"[^\w]", "", raw).upper()
+    if text in ("FEMALE", "F"):
+        status = VALID if raw.strip() == "FEMALE" else CORRECTED
+        reason = None if status == VALID else "normalized sex to FEMALE"
+        return _result("FEMALE", status, reason, raw)
+    if text in ("MALE", "M"):
+        status = VALID if raw.strip() == "MALE" else CORRECTED
+        reason = None if status == VALID else "normalized sex to MALE"
+        return _result("MALE", status, reason, raw)
+    return _result(None, SUSPICIOUS, f"unrecognized sex value: {raw!r}", raw)
+
+
+# ---------------------------------------------------------------------------
+# Date of Birth / Entrance
+# ---------------------------------------------------------------------------
+
+def validate_date(raw: str) -> dict:
+    """
+    Validates date formats like 'OCTOBER 30, 1995', 'NOVEMBER 1, 1998', '1995-10-30'.
+    Includes PreP-OCR optical character confusion repair for year/day digits.
+    """
+    if not raw or not raw.strip():
+        return _result(None, EMPTY, "no OCR output", raw)
+    text = " ".join(raw.strip().split())
+    months = [
+        "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+        "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
+    ]
+    up = text.upper()
+    has_month = any(m[:3] in up for m in months)
+    if has_month:
+        m_match = re.search(r"([A-Z]{3,})\s+([0-9OIlSszZBb]{1,2})[,\s]+([0-9OIlSszZBb]{4})", up)
+        if m_match:
+            month_token = m_match.group(1)
+            day_str = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in m_match.group(2))
+            year_str = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in m_match.group(3))
+            if day_str.isdigit() and year_str.isdigit():
+                d_val, y_val = int(day_str), int(year_str)
+                if 1 <= d_val <= 31 and 1900 <= y_val <= 2025:
+                    matched_month = next((m for m in months if m.startswith(month_token[:3])), month_token)
+                    norm = f"{matched_month} {d_val}, {y_val}"
+                    status = VALID if norm == text.upper() else CORRECTED
+                    return _result(norm, status, None if status == VALID else "normalized date format", raw)
+    digits_only = re.sub(r"[^\d/\-]", "", text)
+    if digits_only:
+        m_iso = re.search(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})", digits_only)
+        if m_iso:
+            y, m, d = int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))
+            if 1900 <= y <= 2025 and 1 <= m <= 12 and 1 <= d <= 31:
+                return _result(f"{y:04d}-{m:02d}-{d:02d}", VALID, None, raw)
+    return _result(None, SUSPICIOUS, f"unrecognized date pattern in {raw!r}", raw)
+
+
+# ---------------------------------------------------------------------------
+# Grade Level
+# ---------------------------------------------------------------------------
+
+def validate_grade_level(raw: str) -> dict:
+    """Validates grade levels (First Year, Grade 7, etc.)."""
+    if not raw or not raw.strip():
+        return _result(None, EMPTY, "no OCR output", raw)
+    text = " ".join(raw.strip().split()).upper()
+    levels = {
+        "FIRST YEAR": "First Year", "1ST YEAR": "First Year", "FIRST": "First Year", "I": "First Year",
+        "SECOND YEAR": "Second Year", "2ND YEAR": "Second Year", "SECOND": "Second Year", "II": "Second Year",
+        "THIRD YEAR": "Third Year", "3RD YEAR": "Third Year", "THIRD": "Third Year", "III": "Third Year",
+        "FOURTH YEAR": "Fourth Year", "4TH YEAR": "Fourth Year", "FOURTH": "Fourth Year", "IV": "Fourth Year",
+        "GRADE 7": "Grade 7", "GRADE 8": "Grade 8", "GRADE 9": "Grade 9", "GRADE 10": "Grade 10",
+        "GRADE 11": "Grade 11", "GRADE 12": "Grade 12",
+    }
+    for k, v in levels.items():
+        if k in text:
+            status = VALID if v.upper() == text else CORRECTED
+            return _result(v, status, None if status == VALID else f"normalized grade level from {raw!r}", raw)
+    return _result(None, SUSPICIOUS, f"unrecognized grade level {raw!r}", raw)
+
+
+# ---------------------------------------------------------------------------
 # Dispatch
 # ---------------------------------------------------------------------------
 
@@ -468,6 +563,11 @@ VALIDATORS = {
     "decimal": validate_grade,
     "name": validate_name,
     "school": validate_school,
+    "sex": validate_sex,
+    "date": validate_date,
+    "birth_date": validate_date,
+    "date_of_birth": validate_date,
+    "grade_level": validate_grade_level,
 }
 
 
