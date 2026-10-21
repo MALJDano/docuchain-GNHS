@@ -11,11 +11,15 @@ class Form137ExtractOut(Schema):
     general_average = String(allow_none=True)
     lrn = String(allow_none=True)
     grade_level = String(allow_none=True)
+    sex = String(allow_none=True)
+    division = String(allow_none=True)
+    district = String(allow_none=True)
     subjects = List(Dict(), allow_none=True)
 
     verification_required = List(String(), allow_none=True)
     restored_fields = List(String(), allow_none=True)
     field_metadata = Dict(allow_none=True)
+    details = Dict(allow_none=True)
 
 
 class Form137ExtractIn(Schema):

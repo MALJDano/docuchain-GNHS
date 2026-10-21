@@ -15,10 +15,10 @@
     },
     "school": {
         "coordinates": [
-            0.350,
-            0.140,
-            0.550,
-            0.160
+            0.35,
+            0.14,
+            0.55,
+            0.16
         ],
         "type": "typewriter",
         "unit": "fraction",
@@ -26,19 +26,20 @@
     },
     "date_of_birth": {
         "coordinates": [
-            0.510,
+            0.51,
             0.176,
             0.645,
             0.198
         ],
         "type": "typewriter",
-        "unit": "fraction"
+        "unit": "fraction",
+        "data_type": "date"
     },
     "place_of_birth": {
         "coordinates": [
-            0.260,
+            0.26,
             0.212,
-            0.400,
+            0.4,
             0.229
         ],
         "type": "typewriter",
@@ -47,19 +48,20 @@
     },
     "sex": {
         "coordinates": [
-            0.640,
+            0.64,
             0.202,
-            0.710,
-            0.220
+            0.71,
+            0.22
         ],
         "type": "typewriter",
-        "unit": "fraction"
+        "unit": "fraction",
+        "data_type": "sex"
     },
     "school_year": {
         "coordinates": [
-            0.360,
+            0.36,
             0.258,
-            0.460,
+            0.46,
             0.275
         ],
         "type": "typewriter",
@@ -68,19 +70,20 @@
     },
     "grade_level": {
         "coordinates": [
-            0.180,
+            0.18,
             0.278,
-            0.250,
+            0.25,
             0.297
         ],
         "type": "typewriter",
-        "unit": "fraction"
+        "unit": "fraction",
+        "data_type": "grade_level"
     },
     "subjects": {
         "coordinates": [
-            0.160,
+            0.16,
             0.275,
-            0.460,
+            0.46,
             0.415
         ],
         "type": "table",
@@ -88,8 +91,14 @@
         "subject_col": 0,
         "grade_col": 1,
         "col_ranges": [
-            [0.0, 0.42],
-            [0.42, 0.75]
+            [
+                0.0,
+                0.42
+            ],
+            [
+                0.42,
+                0.75
+            ]
         ]
     }
 }
