@@ -25,6 +25,17 @@ crops look synthetic. Expect the year bias to improve and the degraded
 documents to stay hard. Say so when reporting results rather than
 attributing any overall gain to this data.
 
+DESIGN NOTES
+------------
+- Labels are generated first and rendered second, so ground truth is exact
+  by construction. No transcription step, no labelling errors.
+- Degradation is applied to mimic photographed forms: ruling lines, paper
+  texture, blur, noise, rotation, uneven lighting, JPEG artefacts. Without
+  these the model learns to read clean renders and transfers poorly.
+- Field types mirror the real regions files (grade, lrn, school_year,
+  name, school) so the synthetic set matches what the pipeline asks for.
+- A held-out split is written separately. Never train on it.
+
 Usage:
     python generate_synthetic.py --out synthetic --count 2000
     python generate_synthetic.py --out synthetic --count 500 --fields grade lrn
@@ -137,6 +148,10 @@ GENERATORS = {
 # ---------------------------------------------------------------------------
 
 def load_fonts(font_dir):
+    """
+    Handwriting fonts, taken from font_dir. A 'printed' subfolder, if
+    present, is excluded here and picked up by load_printed_fonts().
+    """
     fonts = []
     if os.path.isdir(font_dir):
         for f in sorted(os.listdir(font_dir)):
@@ -150,6 +165,59 @@ def load_fonts(font_dir):
             "google/fonts/main/ofl/caveat/Caveat%5Bwght%5D.ttf"
         )
     return fonts
+
+
+# Typewriter and serif faces, in the order preferred. Form 137 printed text
+# is typed, stamped or line-printed, so monospace and plain serif faces fit
+# it far better than a modern geometric sans would.
+_SYSTEM_PRINTED_FONTS = [
+    # Windows
+    r"C:\Windows\Fonts\cour.ttf",        # Courier New - closest to typewriter
+    r"C:\Windows\Fonts\times.ttf",       # Times New Roman
+    r"C:\Windows\Fonts\consola.ttf",     # Consolas
+    r"C:\Windows\Fonts\arial.ttf",
+    # Linux
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+    # macOS
+    "/System/Library/Fonts/Supplemental/Courier New.ttf",
+    "/System/Library/Fonts/Supplemental/Times New Roman.ttf",
+    "/Library/Fonts/Courier New.ttf",
+]
+
+
+def load_printed_fonts(font_dir, extra=None):
+    """
+    Fonts for PRINTED field text, which is a different recognition problem
+    from handwriting: uniform letterforms, consistent baseline, black ink.
+
+    Looked for in order:
+      1. <font_dir>/printed/*.ttf|otf  - drop your own faces here
+      2. the system locations above
+
+    Returns [] when nothing is found, and the caller then skips printed
+    rendering with a warning rather than silently producing handwriting
+    labelled as printed - which is the failure this function exists to
+    prevent. The previous code computed a `printed_share` and never used
+    it, so every crop ever generated was handwriting regardless of what
+    the labels implied.
+    """
+    found = []
+
+    printed_dir = os.path.join(font_dir, "printed")
+    if os.path.isdir(printed_dir):
+        for f in sorted(os.listdir(printed_dir)):
+            if f.lower().endswith((".ttf", ".otf")):
+                found.append(os.path.join(printed_dir, f))
+
+    for candidate in (extra or []) + _SYSTEM_PRINTED_FONTS:
+        if os.path.isfile(candidate) and candidate not in found:
+            found.append(candidate)
+
+    return found
 
 
 def paper_background(w, h):
@@ -198,8 +266,24 @@ def draw_ruling(draw, w, h, style):
 
 
 def render_field(text, font_path, printed=False):
-    """Render one field crop at a realistic size with ruling and margins."""
-    size = random.randint(34, 52)
+    """
+    Render one field crop at a realistic size with ruling and margins.
+
+    printed=True renders the text as typed/stamped rather than written.
+    This parameter existed before but was never passed by the caller, so
+    every crop the generator had ever produced was handwriting - including
+    the ones the code commented as printed. The differences below are what
+    actually separate the two recognition problems:
+
+      - a monospace or serif face instead of a handwriting face
+      - near-black ink, with no blue component; pen ink on these forms is
+        blue-black, typewriter and stamp ink is not
+      - tighter, more even padding - typed text sits on a fixed baseline
+        rather than drifting the way handwriting does
+      - occasional faint ink, since typed and photocopied text on old
+        forms is frequently underinked
+    """
+    size = random.randint(30, 46) if printed else random.randint(34, 52)
     try:
         font = ImageFont.truetype(font_path, size)
     except OSError:
@@ -209,8 +293,12 @@ def render_field(text, font_path, printed=False):
     box = ImageDraw.Draw(tmp).textbbox((0, 0), text, font=font)
     tw, th = box[2] - box[0], box[3] - box[1]
 
-    pad_x = random.randint(18, 60)
-    pad_y = random.randint(10, 24)
+    if printed:
+        pad_x = random.randint(14, 40)
+        pad_y = random.randint(8, 16)
+    else:
+        pad_x = random.randint(18, 60)
+        pad_y = random.randint(10, 24)
     w, h = tw + pad_x * 2, th + pad_y * 2
 
     img = paper_background(w, h)
@@ -218,9 +306,15 @@ def render_field(text, font_path, printed=False):
     draw_ruling(draw, w, h, random.choice(
         ["underline", "underline", "dotted", "box", "double", "none"]))
 
-    ink = random.randint(18, 78)
-    # Blue-black or black ink, as on the real forms
-    colour = (ink, ink, min(255, ink + random.randint(0, 45)))
+    if printed:
+        # Typewriter / stamp ink: neutral grey-black, sometimes faint.
+        ink = random.randint(25, 95) if random.random() < 0.75 else random.randint(95, 150)
+        colour = (ink, ink, ink)
+    else:
+        ink = random.randint(18, 78)
+        # Blue-black or black ink, as on the real forms
+        colour = (ink, ink, min(255, ink + random.randint(0, 45)))
+
     draw.text((pad_x - box[0], pad_y - box[1]), text, font=font, fill=colour)
     return img
 
@@ -267,44 +361,70 @@ def degrade(img):
 # ---------------------------------------------------------------------------
 
 def generate(out_dir, count, fields, font_dir, val_split=0.15, seed=42,
-              preview=False):
+              preview=False, printed_share=0.4):
+    """
+    printed_share is the fraction of crops rendered as PRINTED text rather
+    than handwriting, applied to every field type.
+
+    Both kinds are generated from one call because the goal is a single
+    model that reads either without being told which it is looking at.
+    Previously the regions files carried a per-field "type" key that a
+    human had to set, and setting it wrong was a real bug - the 2010
+    template's general_average is printed, was marked handwritten, and
+    TrOCR read '78.20' as '38'.
+    """
     random.seed(seed)
     np.random.seed(seed)
 
     fonts = load_fonts(font_dir)
-    print(f"Using {len(fonts)} font(s): "
+    print(f"Handwriting fonts ({len(fonts)}): "
           f"{', '.join(os.path.basename(f) for f in fonts)}")
+
+    printed_fonts = load_printed_fonts(font_dir)
+    if printed_fonts:
+        print(f"Printed fonts ({len(printed_fonts)}): "
+              f"{', '.join(os.path.basename(f) for f in printed_fonts)}")
+    elif printed_share > 0:
+        print("  WARNING: no printed fonts found, so NO printed crops will be "
+              "generated and the model will not learn printed text.")
+        print("  Put .ttf/.otf faces in "
+              f"{os.path.join(font_dir, 'printed')}/ - a typewriter or serif "
+              "face such as Courier New or Times New Roman fits these forms.")
+        printed_share = 0.0
 
     images_dir = os.path.join(out_dir, "images")
     os.makedirs(images_dir, exist_ok=True)
 
     rows = []
     per_field = max(1, count // len(fields))
+    mode_counts = {"handwritten": 0, "printed": 0}
 
     for field in fields:
         gen = GENERATORS[field]
-        # 'school' and 'place' are printed on several templates; render a
-        # share of them with a non-handwriting font so the model sees both.
-        printed_share = 0.5 if field in ("school", "place") else 0.0
 
         for i in range(per_field):
             text = gen()
-            font = random.choice(fonts)
-            img = render_field(text, font)
+            is_printed = random.random() < printed_share
+            font = random.choice(printed_fonts if is_printed else fonts)
+            img = render_field(text, font, printed=is_printed)
             img = degrade(img)
 
-            name = f"{field}_{i:05d}.png"
+            mode = "printed" if is_printed else "handwritten"
+            mode_counts[mode] += 1
+
+            name = f"{field}_{mode[:4]}_{i:05d}.png"
             img.save(os.path.join(images_dir, name))
-            # Record WHICH font rendered this crop, rather than a constant
-            # "synthetic". The font is the only writer identity synthetic
-            # data has, so this is what makes finetune_trocr.py's
-            # --group-col able to hold out an entire handwriting style -
-            # i.e. to validate on letterforms the model never trained on.
-            # With a constant value here, every row falls in one group and
-            # grouped splitting has nothing to hold out.
+            # source_image records the render MODE and the FONT, not a
+            # constant "synthetic". The font is the only writer identity
+            # synthetic data has, so this is what lets finetune_trocr.py's
+            # --group-col hold out an entire style - validating on
+            # letterforms the model never trained on. With a constant value
+            # here, every row falls in one group and grouped splitting has
+            # nothing to hold out.
             rows.append({"crop_filename": name,
-                          "source_image": f"synthetic:{os.path.basename(font)}",
-                          "field_name": field, "label": text})
+                          "source_image": f"synthetic:{mode}:{os.path.basename(font)}",
+                          "field_name": field, "label": text,
+                          "render_mode": mode})
 
         print(f"  {field}: {per_field}")
 
@@ -316,14 +436,20 @@ def generate(out_dir, count, fields, font_dir, val_split=0.15, seed=42,
         path = os.path.join(out_dir, split)
         with open(path, "w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(
-                f, fieldnames=["crop_filename", "source_image", "field_name", "label"])
+                f, fieldnames=["crop_filename", "source_image", "field_name",
+                                "label", "render_mode"])
             writer.writeheader()
             writer.writerows(data)
 
     print(f"\nTotal: {len(rows)} crops")
+    print(f"  handwritten: {mode_counts['handwritten']}  "
+          f"printed: {mode_counts['printed']}")
     print(f"  train      -> {out_dir}/labels.csv       ({len(train_rows)})")
     print(f"  validation -> {out_dir}/labels_val.csv   ({len(val_rows)})")
     print(f"  images     -> {images_dir}")
+    if mode_counts["printed"] == 0:
+        print("\n  NOTE: 0 printed crops. A model trained on this cannot read "
+              "printed fields, so it is not a replacement for Tesseract.")
 
     if preview:
         sheet = os.path.join(out_dir, "preview.png")
@@ -346,7 +472,11 @@ def make_preview(images_dir, rows, out_path, cols=3):
         img = Image.open(os.path.join(images_dir, r["crop_filename"]))
         scale = 70 / img.height
         img = img.resize((int(img.width * scale), 70), Image.LANCZOS)
-        thumbs.append((img, r["label"]))
+        # Mark the render mode so a glance at the sheet confirms printed
+        # crops are actually being produced, and look printed.
+        mode = r.get("render_mode", "")
+        caption = f"[{mode[:4]}] {r['label']}" if mode else r["label"]
+        thumbs.append((img, caption))
 
     cell_w = max(t[0].width for t in thumbs) + 16
     cell_h = 70 + 22
@@ -375,7 +505,16 @@ def main():
                          choices=list(GENERATORS),
                          help="Which field types to generate")
     parser.add_argument("--font-dir", default="fonts",
-                         help="Folder of .ttf/.otf handwriting fonts")
+                         help="Folder of .ttf/.otf handwriting fonts. A "
+                              "'printed' subfolder, if present, supplies the "
+                              "typewriter/serif faces for printed crops; "
+                              "otherwise common system fonts are used.")
+    parser.add_argument("--printed-share", type=float, default=0.4,
+                         help="Fraction of crops rendered as PRINTED text "
+                              "rather than handwriting (default: %(default)s). "
+                              "Set 0 for handwriting only. Needed to train a "
+                              "single model that reads both without being told "
+                              "which it is looking at.")
     parser.add_argument("--val-split", type=float, default=0.15)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--preview", action="store_true",
@@ -383,7 +522,8 @@ def main():
     args = parser.parse_args()
 
     generate(args.out, args.count, args.fields, args.font_dir,
-              val_split=args.val_split, seed=args.seed, preview=args.preview)
+              val_split=args.val_split, seed=args.seed, preview=args.preview,
+              printed_share=args.printed_share)
 
 
 if __name__ == "__main__":

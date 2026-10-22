@@ -60,11 +60,6 @@ SIMPLE_FIELDS = {
     "grade_level": "grade_level",
     "school_year": "school_year",
     "general_average": "general_average",
-    "birth_date": "date_of_birth",
-    "place_of_birth": "place_of_birth",
-    "sex": "sex",
-    "division": "division",
-    "district": "district",
 }
 
 
@@ -77,120 +72,25 @@ def to_target_schema(result: dict) -> dict:
     For historical records an admitted gap is more useful than a confident
     fabrication - "student_name": null beats "student_name":
     "Attendance 400 000 in.000 Illinois".
-
-    Provisional values, raw OCR candidates, and confidence scores are
-    retained in "field_metadata" to empower Human-in-the-Loop review and
-    one-click registrar confirmation.
     """
     fields = result.get("fields", {})
-    out, review, restored = {}, [], []
-    field_metadata = {}
+    out, review = {}, []
 
     for schema_key, region_name in SIMPLE_FIELDS.items():
         entry = fields.get(region_name)
         if not entry:
             out[schema_key] = None
-            field_metadata[schema_key] = {
-                "provisional_value": None,
-                "raw": None,
-                "confidence": None,
-                "validation_status": "missing_region",
-                "needs_review": False,
-                "restored": False,
-                "reason": "Region not defined for this template",
-                "method": None,
-            }
             continue
-
-        is_restored = bool(entry.get("restored"))
-        needs_rev = bool(entry.get("needs_review"))
-
-        if is_restored:
-            restored.append(schema_key)
-
-        if needs_rev:
+        if entry.get("needs_review"):
             out[schema_key] = None
             review.append(schema_key)
         else:
             out[schema_key] = entry.get("value") or None
 
-        raw_val = entry.get("raw")
-        val = entry.get("value")
-        provisional = val if (val is not None and str(val).strip() != "") else (raw_val if (raw_val is not None and str(raw_val).strip() != "") else None)
-
-        field_metadata[schema_key] = {
-            "provisional_value": provisional,
-            "raw": raw_val,
-            "confidence": entry.get("confidence"),
-            "validation_status": entry.get("validation_status"),
-            "needs_review": needs_rev,
-            "restored": is_restored,
-            "reason": entry.get("reason"),
-            "method": entry.get("method"),
-        }
-
-    # Extract subjects if present in fields
-    subjects_entry = fields.get("subjects")
-    if subjects_entry and isinstance(subjects_entry.get("value"), list):
-        out["subjects"] = subjects_entry["value"]
-        needs_sub_rev = bool(subjects_entry.get("needs_review"))
-        if needs_sub_rev:
-            review.append("subjects")
-        field_metadata["subjects"] = {
-            "provisional_value": subjects_entry.get("value"),
-            "raw": subjects_entry.get("raw"),
-            "confidence": subjects_entry.get("confidence"),
-            "validation_status": subjects_entry.get("validation_status"),
-            "needs_review": needs_sub_rev,
-            "restored": bool(subjects_entry.get("restored")),
-            "reason": subjects_entry.get("reason"),
-            "method": subjects_entry.get("method", "table_grid"),
-        }
-    else:
-        out["subjects"] = []
-        field_metadata["subjects"] = {
-            "provisional_value": [],
-            "raw": None,
-            "confidence": None,
-            "validation_status": "empty",
-            "needs_review": False,
-            "restored": False,
-            "reason": None,
-            "method": None,
-        }
-
-    # Auto-compute general_average if blank/null on the form but subjects are available
-    if not out.get("general_average"):
-        valid_numeric_grades = []
-        for s in out.get("subjects", []):
-            g = s.get("grade")
-            if g is not None:
-                try:
-                    num = float(g)
-                    if 60.0 <= num <= 100.0:
-                        valid_numeric_grades.append(num)
-                except (ValueError, TypeError):
-                    pass
-
-        if valid_numeric_grades:
-            mean_grade = sum(valid_numeric_grades) / len(valid_numeric_grades)
-            computed_str = f"{mean_grade:.1f}" if not mean_grade.is_integer() else str(int(mean_grade))
-            field_metadata["general_average"] = {
-                "provisional_value": computed_str,
-                "raw": None,
-                "confidence": 95.0,
-                "validation_status": "computed",
-                "needs_review": True,
-                "restored": True,
-                "reason": f"Auto-computed from {len(valid_numeric_grades)} subject ratings (form field was blank)",
-                "method": "computed_average",
-            }
-            if "general_average" not in review:
-                review.append("general_average")
-
+    # Not implemented - see module docstring. Emitted so the key is always
+    # present rather than silently missing.
+    out["subjects"] = []
     out["verification_required"] = review
-    out["restored_fields"] = restored
-    out["field_metadata"] = field_metadata
     return out
 
 
@@ -211,6 +111,12 @@ def main():
     parser.add_argument("--field-models",
                          help="JSON file mapping field name -> model, overriding "
                               "the built-in routing table.")
+    parser.add_argument("--unified-model",
+                         help="Use ONE model for every text field, printed and "
+                              "handwritten alike, ignoring each region's 'type' "
+                              "key and not using Tesseract. Needs a checkpoint "
+                              "trained on both (generate_synthetic.py "
+                              "--printed-share). Implies --enable-hwr.")
     parser.add_argument("--psm", type=int, default=6)
     parser.add_argument("--reference-dir", default=None,
                          help="Folder to search for the regions file's _reference_image "
@@ -269,8 +175,10 @@ def main():
         try:
             result = process_image(
                 path, regions, regions_path=args.regions, default_psm=args.psm,
-                enable_hwr=args.enable_hwr, hwr_model=args.hwr_model,
+                enable_hwr=args.enable_hwr or bool(args.unified_model),
+                hwr_model=args.hwr_model,
                 reference_dir=args.reference_dir, field_models=field_models,
+                unified_model=args.unified_model,
             )
         except Exception as e:
             print(f"  ERROR: {e}")

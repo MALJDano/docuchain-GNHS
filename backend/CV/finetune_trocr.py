@@ -213,11 +213,26 @@ def _split_by_group(groups, val_split, seed):
 # Train-time augmentation
 # ---------------------------------------------------------------------------
 #
-# generate_synthetic.py bakes degradation (ruling lines, paper texture, blur,
-# noise, JPEG artifacts) into each PNG once, at generation time. So a 3-epoch
-# run shows the model the SAME 600 images three times. Augmenting here instead
-# re-degrades every crop differently on every epoch, which multiplies the
-# effective variety of a small dataset without generating more files.
+# MEASURED RESULT: this HURT, and is therefore OFF by default (--augment to
+# re-enable). On the 14 real labeled crops, identical runs differing only in
+# this setting scored 48.7% character accuracy without augmentation and 41.3%
+# with; general_average, the priority field, fell 73.3% -> 50.0%. Pushed to 6
+# epochs it collapsed to -13.2% (CER above 100%).
+#
+# The likely reason is double degradation. generate_synthetic.py ALREADY bakes
+# ruling lines, paper texture, blur, noise and JPEG artifacts into each PNG at
+# generation time. Augmenting again on top compounds it past the point where
+# there is signal left to learn. The CVVModel2 notebook this stack was adapted
+# from applies augmentation to CLEAN scans, where it makes sense.
+#
+# Kept rather than deleted because it is a genuine negative result, and because
+# it becomes the right approach if generate_synthetic.py's baked-in degradation
+# is ever removed in favour of doing it all here - which is the arrangement the
+# notebook actually uses, and worth testing.
+#
+# The original rationale, still valid in principle: a 3-epoch run otherwise
+# shows the model the SAME 600 images three times, so augmenting per epoch
+# multiplies the effective variety of a small dataset at no storage cost.
 #
 # Written with PIL rather than torchvision on purpose: torchvision pins
 # specific torch versions, and installing it can silently replace a working
@@ -294,6 +309,44 @@ def augment(img):
     return img
 
 
+def apply_inference_preprocessing(pil_image):
+    """
+    Run a training image through hwr_trocr.preprocess_handwritten, the exact
+    transform run_hwr() applies at inference.
+
+    WHY THIS EXISTS - the single most damaging bug found in this project:
+
+    Training fed raw crops straight to the processor. Inference fed crops
+    that had first been upscaled, colour-denoised, CLAHE-enhanced and
+    aspect-padded. The model therefore learned one pixel distribution and
+    was tested on another, and the mismatch got worse the longer it trained,
+    because more epochs meant more specialization to crops it would never
+    see again.
+
+    Measured on 180 held-out synthetic crops:
+        baseline (never fine-tuned)   88.0% char accuracy, 47.2% exact
+        eos_only (3 epochs)           56.5%                  5.0%
+        unified_model (4 epochs)      24.2%                  0.0%
+
+    A model getting worse at reading the very data it trained on is not a
+    data problem. It was this. Experiment 3's conclusion that synthetic
+    rendering does not transfer, and Experiment 4's per-field routing table,
+    were both measured on models damaged this way.
+
+    Augmentation is applied BEFORE this, deliberately: augmentation
+    simulates variation in how a page was captured, preprocessing is what
+    the pipeline then does to whatever it captured. That is the order
+    inference sees.
+    """
+    import cv2
+    import numpy as np
+    from hwr_trocr import preprocess_handwritten
+
+    bgr = cv2.cvtColor(np.array(pil_image), cv2.COLOR_RGB2BGR)
+    processed = preprocess_handwritten(bgr)
+    return Image.fromarray(cv2.cvtColor(processed, cv2.COLOR_BGR2RGB))
+
+
 def build_torch_dataset(examples, processor, max_target_length=32,
                          augment_images: bool = False):
     """
@@ -317,6 +370,11 @@ def build_torch_dataset(examples, processor, max_target_length=32,
             image = Image.open(example["image_path"]).convert("RGB")
             if augment_images:
                 image = augment(image)
+            # Apply the SAME preprocessing inference uses. Without this the
+            # model trains on raw crops and is then asked to read denoised,
+            # CLAHE-enhanced, aspect-padded ones - a train/inference skew
+            # that silently wrecked every fine-tune this project produced.
+            image = apply_inference_preprocessing(image)
             pixel_values = processor(images=image, return_tensors="pt").pixel_values.squeeze()
 
             labels = processor.tokenizer(
@@ -360,17 +418,19 @@ def main():
                               "paper and lighting, so splitting them across train and "
                               "validation inflates the validation score. Pass "
                               "--group-col none for the old row-level random split.")
-    parser.add_argument("--no-augment", action="store_true",
-                         help="Disable train-time image augmentation (small random "
-                              "affine / brightness / contrast / blur applied fresh "
-                              "each epoch). Augmentation is ON by default because "
-                              "the synthetic PNGs are otherwise identical on every "
-                              "epoch; use this flag to reproduce the old behavior "
-                              "for comparison. Validation crops are never augmented.")
+    parser.add_argument("--augment", action="store_true",
+                         help="Enable train-time image augmentation (small random "
+                              "affine / brightness / contrast / blur, applied fresh "
+                              "each epoch). OFF by default: measured HARMFUL on this "
+                              "dataset - 48.7%% char accuracy without it vs 41.3%% "
+                              "with, on the 14 real crops. See the note above augment() "
+                              "for why. Kept available for re-testing if "
+                              "generate_synthetic.py's baked-in degradation is ever "
+                              "removed. Validation crops are never augmented.")
     args = parser.parse_args()
 
     group_col = None if args.group_col.lower() in ("none", "") else args.group_col
-    augment_images = not args.no_augment
+    augment_images = args.augment
 
     print("Loading dataset...")
     train_examples, val_examples = load_dataset_from_csv(
