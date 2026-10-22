@@ -619,7 +619,23 @@ def rank_and_arbitrate_candidates(candidates: list) -> dict:
         if v and st in ("exact", "corrected", "suspicious"):
             val_counts[v] = val_counts.get(v, 0) + 1
 
-    def score_candidate(cand):
+    # Optional Trained ML Arbitrator scoring (hot-reloaded from backend/CV/weights/)
+    ml_probs = None
+    try:
+        try:
+            from training.model_lab_engine import get_active_config
+            from training.train_arbitrator import score_candidates_with_arbitrator
+        except ImportError:
+            from CV.training.model_lab_engine import get_active_config
+            from CV.training.train_arbitrator import score_candidates_with_arbitrator
+
+        if get_active_config().get("use_trained_models_in_production", True):
+            ml_probs = score_candidates_with_arbitrator(candidates)
+    except Exception:
+        ml_probs = None
+
+    def score_candidate(idx_and_cand):
+        idx, cand = idx_and_cand
         st = cand.get("validation_status", "empty")
         s = status_rank.get(st, -1) * 10.0
         conf = cand.get("confidence") or 0.0
@@ -627,7 +643,13 @@ def rank_and_arbitrate_candidates(candidates: list) -> dict:
         v = cand.get("value")
         if v and val_counts.get(v, 0) > 1:
             s += 3.0 * val_counts[v]
+        if ml_probs is not None and idx < len(ml_probs):
+            s += float(ml_probs[idx]) * 4.5
         return s
 
-    return max(candidates, key=score_candidate)
+    best_idx, best_cand = max(enumerate(candidates), key=score_candidate)
+    if ml_probs is not None and best_idx < len(ml_probs):
+        best_cand = dict(best_cand)
+        best_cand["ml_arbitrator_score"] = round(float(ml_probs[best_idx]) * 100.0, 1)
+    return best_cand
 

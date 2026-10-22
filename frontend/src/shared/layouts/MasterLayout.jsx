@@ -8,6 +8,7 @@ import {
   LogOut,
   ChevronRight,
   Menu,
+  Cpu,
 } from "lucide-react";
 
 import gulodLogo from "src/assets/images/gulodLogo.png";
@@ -42,6 +43,11 @@ const menus = [
     name: "Documents",
     link: "/documents",
     icon: FileText,
+  },
+  {
+    name: "AI Model Lab",
+    link: "/model-lab",
+    icon: Cpu,
   },
   {
     name: "Profile",
