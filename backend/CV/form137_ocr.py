@@ -46,16 +46,25 @@ import numpy as np
 import pytesseract
 from PIL import Image
 
-try:
-    from CV.document_boundary import detect_and_warp
-except ImportError:
-    from document_boundary import detect_and_warp
+from document_boundary import detect_and_warp
 
 
 def _configure_tesseract():
     """
     Point pytesseract at the Tesseract binary, looking in the usual install
     locations when it is not on PATH.
+
+    This exists because a Windows install of Tesseract frequently does not
+    end up on PATH (and a PATH edit does not survive a reformat), which
+    fails at the first OCR call with a TesseractNotFoundError. The previous
+    workaround was hardcoding a machine-specific path into this file, which
+    every contributor then had to re-add after pulling, and which broke for
+    anyone whose install lives elsewhere.
+
+    Order: TESSERACT_CMD env var, then PATH, then the standard install
+    locations for Windows, Linux and macOS. Set TESSERACT_CMD to override.
+    Staying silent when nothing is found is deliberate - pytesseract's own
+    error message is clearer than a guess made at import time.
     """
     import shutil
 
@@ -72,7 +81,6 @@ def _configure_tesseract():
         r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
         os.path.expandvars(r"%LOCALAPPDATA%\Programs\Tesseract-OCR\tesseract.exe"),
         os.path.expandvars(r"%LOCALAPPDATA%\Tesseract-OCR\tesseract.exe"),
-        os.path.expanduser(r"~\AppData\Local\Programs\Tesseract-OCR\tesseract.exe"),
         "/usr/bin/tesseract",
         "/usr/local/bin/tesseract",
         "/opt/homebrew/bin/tesseract",
@@ -84,31 +92,13 @@ def _configure_tesseract():
 
 _configure_tesseract()
 
+
 try:
     import pillow_heif
     pillow_heif.register_heif_opener()
     HEIC_SUPPORTED = True
 except ImportError:
     HEIC_SUPPORTED = False
-
-try:
-    import easyocr
-    EASYOCR_AVAILABLE = True
-    _easyocr_reader = None
-except ImportError:
-    EASYOCR_AVAILABLE = False
-    _easyocr_reader = None
-
-
-def get_easyocr_reader():
-    global _easyocr_reader
-    if EASYOCR_AVAILABLE and _easyocr_reader is None:
-        try:
-            _easyocr_reader = easyocr.Reader(['en'], gpu=False)
-        except Exception as e:
-            print(f"Warning: Failed to initialize EasyOCR: {e}")
-            _easyocr_reader = None
-    return _easyocr_reader
 
 
 # Keep exactly as specified - do not add PDF or other formats here.
@@ -200,25 +190,15 @@ def correct_orientation(image: np.ndarray, min_confidence: float = 1.5) -> np.nd
 
 
 def deskew(gray: np.ndarray) -> np.ndarray:
-    """Estimate and correct slight rotation using the text/ink mass on a downscaled mask."""
-    h, w = gray.shape[:2]
-    scale = 800.0 / max(h, w)
-    if scale < 1.0:
-        small = cv2.resize(gray, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
-    else:
-        small = gray
-
-    # Binarize with Otsu to isolate dark ink strokes from light paper
-    _, binary = cv2.threshold(small, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-    coords = np.column_stack(np.where(binary > 0))
-    if coords.shape[0] < 50:
+    """Estimate and correct slight rotation using the text/ink mass."""
+    coords = np.column_stack(np.where(gray < 255))
+    if coords.size == 0:
         return gray
-
     angle = cv2.minAreaRect(coords)[-1]
     angle = -(90 + angle) if angle < -45 else -angle
-    if abs(angle) < 0.2 or abs(angle) > 20.0:
+    if abs(angle) < 0.1:
         return gray
-
+    h, w = gray.shape[:2]
     matrix = cv2.getRotationMatrix2D((w // 2, h // 2), angle, 1.0)
     return cv2.warpAffine(gray, matrix, (w, h), flags=cv2.INTER_CUBIC,
                            borderMode=cv2.BORDER_REPLICATE)
@@ -283,21 +263,7 @@ def prepare_whole_image(image: np.ndarray, regions_path: str = None,
                     ref_img = orient_image(load_image_as_cv2(ref_file),
                                             regions_path=regions_path,
                                             apply_orientation_fix=apply_orientation_fix)
-                    # Check if target image is pixel-identical to reference (e.g. uploaded under temporary filename)
-                    is_same_file = False
-                    if img.shape == ref_img.shape:
-                        g_tgt = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img, (256, 256))
-                        g_ref = cv2.resize(cv2.cvtColor(ref_img, cv2.COLOR_BGR2GRAY) if ref_img.ndim == 3 else ref_img, (256, 256))
-                        if float(np.mean(cv2.absdiff(g_tgt, g_ref))) < 2.5:
-                            is_same_file = True
-
-                    if is_same_file:
-                        inliers, ok = 9999, True
-                        if report is not None:
-                            report.update({"attempted": False, "ok": True, "inliers": 9999,
-                                           "detail": "target matches reference image; alignment not needed"})
-                    else:
-                        img, inliers, ok = align_to_reference(img, ref_img)
+                    img, inliers, ok = align_to_reference(img, ref_img)
                     if report is not None:
                         report.update({
                             "attempted": True, "ok": bool(ok), "inliers": int(inliers),
@@ -473,159 +439,6 @@ def extract_region(image: np.ndarray, region: dict) -> np.ndarray:
     return image[y1:y2, x1:x2]
 
 
-def adaptive_crop_with_centering(image: np.ndarray, region: dict,
-                                 margin_x: float = 0.06, margin_y: float = 0.10) -> np.ndarray:
-    """
-    Expands nominal ROI coordinates by margin_x/y to account for physical document folds and wrinkles,
-    then crops the area.
-    """
-    h, w = image.shape[:2]
-    x1, y1, x2, y2 = region["coordinates"]
-    if region.get("unit") == "fraction":
-        bw = x2 - x1
-        bh = y2 - y1
-        nx1 = max(0.0, x1 - bw * margin_x)
-        nx2 = min(1.0, x2 + bw * margin_x)
-        ny1 = max(0.0, y1 - bh * margin_y)
-        ny2 = min(1.0, y2 + bh * margin_y)
-        px1, px2 = int(nx1 * w), int(nx2 * w)
-        py1, py2 = int(ny1 * h), int(ny2 * h)
-    else:
-        bw = x2 - x1
-        bh = y2 - y1
-        px1 = max(0, int(x1 - bw * margin_x))
-        px2 = min(w, int(x2 + bw * margin_x))
-        py1 = max(0, int(y1 - bh * margin_y))
-        py2 = min(h, int(y2 + bh * margin_y))
-
-    crop = image[py1:py2, px1:px2]
-    if crop.size == 0:
-        return extract_region(image, region)
-    return crop
-
-
-def flatten_background_division(image: np.ndarray, kernel_size: int = 51) -> np.ndarray:
-    """
-    Neutralizes wrinkle shadows, crease lines, and uneven illumination
-    via morphological background division.
-    """
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image.copy()
-    k = cv2.getStructuringElement(cv2.MORPH_RECT, (kernel_size, kernel_size))
-    bg = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, k)
-    div = cv2.divide(gray, bg, scale=255)
-    norm = cv2.normalize(div, None, 0, 255, cv2.NORM_MINMAX)
-    if image.ndim == 3:
-        return cv2.cvtColor(norm, cv2.COLOR_GRAY2BGR)
-    return norm
-
-
-def extract_blue_channel_contrast(bgr_image: np.ndarray) -> np.ndarray:
-    """
-    Extracts the Blue channel from a BGR image.
-    Yellowed, aged cellulose absorbs blue wavelengths while graphite pencil absorbs all light,
-    providing maximum optical contrast on historical documents (e.g. 1983 template).
-    """
-    if bgr_image.ndim == 2:
-        return bgr_image.copy()
-    b, g, r = cv2.split(bgr_image)
-    clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
-    enhanced = clahe.apply(b)
-    return cv2.cvtColor(enhanced, cv2.COLOR_GRAY2BGR)
-
-
-def sauvola_binarize(gray: np.ndarray, window_size: int = 25, k: float = 0.2, r: float = 128.0) -> np.ndarray:
-    """
-    Sauvola adaptive local-variance binarization for historical documents.
-    Adapts threshold according to local standard deviation, suppressing wrinkle texture
-    while recovering faint pencil strokes.
-    """
-    if gray.ndim == 3:
-        gray = cv2.cvtColor(gray, cv2.COLOR_BGR2GRAY)
-    if window_size % 2 == 0:
-        window_size += 1
-    mean = cv2.boxFilter(gray.astype(np.float32), -1, (window_size, window_size))
-    sq_mean = cv2.boxFilter((gray.astype(np.float32) ** 2), -1, (window_size, window_size))
-    variance = np.maximum(sq_mean - (mean ** 2), 0)
-    std = np.sqrt(variance)
-    threshold = mean * (1.0 + k * ((std / r) - 1.0))
-    binarized = np.where(gray.astype(np.float32) > threshold, 255, 0).astype(np.uint8)
-    return binarized
-
-
-def unsharp_mask(image: np.ndarray, sigma: float = 1.5, strength: float = 1.5) -> np.ndarray:
-    """
-    Unsharp masking to restore edge sharpness on faint pencil and degraded photocopies.
-    """
-    blurred = cv2.GaussianBlur(image, (0, 0), sigma)
-    sharpened = cv2.addWeighted(image, 1.0 + strength, blurred, -strength, 0)
-    return np.clip(sharpened, 0, 255).astype(np.uint8)
-
-
-def prep_multidirectional_median_fusion(crop: np.ndarray) -> np.ndarray:
-    """
-    PreP-OCR (arXiv:2505.20429) multi-directional patch scanning and pixel-wise median fusion.
-    Processes the crop along 4 directional transforms, applies background division and unsharp enhancement,
-    inverts the geometry back, and computes pixel-wise median across the 4 views.
-    Filters out directional crease lines and paper fold shadows as statistical outliers.
-    """
-    views = [
-        crop,
-        cv2.flip(crop, 1),
-        cv2.flip(crop, 0),
-        cv2.flip(crop, -1),
-    ]
-    restored_views = []
-    for idx, v in enumerate(views):
-        norm = flatten_background_division(v, kernel_size=31)
-        sharp = unsharp_mask(norm, sigma=1.2, strength=1.2)
-        if idx == 1:
-            sharp = cv2.flip(sharp, 1)
-        elif idx == 2:
-            sharp = cv2.flip(sharp, 0)
-        elif idx == 3:
-            sharp = cv2.flip(sharp, -1)
-        restored_views.append(sharp)
-    stack = np.stack(restored_views, axis=0)
-    fused = np.median(stack, axis=0).astype(np.uint8)
-    return fused
-
-
-def check_ink_density_gate(crop: np.ndarray, min_ratio: float = 0.008, max_ratio: float = 0.85) -> dict:
-    """
-    Physical ink density & stroke geometry gate.
-    Prevents OCR hallucination on blank crops, paper grain, or massive crease shadows.
-    """
-    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop.copy()
-    mean_val = float(np.mean(gray))
-    if mean_val < 35.0:
-        return {"valid": False, "reason": "excessive shadow blob (mean intensity < 35)", "ratio": 1.0}
-
-    binarized = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-                                      cv2.THRESH_BINARY_INV, 31, 15)
-    ink_pixels = np.count_nonzero(binarized)
-    total_pixels = binarized.size
-    ratio = ink_pixels / float(total_pixels) if total_pixels > 0 else 0.0
-
-    if ratio < min_ratio:
-        return {"valid": False, "reason": "empty crop (ink density < 0.8%)", "ratio": ratio}
-    if ratio > max_ratio:
-        return {"valid": False, "reason": "excessive shadow blob (ink density > 85%)", "ratio": ratio}
-
-    num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(binarized)
-    char_components = 0
-    for i in range(1, num_labels):
-        cw = stats[i, cv2.CC_STAT_WIDTH]
-        ch = stats[i, cv2.CC_STAT_HEIGHT]
-        area = stats[i, cv2.CC_STAT_AREA]
-        if area >= 6 and 0.15 <= (cw / max(ch, 1)) <= 4.0:
-            char_components += 1
-
-    if char_components == 0 and ratio < 0.02:
-        return {"valid": False, "reason": "no character-like connected components", "ratio": ratio}
-
-    return {"valid": True, "reason": None, "ratio": ratio, "components": char_components}
-
-
 # ---------------------------------------------------------------------------
 # 3. Printed-text preprocessing pipeline
 # ---------------------------------------------------------------------------
@@ -674,82 +487,6 @@ def preprocess_printed(
         img = cv2.morphologyEx(img, cv2.MORPH_CLOSE, kernel)
 
     return img
-
-
-def suppress_horizontal_rulings(binary: np.ndarray, min_line_width: int = 25,
-                                protect_vertical_stems: bool = True) -> np.ndarray:
-    """
-    Detect and suppress horizontal printed form underlines (e.g. 'Name: ______')
-    that cut across or intersect character descenders and baselines.
-
-    Parameters:
-        binary: 2D uint8 image (0 = background, 255 = ink / foreground)
-        min_line_width: minimum span of the horizontal line
-        protect_vertical_stems: preserves vertical strokes intersecting the underline
-    """
-    img = binary.copy()
-    h, w = img.shape[:2]
-    min_w = max(min_line_width, int(w * 0.08))
-
-    # Detect horizontal lines
-    h_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (min_w, 1))
-    horizontal_lines = cv2.morphologyEx(img, cv2.MORPH_OPEN, h_kernel)
-
-    if protect_vertical_stems:
-        # Detect vertical strokes crossing the horizontal line
-        v_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 6))
-        vertical_strokes = cv2.morphologyEx(img, cv2.MORPH_OPEN, v_kernel)
-        # Intersections between vertical strokes and horizontal lines
-        intersections = cv2.bitwise_and(horizontal_lines, vertical_strokes)
-        # Dilate intersections slightly to protect letter junctions
-        intersections_dilated = cv2.dilate(intersections, cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)))
-        # Remove protected intersections from lines to be subtracted
-        lines_to_remove = cv2.subtract(horizontal_lines, intersections_dilated)
-    else:
-        lines_to_remove = horizontal_lines
-
-    cleaned = cv2.subtract(img, lines_to_remove)
-    return cleaned
-
-
-def preprocess_typewriter(roi: np.ndarray) -> np.ndarray:
-    """
-    Specialized pipeline for mechanical typewriter and dot-matrix impact print
-    on pre-printed form blanks (such as the 2008 Form 137 copy):
-        1. Grayscale + CLAHE contrast boost
-        2. Unsharp masking to sharpen broken ribbon strokes
-        3. Adaptive Gaussian binarization (inverted for morphology)
-        4. Horizontal form ruling line suppression
-        5. Dot-matrix 2x2 dilation bridge to reconnect micro-dots and ribbon speckles
-        6. Inverted back to standard black-on-white image for OCR engines
-    """
-    img = roi.copy()
-    if img.ndim == 3:
-        img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-
-    # 1. CLAHE contrast
-    clahe_op = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
-    enhanced = clahe_op.apply(img)
-
-    # 2. Unsharp mask
-    enhanced = unsharp_mask(enhanced, sigma=1.0, strength=1.2)
-
-    # 3. Binarize (white ink on black background for morphological line removal)
-    inv_binary = cv2.adaptiveThreshold(
-        enhanced, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-        cv2.THRESH_BINARY_INV, blockSize=25, C=10
-    )
-
-    # 4. Suppress horizontal underlines
-    no_underline = suppress_horizontal_rulings(inv_binary, min_line_width=25)
-
-    # 5. Dot-matrix ribbon dilation bridge
-    bridge_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2, 2))
-    bridged = cv2.dilate(no_underline, bridge_kernel, iterations=1)
-
-    # Invert back to standard black ink on white background for OCR engines
-    final_img = cv2.bitwise_not(bridged)
-    return final_img
 
 
 # ---------------------------------------------------------------------------
@@ -864,236 +601,6 @@ def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
     }
 
 
-def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
-                           region: dict, default_psm: int = 6,
-                           enable_hwr: bool = True,
-                           hwr_model: str = None,
-                           deep_restore: bool = False,
-                           field_models: dict = None,
-                           align_failed: bool = False,
-                           align_detail: str = None) -> dict:
-    """
-    Multi-engine ensemble OCR extraction with PreP-OCR median fusion and digital restoration.
-    Evaluates primary engine (Tesseract or TrOCR) and fallback/secondary engine (EasyOCR)
-    on the field crop, then ranks and selects the highest-quality result based on
-    field validation status, physical ink density, and multi-candidate consensus.
-    """
-    field_type = region.get("type")
-    data_type = region.get("data_type")
-    psm = region.get("ocr_psm", default_psm)
-    whitelist = region.get("whitelist")
-    field_name = region.get("field_name", "")
-
-    # Resolve HWR model for this field
-    try:
-        from hwr_trocr import resolve_model_for_field, FIELD_CLEANUP_TYPES
-    except ImportError:
-        from CV.hwr_trocr import resolve_model_for_field, FIELD_CLEANUP_TYPES
-
-    chosen_model = resolve_model_for_field(field_name, override=hwr_model, field_models=field_models)
-
-    # Anti-hallucination physical ink density gate
-    gate = check_ink_density_gate(roi_grayscale)
-    if not gate["valid"]:
-        return {
-            "value": "", "raw": None, "confidence": None,
-            "validation_status": "empty", "needs_review": True,
-            "reason": gate["reason"], "method": "ink_density_gate",
-        }
-
-    candidates = []
-
-    def _cand(raw_val, c_method, c_conf=None, c_raw=None, c_model=None):
-        return _validated_field(
-            raw_value=raw_val,
-            data_type=data_type,
-            confidence=c_conf,
-            method=c_method,
-            model_raw=c_raw,
-            model=c_model,
-            align_failed=align_failed,
-            align_detail=align_detail,
-        )
-
-    # 1. Primary Engine Routing (Baseline)
-    if field_type == "typewriter":
-        try:
-            processed = preprocess_typewriter(roi_grayscale)
-            ocr_result = run_ocr(processed, psm=psm, whitelist=whitelist)
-            candidates.append(_cand(ocr_result["value"], "typewriter_dilated", c_conf=ocr_result["confidence"]))
-        except Exception as e:
-            candidates.append({
-                "value": "", "raw": None, "confidence": None,
-                "validation_status": "error", "needs_review": True,
-                "reason": f"Typewriter OCR error: {e}", "method": "typewriter_dilated",
-            })
-            if enable_hwr:
-                try:
-                    from hwr_trocr import run_hwr
-                    hwr_result = run_hwr(roi_color, model_name=chosen_model,
-                                          field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type))
-                    candidates.append(_cand(hwr_result["value"], "trocr_fallback",
-                                            c_conf=hwr_result["confidence"], c_raw=hwr_result.get("raw"),
-                                            c_model=chosen_model))
-                except Exception:
-                    pass
-
-    elif field_type == "printed":
-        try:
-            processed = preprocess_printed(roi_grayscale)
-            ocr_result = run_ocr(processed, psm=psm, whitelist=whitelist)
-            candidates.append(_cand(ocr_result["value"], "tesseract", c_conf=ocr_result["confidence"]))
-        except Exception as e:
-            candidates.append({
-                "value": "", "raw": None, "confidence": None,
-                "validation_status": "error", "needs_review": True,
-                "reason": f"Tesseract error: {e}", "method": "tesseract",
-            })
-            if enable_hwr:
-                try:
-                    from hwr_trocr import run_hwr
-                    hwr_result = run_hwr(roi_color, model_name=chosen_model,
-                                          field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type))
-                    candidates.append(_cand(hwr_result["value"], "trocr_fallback",
-                                            c_conf=hwr_result["confidence"], c_raw=hwr_result.get("raw"),
-                                            c_model=chosen_model))
-                except Exception:
-                    pass
-
-    elif field_type == "handwritten":
-        trocr_success = False
-        if enable_hwr:
-            try:
-                from hwr_trocr import run_hwr
-                hwr_result = run_hwr(roi_color, model_name=chosen_model,
-                                      field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type))
-                candidates.append(_cand(hwr_result["value"], "trocr",
-                                        c_conf=hwr_result["confidence"], c_raw=hwr_result.get("raw"),
-                                        c_model=chosen_model))
-                trocr_success = True
-            except Exception as e:
-                candidates.append({
-                    "value": "", "raw": None, "confidence": None,
-                    "validation_status": "error", "needs_review": True,
-                    "reason": f"TrOCR error: {e}", "method": "trocr",
-                })
-
-        # Fallback to Tesseract if TrOCR failed or was disabled
-        if not trocr_success:
-            try:
-                processed = preprocess_printed(roi_grayscale)
-                ocr_result = run_ocr(processed, psm=7 if data_type in ("grade", "lrn", "school_year") else psm, whitelist=whitelist)
-                candidates.append(_cand(ocr_result["value"], "tesseract_fallback", c_conf=ocr_result["confidence"]))
-            except Exception:
-                pass
-
-    # 2. Secondary Engine: EasyOCR Fallback
-    reader = get_easyocr_reader()
-    if reader is not None:
-        try:
-            try:
-                from hwr_trocr import clean_output
-            except ImportError:
-                from CV.hwr_trocr import clean_output
-
-            easy_res_list = reader.readtext(roi_color, detail=1)
-            easy_words = [item[1] for item in easy_res_list if item[2] > 0.2]
-            easy_confs = [item[2] * 100 for item in easy_res_list if item[2] > 0.2]
-            easy_raw = " ".join(easy_words)
-
-            cleanup_type = "numeric" if data_type in ("grade", "lrn", "decimal") else ("year" if data_type == "school_year" else "text")
-            easy_clean = clean_output(easy_raw, field_type=cleanup_type)
-            easy_conf = round(sum(easy_confs) / len(easy_confs), 1) if easy_confs else None
-
-            candidates.append(_cand(easy_clean, "easyocr", c_conf=easy_conf, c_raw=easy_raw))
-        except Exception:
-            pass
-
-    # 3. Stage 2 Deep Restoration (PreP-OCR Multi-Directional Median Fusion & DIP Filters)
-    # Strictly executed when deep_restore=True to prevent redundant passes in Stage 1
-    if deep_restore and roi_color.size > 0:
-        # PreP-OCR Multi-Directional Median Fusion
-        try:
-            prep_crop = prep_multidirectional_median_fusion(roi_color)
-            prep_gray = cv2.cvtColor(prep_crop, cv2.COLOR_BGR2GRAY) if prep_crop.ndim == 3 else prep_crop
-            if field_type == "printed" or data_type in ("grade", "lrn", "decimal", "school_year"):
-                try:
-                    prep_ocr = run_ocr(prep_gray, psm=psm, whitelist=whitelist)
-                    candidates.append(_cand(prep_ocr["value"], "prep_ocr_median", c_conf=prep_ocr["confidence"]))
-                except Exception:
-                    pass
-            if field_type == "handwritten" and enable_hwr:
-                try:
-                    from hwr_trocr import run_hwr
-                    prep_hwr = run_hwr(prep_crop, model_name=chosen_model,
-                                        field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type))
-                    candidates.append(_cand(prep_hwr["value"], "prep_ocr_median",
-                                            c_conf=prep_hwr["confidence"], c_raw=prep_hwr.get("raw"),
-                                            c_model=chosen_model))
-                except Exception:
-                    pass
-        except Exception:
-            pass
-
-        # Blue-Channel Spectral Contrast (faded graphite on yellowed paper)
-        try:
-            blue_crop = extract_blue_channel_contrast(roi_color)
-            blue_gray = cv2.cvtColor(blue_crop, cv2.COLOR_BGR2GRAY) if blue_crop.ndim == 3 else blue_crop
-            if field_type == "printed" or data_type in ("grade", "lrn", "decimal"):
-                try:
-                    blue_ocr = run_ocr(blue_gray, psm=psm, whitelist=whitelist)
-                    candidates.append(_cand(blue_ocr["value"], "blue_channel_contrast", c_conf=blue_ocr["confidence"]))
-                except Exception:
-                    pass
-            if field_type == "handwritten" and enable_hwr:
-                try:
-                    from hwr_trocr import run_hwr
-                    blue_hwr = run_hwr(blue_crop, model_name=chosen_model,
-                                        field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type))
-                    candidates.append(_cand(blue_hwr["value"], "blue_channel_contrast",
-                                            c_conf=blue_hwr["confidence"], c_raw=blue_hwr.get("raw"),
-                                            c_model=chosen_model))
-                except Exception:
-                    pass
-        except Exception:
-            pass
-
-        # Sauvola Local Variance Adaptive Binarization
-        try:
-            sauvola_crop = sauvola_binarize(roi_grayscale, window_size=25, k=0.2)
-            if field_type in ("printed", "typewriter") or data_type in ("grade", "lrn", "decimal", "school_year"):
-                try:
-                    sauv_ocr = run_ocr(sauvola_crop, psm=psm, whitelist=whitelist)
-                    candidates.append(_cand(sauv_ocr["value"], "sauvola", c_conf=sauv_ocr["confidence"]))
-                except Exception:
-                    pass
-        except Exception:
-            pass
-
-        # Typewriter & Underline Suppression Candidate
-        try:
-            tw_crop = preprocess_typewriter(roi_grayscale)
-            tw_ocr = run_ocr(tw_crop, psm=psm, whitelist=whitelist)
-            candidates.append(_cand(tw_ocr["value"], "typewriter_suppressed", c_conf=tw_ocr["confidence"]))
-        except Exception:
-            pass
-
-    if not candidates:
-        return {
-            "value": "", "raw": None, "confidence": None,
-            "validation_status": "skipped", "needs_review": True,
-            "reason": "handwriting recognition disabled (pass --enable-hwr)" if field_type == "handwritten" else "no engine succeeded",
-            "method": None,
-        }
-
-    # 4. Arbitration and Consensus Ranking
-    try:
-        from validators import rank_and_arbitrate_candidates
-    except ImportError:
-        from CV.validators import rank_and_arbitrate_candidates
-
-    best = rank_and_arbitrate_candidates(candidates)
-    return best
 def process_image(image_path: str, regions: dict, regions_path: str = None,
                    default_psm: int = 6,
                    apply_orientation_fix: bool = True,
@@ -1101,9 +608,20 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                    enable_hwr: bool = False,
                    hwr_model: str = None,
                    reference_dir: str = None,
-                   auto_restore: bool = True,
                    field_models: dict = None,
-                   force_deep: bool = False) -> dict:
+                   unified_model: str = None) -> dict:
+    """
+    hwr_model=None (the default) routes each handwritten field to whichever
+    checkpoint measured best for it - see FIELD_MODELS in hwr_trocr.py.
+    Passing an explicit hwr_model forces that one model on every field,
+    which is what accuracy comparisons want.
+
+    unified_model, if set, overrides all of the above: ONE model reads every
+    text field regardless of its "type", and Tesseract is not used. This is
+    the single-model configuration - it needs a checkpoint trained on both
+    printed and handwritten crops (generate_synthetic.py --printed-share),
+    or printed fields will be read by a handwriting model and read badly.
+    """
     raw = load_image_as_cv2(image_path)
     # Oriented (and optionally boundary-warped) COLOR image - shared base
     # for both printed OCR (grayscale below) and HWR crops (stays color).
@@ -1132,125 +650,106 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
     for field_name, region in regions.items():
         field_type = region.get("type")
 
-        if field_type == "table":
+        # UNIFIED MODE: one model reads every text field, printed or
+        # handwritten, without being told which it is looking at. The
+        # regions file's "type" key then becomes unnecessary - which is the
+        # point, since a human had to set it per field per template and
+        # setting it wrong is a real bug (2010's general_average is printed,
+        # was marked handwritten, and TrOCR read '78.20' as '38').
+        #
+        # "type" is about HOW the value is written; "data_type" is about
+        # WHAT it means (grade / lrn / name). Unified mode removes the need
+        # for the first. The second still drives validation and stays.
+        if unified_model and field_type != "table":
             try:
-                try:
-                    from table_extract import extract_subjects
-                except ImportError:
-                    from CV.table_extract import extract_subjects
-
-                roi = extract_region(common_color, region)
-                subject_col = region.get("subject_col", 1)
-                grade_col = region.get("grade_col", 6)
-
-                reader = get_easyocr_reader()
-
-                def recognize_cell(cell):
-                    if reader is not None:
-                        try:
-                            res = reader.readtext(cell, detail=0)
-                            if res:
-                                return {"value": " ".join(res), "confidence": 1.0}
-                        except Exception:
-                            pass
-                    return run_ocr(preprocess_printed(cell), psm=7)
-
-                table_res = extract_subjects(
-                    roi, subject_col=subject_col, grade_col=grade_col,
-                    recognize=recognize_cell, col_ranges=region.get("col_ranges")
+                from hwr_trocr import run_hwr, FIELD_CLEANUP_TYPES
+                roi_color = extract_region(common_color, region)
+                hwr_result = run_hwr(roi_color, model_name=unified_model,
+                                      field_type=FIELD_CLEANUP_TYPES.get(field_name))
+                result["fields"][field_name] = _validated_field(
+                    raw_value=hwr_result["value"],
+                    data_type=region.get("data_type"),
+                    confidence=hwr_result["confidence"],
+                    method="trocr-unified",
+                    model_raw=hwr_result.get("raw"),
+                    model=unified_model,
+                    align_failed=alignment_failed,
+                    align_detail=align_report.get("detail"),
                 )
-                subjects_list = table_res.get("subjects", [])
-                result["fields"][field_name] = {
-                    "value": subjects_list,
-                    "raw": table_res,
-                    "confidence": None,
-                    "validation_status": "exact" if subjects_list else "empty",
-                    "needs_review": not bool(subjects_list),
-                    "reason": table_res.get("error"),
-                    "method": "table_grid",
-                }
             except Exception as e:
                 result["fields"][field_name] = {
-                    "value": [],
-                    "raw": None,
-                    "confidence": None,
-                    "validation_status": "error",
-                    "needs_review": True,
-                    "reason": str(e),
-                    "method": "table_grid",
+                    "value": "", "raw": None, "confidence": None,
+                    "validation_status": "error", "needs_review": True,
+                    "reason": str(e), "method": None, "model": unified_model,
                 }
-            continue
 
-        reg_copy = dict(region)
-        reg_copy["field_name"] = field_name
-        roi_grayscale = extract_region(common, region)
-        roi_color = extract_region(common_color, region)
-
-        # Stage 1: Fast baseline extraction
-        field_res = extract_field_ensemble(
-            roi_grayscale=roi_grayscale,
-            roi_color=roi_color,
-            region=reg_copy,
-            default_psm=default_psm,
-            enable_hwr=enable_hwr,
-            hwr_model=hwr_model,
-            deep_restore=False,
-            field_models=field_models,
-            align_failed=alignment_failed,
-            align_detail=align_report.get("detail"),
-        )
-        field_res["stage"] = 1
-        field_res["restored"] = False
-
-        # Stage 2: Deep Escalation for degraded, missing, or suspicious fields (or when force_deep=True)
-        if (auto_restore and field_res.get("needs_review")) or force_deep:
+        elif field_type == "printed":
             try:
-                from validators import rank_and_arbitrate_candidates
-            except ImportError:
-                from CV.validators import rank_and_arbitrate_candidates
+                roi = extract_region(common, region)
+                processed = preprocess_printed(roi)
+                psm = region.get("ocr_psm", default_psm)
+                whitelist = region.get("whitelist")
+                ocr_result = run_ocr(processed, psm=psm, whitelist=whitelist)
 
-            # Test nominal crop under deep restoration filters
-            restored_nominal = extract_field_ensemble(
-                roi_grayscale=roi_grayscale,
-                roi_color=roi_color,
-                region=reg_copy,
-                default_psm=default_psm,
-                enable_hwr=enable_hwr,
-                hwr_model=hwr_model,
-                deep_restore=True,
-                field_models=field_models,
-                align_failed=alignment_failed,
-                align_detail=align_report.get("detail"),
-            )
+                result["fields"][field_name] = _validated_field(
+                    raw_value=ocr_result["value"],
+                    data_type=region.get("data_type"),
+                    confidence=ocr_result["confidence"],
+                    method="tesseract",
+                    align_failed=alignment_failed,
+                    align_detail=align_report.get("detail"),
+                )
+            except Exception as e:
+                result["fields"][field_name] = {
+                    "value": "", "raw": None, "confidence": None,
+                    "validation_status": "error", "needs_review": True,
+                    "reason": str(e), "method": None,
+                }
 
-            # Also counter fold/wrinkle geometric shifts by expanding ROI margins (+10%)
-            expanded_color = adaptive_crop_with_centering(common_color, region, margin_x=0.10, margin_y=0.10)
-            expanded_gray = adaptive_crop_with_centering(common, region, margin_x=0.10, margin_y=0.10)
+        elif field_type == "handwritten" and enable_hwr:
+            try:
+                from hwr_trocr import (run_hwr, FIELD_CLEANUP_TYPES,
+                                        resolve_model_for_field)
+                roi_color = extract_region(common_color, region)
+                # Per-field routing: no single checkpoint wins on every
+                # field, so each goes to whichever measured better. The
+                # table and its evidence live in hwr_trocr.FIELD_MODELS.
+                # An explicit hwr_model overrides routing entirely.
+                field_model = resolve_model_for_field(
+                    field_name, override=hwr_model, field_models=field_models)
+                hwr_result = run_hwr(roi_color, model_name=field_model,
+                                      field_type=FIELD_CLEANUP_TYPES.get(field_name))
+                result["fields"][field_name] = _validated_field(
+                    raw_value=hwr_result["value"],
+                    data_type=region.get("data_type"),
+                    confidence=hwr_result["confidence"],
+                    method="trocr",
+                    model_raw=hwr_result.get("raw"),
+                    model=field_model,
+                    align_failed=alignment_failed,
+                    align_detail=align_report.get("detail"),
+                )
+            except Exception as e:
+                result["fields"][field_name] = {
+                    "value": "", "raw": None, "confidence": None,
+                    "validation_status": "error", "needs_review": True,
+                    "reason": str(e), "method": None,
+                }
 
-            restored_expanded = extract_field_ensemble(
-                roi_grayscale=expanded_gray,
-                roi_color=expanded_color,
-                region=reg_copy,
-                default_psm=default_psm,
-                enable_hwr=enable_hwr,
-                hwr_model=hwr_model,
-                deep_restore=True,
-                field_models=field_models,
-                align_failed=alignment_failed,
-                align_detail=align_report.get("detail"),
-            )
-
-            # Arbitrate across baseline and both restored views
-            best_cand = rank_and_arbitrate_candidates([field_res, restored_nominal, restored_expanded])
-            if (not best_cand.get("needs_review") and field_res.get("needs_review")) or (
-                best_cand.get("validation_status") in ("exact", "corrected")
-                and field_res.get("validation_status") not in ("exact", "corrected")
-            ) or force_deep:
-                best_cand["stage"] = 2
-                best_cand["restored"] = True
-                field_res = best_cand
-
-        result["fields"][field_name] = field_res
+        else:
+            # Handwritten with HWR disabled, or table type (not implemented).
+            # Same record shape as validated fields so consumers can read
+            # every field uniformly without key-existence checks.
+            result["fields"][field_name] = {
+                "value": "",
+                "raw": None,
+                "confidence": None,
+                "validation_status": "skipped",
+                "needs_review": True,
+                "reason": "table extraction not implemented" if field_type == "table"
+                           else "handwriting recognition disabled (pass --enable-hwr)",
+                "method": None,
+            }
 
     return result
 
@@ -1261,7 +760,7 @@ def process_directory(input_dir: str, regions_path: str, output_dir: str,
                        enable_hwr: bool = False,
                        hwr_model: str = None,
                        field_models: dict = None,
-                       force_deep: bool = False):
+                       unified_model: str = None):
     regions = load_regions(regions_path)
     image_paths = find_images(input_dir)
 
@@ -1282,7 +781,8 @@ def process_directory(input_dir: str, regions_path: str, output_dir: str,
                                     apply_boundary_detection=apply_boundary_detection,
                                     enable_hwr=enable_hwr,
                                     hwr_model=hwr_model,
-                                    field_models=field_models)
+                                    field_models=field_models,
+                                    unified_model=unified_model)
             out_path = os.path.join(output_dir, f"{name}.json")
             with open(out_path, "w", encoding="utf-8") as f:
                 json.dump(result, f, indent=2, ensure_ascii=False)
@@ -1337,6 +837,13 @@ def main():
                               "overriding the built-in routing table. Example: "
                               '{\"general_average\": \"./eos_only\"}. Fields not '
                               "listed fall back to the baseline model.")
+    parser.add_argument("--unified-model",
+                         help="Use ONE model for every text field, printed and "
+                              "handwritten alike, ignoring each region's 'type' "
+                              "key and not using Tesseract at all. The checkpoint "
+                              "must be trained on both kinds - see "
+                              "generate_synthetic.py --printed-share. Implies "
+                              "--enable-hwr.")
     args = parser.parse_args()
 
     field_models = None
@@ -1358,9 +865,10 @@ def main():
                        default_psm=args.psm,
                        apply_orientation_fix=not args.no_orientation_fix,
                        apply_boundary_detection=args.boundary_detection,
-                       enable_hwr=args.enable_hwr,
+                       enable_hwr=args.enable_hwr or bool(args.unified_model),
                        hwr_model=args.hwr_model,
-                       field_models=field_models)
+                       field_models=field_models,
+                       unified_model=args.unified_model)
 
 
 if __name__ == "__main__":

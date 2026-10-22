@@ -95,23 +95,158 @@ def compute_alignment(target: np.ndarray, reference: np.ndarray,
     return H, int(mask.sum()) if mask is not None else 0
 
 
+def homography_sanity(H, shape, max_rotation_deg: float = 20.0,
+                       scale_range=(0.6, 1.7), max_shear: float = 0.35):
+    """
+    Decide whether an alignment is believable, not merely well-supported.
+
+    Inlier count alone is not enough. IMG_0959 aligned with 587 inliers -
+    comfortably past the threshold - and still produced a transform that
+    rotated the page in the frame and squashed every field box into a
+    corner. ORB matched plenty of points on a dense printed form; the
+    homography fitted to them was simply wrong.
+
+    Photographs of the same template differ by a modest perspective
+    change: a few degrees of rotation, a little scale, slight keystone. A
+    transform claiming a large rotation, an extreme zoom, heavy shear, or
+    corners that fold into a non-convex quadrilateral is not describing
+    that, whatever its inlier count.
+
+    Note there is deliberately no folding of angles near 180 degrees. An
+    earlier version did `rot = min(rot, abs(180 - rot))` on the theory
+    that 179 degrees is a degree of flip - it is not, it is an upside-down
+    page, and the fold let one through with every field placed 180 degrees
+    out. Orientation is best_alignment's job.
+
+    Returns (ok, reason).
+    """
+    if H is None:
+        return False, "no homography"
+
+    A = H[:2, :2]
+    rot = abs(np.degrees(np.arctan2(A[1, 0], A[0, 0])))
+    if rot > max_rotation_deg:
+        return False, f"implies {rot:.0f}deg rotation"
+
+    det = float(np.linalg.det(A))
+    if det <= 0:
+        return False, "mirrors the page"
+    scale = float(np.sqrt(abs(det)))
+    if not (scale_range[0] <= scale <= scale_range[1]):
+        return False, f"implies {scale:.2f}x scale"
+
+    c0, c1 = A[:, 0], A[:, 1]
+    n0, n1 = np.linalg.norm(c0), np.linalg.norm(c1)
+    if n0 < 1e-6 or n1 < 1e-6:
+        return False, "degenerate"
+    shear = abs(float(np.dot(c0, c1)) / (n0 * n1))
+    if shear > max_shear:
+        return False, f"shear {shear:.2f}"
+    if not (0.6 <= (n0 / n1) <= 1.7):
+        return False, f"anisotropic {n0 / n1:.2f}"
+
+    h, w = shape[:2]
+    corners = np.float32([[[0, 0]], [[w, 0]], [[w, h]], [[0, h]]])
+    moved = cv2.perspectiveTransform(corners, H).reshape(-1, 2)
+    area = 0.5 * abs(float(np.dot(moved[:, 0], np.roll(moved[:, 1], 1))
+                            - np.dot(moved[:, 1], np.roll(moved[:, 0], 1))))
+    if not (0.3 * w * h <= area <= 3.0 * w * h):
+        return False, f"maps to {area / (w * h):.2f}x the page area"
+    if not cv2.isContourConvex(moved.astype(np.int32)):
+        return False, "corners fold over"
+
+    return True, f"rot {rot:.1f}deg, scale {scale:.2f}"
+
+
+def best_alignment(target: np.ndarray, reference: np.ndarray):
+    """
+    Align a photo to the reference, trying all four 90-degree orientations.
+
+    A page photographed in landscape when the reference is portrait does
+    align - ORB finds the features perfectly well - but the homography it
+    produces encodes a 90-degree rotation, which homography_sanity
+    rejects as implausible, so the photo is thrown away. That is the right
+    call for a transform that is genuinely wrong and the wrong call for a
+    page that is merely sideways.
+
+    Rotating the image and re-aligning recovers it properly: the page ends
+    up upright in its own frame, the homography is a small correction, and
+    the regions land where they should. Source photos are scarce enough
+    that discarding one over its orientation is a waste - and a sideways
+    crop is not obviously broken in a dataset listing, it just quietly
+    reads as nonsense.
+
+    Returns (image, H, inliers, why, quarter_turns) or None. The image is
+    the rotated-upright version; it is NOT warped.
+    """
+    best = None
+    for k in (0, 1, 2, 3):
+        cand = target if k == 0 else np.ascontiguousarray(np.rot90(target, k))
+        H, inliers = compute_alignment(cand, reference)
+        if H is None:
+            continue
+        sane, why = homography_sanity(H, cand.shape)
+        if not sane:
+            continue
+        if best is None or inliers > best[2]:
+            best = (cand, H, inliers, why, k)
+    return best
+
+
 def align_to_reference(target: np.ndarray, reference: np.ndarray,
-                        min_inliers: int = MIN_INLIERS):
+                        min_inliers: int = MIN_INLIERS, return_detail: bool = False,
+                        return_mask: bool = False):
     """
     Warp target into reference's frame so reference-calibrated regions apply.
 
-    Returns (aligned_image, inlier_count, ok). When ok is False the ORIGINAL
-    target is returned unchanged - a bad warp is worse than no warp, because
-    it silently moves every field somewhere wrong. Callers should surface
-    ok=False so the image can be calibrated manually instead.
+    Returns (aligned_image, inlier_count, ok); return_detail adds a human
+    readable `detail`, and return_mask adds `valid`, a uint8 mask that is
+    255 wherever the aligned image actually has source pixels.
+
+    That mask matters. Warping a photo into the reference's frame leaves
+    BLACK wherever the photo had nothing to contribute - which happens
+    whenever the page sits smaller in its frame than the reference does.
+    A field box landing in that black region crops pure black, and a
+    black crop entering a dataset looks like any other row. Callers that
+    cut regions out of the aligned image must check coverage against this
+    mask rather than assuming every pixel is real.
+
+    When ok is False the ORIGINAL target is returned unchanged - a bad warp
+    is worse than no warp, because it silently moves every field somewhere
+    wrong. Callers must surface ok=False and NOT crop from the result: an
+    unaligned page yields crops of blank paper and table gridlines, which
+    look like a recognition failure rather than the alignment failure they
+    actually are.
     """
-    H, inliers = compute_alignment(target, reference)
-    if H is None or inliers < min_inliers:
-        return target, inliers, False
+    def pack(img, inliers, ok, detail, valid):
+        out = (img, inliers, ok)
+        if return_detail:
+            out = out + (detail,)
+        if return_mask:
+            out = out + (valid,)
+        return out
+
+    best = best_alignment(target, reference)
+    if best is None:
+        H, inliers = compute_alignment(target, reference)
+        return pack(target, inliers if inliers else 0, False,
+                    "no plausible transform at any orientation", None)
+
+    cand, H, inliers, why, turns = best
+    if inliers < min_inliers:
+        return pack(target, inliers, False,
+                    f"{inliers} inliers < {min_inliers}", None)
 
     h, w = reference.shape[:2]
-    aligned = cv2.warpPerspective(target, H, (w, h))
-    return aligned, inliers, True
+    aligned = cv2.warpPerspective(cand, H, (w, h))
+    valid = cv2.warpPerspective(
+        np.full(cand.shape[:2], 255, np.uint8), H, (w, h)) if return_mask else None
+    detail = why + (f", rotated {turns * 90}deg to match" if turns else "")
+
+    covered = (float(np.count_nonzero(valid)) / valid.size) if valid is not None else 1.0
+    if valid is not None and covered < 0.995:
+        detail += f", {100 * (1 - covered):.0f}% of the frame has no image"
+    return pack(aligned, inliers, True, detail, valid)
 
 
 if __name__ == "__main__":
