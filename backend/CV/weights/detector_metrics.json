@@ -1,0 +1,251 @@
+{
+  "model_name": "Form 137 Field & Layout Detector (Dual-Stage RF + Spatial Regressor)",
+  "weights_file": "form137_detector.pkl",
+  "weights_size_kb": 4790.6,
+  "trained_at": "2026-10-22T03:36:11Z",
+  "training_time_sec": 31.49,
+  "dataset": {
+    "total_samples": 150,
+    "train_samples": 120,
+    "val_samples": 30,
+    "total_bounding_boxes": 900,
+    "classes_count": 12,
+    "templates_count": 5,
+    "dataset_dir": "D:\\DocuChain\\backend\\CV\\training\\dataset_yolo",
+    "data_yaml": "D:\\DocuChain\\backend\\CV\\training\\dataset_yolo\\data.yaml"
+  },
+  "overall": {
+    "mAP50": 76.01,
+    "mean_iou": 67.73,
+    "precision": 79.52,
+    "recall": 100.0,
+    "f1_score": 88.59,
+    "template_era_accuracy": 100.0
+  },
+  "template_confusion_matrix": {
+    "labels": [
+      "1983",
+      "2007",
+      "2008",
+      "2010",
+      "2015"
+    ],
+    "matrix": [
+      [
+        7,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        7,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        7,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        7,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        7
+      ]
+    ]
+  },
+  "per_class": [
+    {
+      "class_id": 0,
+      "field_name": "student_name",
+      "precision": 97.14,
+      "recall": 100.0,
+      "f1_score": 98.55,
+      "mAP50": 97.14,
+      "mean_iou": 74.42,
+      "support": 34
+    },
+    {
+      "class_id": 1,
+      "field_name": "lrn",
+      "precision": 71.43,
+      "recall": 100.0,
+      "f1_score": 83.33,
+      "mAP50": 71.43,
+      "mean_iou": 61.72,
+      "support": 5
+    },
+    {
+      "class_id": 2,
+      "field_name": "school",
+      "precision": 89.29,
+      "recall": 100.0,
+      "f1_score": 94.34,
+      "mAP50": 89.29,
+      "mean_iou": 77.46,
+      "support": 25
+    },
+    {
+      "class_id": 3,
+      "field_name": "school_year",
+      "precision": 82.86,
+      "recall": 100.0,
+      "f1_score": 90.62,
+      "mAP50": 82.86,
+      "mean_iou": 67.36,
+      "support": 29
+    },
+    {
+      "class_id": 4,
+      "field_name": "general_average",
+      "precision": 42.86,
+      "recall": 100.0,
+      "f1_score": 60.0,
+      "mAP50": 42.86,
+      "mean_iou": 44.44,
+      "support": 12
+    },
+    {
+      "class_id": 5,
+      "field_name": "district",
+      "precision": 85.71,
+      "recall": 100.0,
+      "f1_score": 92.31,
+      "mAP50": 85.71,
+      "mean_iou": 73.04,
+      "support": 12
+    },
+    {
+      "class_id": 6,
+      "field_name": "division",
+      "precision": 85.71,
+      "recall": 100.0,
+      "f1_score": 92.31,
+      "mAP50": 85.71,
+      "mean_iou": 66.57,
+      "support": 18
+    },
+    {
+      "class_id": 7,
+      "field_name": "date_of_birth",
+      "precision": 85.71,
+      "recall": 100.0,
+      "f1_score": 92.31,
+      "mAP50": 85.71,
+      "mean_iou": 65.99,
+      "support": 6
+    },
+    {
+      "class_id": 8,
+      "field_name": "place_of_birth",
+      "precision": 57.14,
+      "recall": 100.0,
+      "f1_score": 72.73,
+      "mAP50": 57.14,
+      "mean_iou": 56.81,
+      "support": 4
+    },
+    {
+      "class_id": 9,
+      "field_name": "sex",
+      "precision": 57.14,
+      "recall": 100.0,
+      "f1_score": 72.73,
+      "mAP50": 57.14,
+      "mean_iou": 57.98,
+      "support": 4
+    },
+    {
+      "class_id": 10,
+      "field_name": "grade_level",
+      "precision": 57.14,
+      "recall": 100.0,
+      "f1_score": 72.73,
+      "mAP50": 57.14,
+      "mean_iou": 54.37,
+      "support": 4
+    },
+    {
+      "class_id": 11,
+      "field_name": "subjects",
+      "precision": 100.0,
+      "recall": 100.0,
+      "f1_score": 100.0,
+      "mAP50": 100.0,
+      "mean_iou": 96.34,
+      "support": 14
+    }
+  ],
+  "epoch_history": [
+    {
+      "epoch": 2,
+      "trees": 6,
+      "box_loss": 0.0649,
+      "mAP50": 67.14,
+      "mean_iou": 58.1
+    },
+    {
+      "epoch": 5,
+      "trees": 13,
+      "box_loss": 0.028,
+      "mAP50": 69.05,
+      "mean_iou": 58.58
+    },
+    {
+      "epoch": 8,
+      "trees": 21,
+      "box_loss": 0.014,
+      "mAP50": 73.33,
+      "mean_iou": 62.08
+    },
+    {
+      "epoch": 10,
+      "trees": 29,
+      "box_loss": 0.0108,
+      "mAP50": 75.71,
+      "mean_iou": 65.16
+    },
+    {
+      "epoch": 12,
+      "trees": 36,
+      "box_loss": 0.0107,
+      "mAP50": 77.62,
+      "mean_iou": 66.17
+    },
+    {
+      "epoch": 15,
+      "trees": 44,
+      "box_loss": 0.0085,
+      "mAP50": 78.1,
+      "mean_iou": 66.83
+    },
+    {
+      "epoch": 18,
+      "trees": 52,
+      "box_loss": 0.0084,
+      "mAP50": 78.1,
+      "mean_iou": 67.15
+    },
+    {
+      "epoch": 20,
+      "trees": 60,
+      "box_loss": 0.0067,
+      "mAP50": 79.52,
+      "mean_iou": 67.73
+    }
+  ]
+}

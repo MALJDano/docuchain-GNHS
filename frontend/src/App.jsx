@@ -18,6 +18,7 @@ import UploadPage from "./features/document-digitization/pages/UploadPage";
 import ReviewPage from "./features/document-digitization/pages/ReviewPage";
 import DocumentsPage from "./features/document-viewer/pages/DocumentsPage";
 import AccountsPage from "./features/account-management/pages/AccountsPage";
+import ModelLabPage from "./features/model-lab/pages/ModelLabPage";
 import { ProtectedRoute } from "./shared/pages/ProtectedRoute";
 import { ProtectedRouteRequestor } from "./shared/pages/ProtectedRouteRequestor";
 
@@ -43,6 +44,7 @@ function App() {
                 <Route path=":id/review" element={<ReviewPage />} />
               </Route>
               <Route path="/documents" element={<DocumentsPage />} />
+              <Route path="/model-lab" element={<ModelLabPage />} />
               <Route path="/profile" element={<>Profile Page</>} />
             </Route>
           </Route>
