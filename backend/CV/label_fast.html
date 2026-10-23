@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crop Labeller</title>
+<style>
+  :root{
+    --bg:#f6f5f3; --panel:#fff; --ink:#1a1a1a; --muted:#6b6b6b;
+    --line:#e0ddd8; --accent:#2f6f4f; --warn:#8a5a00; --skip:#8c3a3a;
+    --focus:#2f6f4f;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#17181a; --panel:#1f2124; --ink:#ecebe8; --muted:#9a9a97;
+      --line:#32353a; --accent:#6fc096; --warn:#d9a441; --skip:#e08585;
+      --focus:#6fc096;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#17181a; --panel:#1f2124; --ink:#ecebe8; --muted:#9a9a97;
+    --line:#32353a; --accent:#6fc096; --warn:#d9a441; --skip:#e08585;
+    --focus:#6fc096;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  .wrap{max-width:980px; margin:0 auto; padding:24px 16px 64px}
+  h1{font-size:19px; margin:0 0 4px; font-weight:650; letter-spacing:-.01em}
+  .sub{color:var(--muted); font-size:13px; margin:0 0 20px}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:18px; margin-bottom:16px;
+  }
+  label.file{
+    display:block; margin:10px 0; font-size:14px;
+  }
+  label.file span{display:block; color:var(--muted); font-size:12.5px; margin-bottom:4px}
+  input[type=file]{font:inherit; font-size:13px; max-width:100%}
+  button{
+    font:inherit; font-size:14px; padding:7px 14px; border-radius:7px;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink);
+    cursor:pointer;
+  }
+  button:hover{border-color:var(--muted)}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) button.primary{color:#10211a}
+  }
+  :root[data-theme="dark"] button.primary{color:#10211a}
+  button:disabled{opacity:.45; cursor:default}
+
+  .bar{height:5px; background:var(--line); border-radius:3px; overflow:hidden; margin:14px 0 6px}
+  .bar i{display:block; height:100%; background:var(--accent); width:0; transition:width .2s}
+  .meta{display:flex; flex-wrap:wrap; gap:14px; align-items:baseline;
+        font-size:13px; color:var(--muted)}
+  .meta b{color:var(--ink); font-weight:600}
+  .field{
+    display:inline-block; font-size:12px; letter-spacing:.04em; text-transform:uppercase;
+    color:var(--accent); font-weight:650;
+  }
+  .cropbox{
+    margin:16px 0; padding:14px; background:#fff; border:1px solid var(--line);
+    border-radius:8px; text-align:center; overflow:auto;
+  }
+  .cropbox img{max-width:100%; display:block; margin:0 auto; image-rendering:auto}
+  input[type=text]{
+    width:100%; font:inherit; font-size:19px; padding:11px 13px;
+    border:1.5px solid var(--line); border-radius:8px;
+    background:var(--panel); color:var(--ink);
+  }
+  input[type=text]:focus{outline:none; border-color:var(--focus)}
+  .keys{margin-top:12px; font-size:12.5px; color:var(--muted); line-height:1.9}
+  kbd{
+    font:inherit; font-size:11.5px; padding:1.5px 6px; border:1px solid var(--line);
+    border-bottom-width:2px; border-radius:4px; background:var(--bg);
+  }
+  .row{display:flex; gap:9px; flex-wrap:wrap; margin-top:14px; align-items:center}
+  .hint{font-size:13px; color:var(--warn); margin-top:10px; min-height:1.3em}
+  .done{font-size:13px; color:var(--accent)}
+  .hide{display:none}
+  table{border-collapse:collapse; width:100%; font-size:13px; margin-top:8px}
+  th,td{text-align:left; padding:5px 8px; border-bottom:1px solid var(--line)}
+  th{color:var(--muted); font-weight:600}
+  td.n{text-align:right; font-variant-numeric:tabular-nums}
+  .note{font-size:12.5px; color:var(--muted); margin-top:14px; line-height:1.65}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Crop Labeller</h1>
+  <p class="sub">Form 137 field crops &rarr; labels.csv. Everything stays in this
+     browser; no file is uploaded anywhere.</p>
+
+  <div class="card" id="setup">
+    <label class="file">
+      <span>1. labels.csv (from label_tool.py)</span>
+      <input type="file" id="csvIn" accept=".csv,text/csv">
+    </label>
+    <label class="file">
+      <span>2. the dataset/images folder containing the crops</span>
+      <input type="file" id="dirIn" webkitdirectory directory multiple>
+    </label>
+    <div class="row">
+      <button class="primary" id="start" disabled>Start labelling</button>
+      <span id="loadMsg" class="sub" style="margin:0"></span>
+    </div>
+  </div>
+
+  <div class="card hide" id="work">
+    <div class="meta">
+      <span class="field" id="fieldName">field</span>
+      <span>from <b id="srcName">-</b></span>
+      <span id="counter"></span>
+      <span id="savedMsg" class="done"></span>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+
+    <div class="cropbox"><img id="crop" alt="crop to label"></div>
+
+    <input type="text" id="answer" autocomplete="off" autocapitalize="characters"
+           spellcheck="false" placeholder="type exactly what it says">
+    <div class="hint" id="hint"></div>
+
+    <div class="row">
+      <button class="primary" id="next">Save &amp; next</button>
+      <button id="prev">Back</button>
+      <button id="skip">Can't read it</button>
+      <button id="zoom">Zoom +</button>
+      <button id="download">Download labels.csv</button>
+    </div>
+
+    <div class="keys">
+      <kbd>Enter</kbd> save and go to the next crop &nbsp;·&nbsp;
+      <kbd>Shift</kbd>+<kbd>Enter</kbd> go back &nbsp;·&nbsp;
+      <kbd>Esc</kbd> mark unreadable and move on &nbsp;·&nbsp;
+      <kbd>Ctrl</kbd>+<kbd>S</kbd> download the CSV
+    </div>
+  </div>
+
+  <div class="card hide" id="progress">
+    <table>
+      <thead><tr><th>Field</th><th class="n">Labelled</th><th class="n">Unreadable</th><th class="n">Left</th></tr></thead>
+      <tbody id="progBody"></tbody>
+    </table>
+    <p class="note">
+      Work is kept in this browser as you go, so you can close the tab and come
+      back &mdash; but that copy only lives here. Download the CSV when you stop,
+      and overwrite <code>dataset/labels.csv</code> with it.
+      Open that file in a text editor rather than Excel: Excel rewrites a
+      12-digit LRN as <code>4.67366E+11</code> and the original digits are gone.
+    </p>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const KEY = "form137-labeller-v1";
+  var rows = [], files = {}, order = [], idx = 0, url = null, zoomed = false;
+
+  const $ = function(id){ return document.getElementById(id); };
+
+  // ---- CSV ---------------------------------------------------------------
+  // Minimal RFC4180 parser: handles quoted fields and embedded commas, which
+  // matter here because a name field can legitimately contain a comma.
+  function parseCSV(text){
+    var out = [], row = [], cur = "", q = false, i = 0;
+    text = text.replace(/^﻿/, "");
+    while (i < text.length){
+      var c = text[i];
+      if (q){
+        if (c === '"'){
+          if (text[i+1] === '"'){ cur += '"'; i += 2; continue; }
+          q = false; i++; continue;
+        }
+        cur += c; i++; continue;
+      }
+      if (c === '"'){ q = true; i++; continue; }
+      if (c === ','){ row.push(cur); cur = ""; i++; continue; }
+      if (c === '\r'){ i++; continue; }
+      if (c === '\n'){ row.push(cur); out.push(row); row = []; cur = ""; i++; continue; }
+      cur += c; i++;
+    }
+    if (cur.length || row.length){ row.push(cur); out.push(row); }
+    return out.filter(function(r){ return r.length > 1 || (r[0] && r[0].length); });
+  }
+
+  function toCSV(records, cols){
+    function esc(v){
+      v = (v === undefined || v === null) ? "" : String(v);
+      return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    }
+    var lines = [cols.join(",")];
+    records.forEach(function(r){
+      lines.push(cols.map(function(c){ return esc(r[c]); }).join(","));
+    });
+    return lines.join("\r\n") + "\r\n";
+  }
+
+  // ---- state -------------------------------------------------------------
+  function save(){
+    try{
+      var m = {};
+      rows.forEach(function(r){
+        if (r.label || r._unreadable) m[r.crop_filename] = [r.label || "", r._unreadable ? 1 : 0];
+      });
+      localStorage.setItem(KEY, JSON.stringify(m));
+    } catch(e){ /* private window, blocked storage - not fatal */ }
+  }
+  function restore(){
+    try{
+      var m = JSON.parse(localStorage.getItem(KEY) || "{}");
+      rows.forEach(function(r){
+        var v = m[r.crop_filename];
+        if (v){ if (!r.label) r.label = v[0]; r._unreadable = !!v[1]; }
+      });
+    } catch(e){ /* ignore */ }
+  }
+
+  var cols = ["crop_filename","source_image","field_name","label"];
+
+  $("csvIn").addEventListener("change", function(e){
+    var f = e.target.files[0];
+    if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function(){
+      var grid = parseCSV(fr.result);
+      if (!grid.length){ $("loadMsg").textContent = "that file looks empty"; return; }
+      cols = grid[0].map(function(s){ return s.trim(); });
+      rows = grid.slice(1).map(function(r){
+        var o = {};
+        cols.forEach(function(c, i){ o[c] = (r[i] !== undefined ? r[i] : ""); });
+        return o;
+      }).filter(function(o){ return o.crop_filename; });
+      ready();
+    };
+    fr.readAsText(f);
+  });
+
+  $("dirIn").addEventListener("change", function(e){
+    files = {};
+    Array.prototype.forEach.call(e.target.files, function(f){
+      if (/\.(png|jpe?g|tiff?|bmp|webp)$/i.test(f.name)) files[f.name] = f;
+    });
+    ready();
+  });
+
+  function ready(){
+    var n = Object.keys(files).length;
+    var parts = [];
+    if (rows.length) parts.push(rows.length + " rows");
+    if (n) parts.push(n + " images");
+    $("loadMsg").textContent = parts.join(", ");
+    $("start").disabled = !(rows.length && n);
+  }
+
+  $("start").addEventListener("click", function(){
+    restore();
+    // Label one field at a time. The same kind of value over and over is far
+    // faster to read and type than jumping between an LRN, a name and a grade
+    // on every crop.
+    var byField = {};
+    rows.forEach(function(r, i){ (byField[r.field_name] = byField[r.field_name] || []).push(i); });
+    order = [];
+    Object.keys(byField).sort().forEach(function(k){
+      byField[k].forEach(function(i){ order.push(i); });
+    });
+    var firstTodo = order.findIndex(function(i){
+      return !(rows[i].label || "").trim() && !rows[i]._unreadable;
+    });
+    idx = firstTodo < 0 ? 0 : firstTodo;
+    $("setup").classList.add("hide");
+    $("work").classList.remove("hide");
+    $("progress").classList.remove("hide");
+    show();
+  });
+
+  function show(){
+    if (!order.length) return;
+    if (idx < 0) idx = 0;
+    if (idx >= order.length) idx = order.length - 1;
+    var r = rows[order[idx]];
+
+    $("fieldName").textContent = r.field_name || "field";
+    $("srcName").textContent = r.source_image || "-";
+    $("counter").textContent = (idx + 1) + " of " + order.length;
+
+    var f = files[r.crop_filename];
+    if (url) URL.revokeObjectURL(url);
+    if (f){
+      url = URL.createObjectURL(f);
+      $("crop").src = url;
+      $("hint").textContent = "";
+    } else {
+      $("crop").removeAttribute("src");
+      url = null;
+      $("hint").textContent = "No image named " + r.crop_filename +
+        " in the folder you picked.";
+    }
+    $("crop").style.maxHeight = zoomed ? "none" : "220px";
+    $("crop").style.width = zoomed ? "100%" : "auto";
+
+    var a = $("answer");
+    a.value = r.label || "";
+    a.placeholder = r._unreadable ? "marked unreadable" : "type exactly what it says";
+    a.focus();
+    a.select();
+
+    $("barFill").style.width =
+      Math.round(100 * countDone() / order.length) + "%";
+    $("savedMsg").textContent = "";
+    renderProgress();
+  }
+
+  function countDone(){
+    return rows.filter(function(r){
+      return (r.label || "").trim() || r._unreadable;
+    }).length;
+  }
+
+  function commit(){
+    var r = rows[order[idx]];
+    var v = $("answer").value.trim();
+    if (v){ r.label = v; r._unreadable = false; }
+    else if (!r._unreadable){ r.label = ""; }
+    save();
+  }
+
+  function go(d){
+    commit();
+    idx += d;
+    if (idx >= order.length){
+      idx = order.length - 1;
+      $("savedMsg").textContent = "that was the last one";
+    }
+    show();
+  }
+
+  $("next").addEventListener("click", function(){ go(1); });
+  $("prev").addEventListener("click", function(){ go(-1); });
+
+  $("skip").addEventListener("click", function(){
+    // Deliberately leaves label empty. A guessed label is worse than no
+    // label: it teaches the model to be confidently wrong, and it quietly
+    // corrupts whatever accuracy number you report later.
+    var r = rows[order[idx]];
+    r._unreadable = true; r.label = "";
+    save(); go(1);
+  });
+
+  $("zoom").addEventListener("click", function(){
+    zoomed = !zoomed;
+    $("zoom").textContent = zoomed ? "Zoom −" : "Zoom +";
+    show();
+  });
+
+  $("download").addEventListener("click", download);
+
+  function download(){
+    commit();
+    var blob = new Blob([toCSV(rows, cols)], {type:"text/csv;charset=utf-8"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "labels.csv";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+    $("savedMsg").textContent = "downloaded";
+  }
+
+  document.addEventListener("keydown", function(e){
+    if ($("work").classList.contains("hide")) return;
+    if (e.key === "Enter"){ e.preventDefault(); go(e.shiftKey ? -1 : 1); }
+    else if (e.key === "Escape"){ e.preventDefault(); $("skip").click(); }
+    else if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")){
+      e.preventDefault(); download();
+    }
+  });
+
+  function renderProgress(){
+    var by = {};
+    rows.forEach(function(r){
+      var k = r.field_name || "(none)";
+      var o = by[k] || (by[k] = {done:0, skip:0, left:0});
+      if (r._unreadable) o.skip++;
+      else if ((r.label || "").trim()) o.done++;
+      else o.left++;
+    });
+    var html = "";
+    Object.keys(by).sort().forEach(function(k){
+      var o = by[k];
+      html += "<tr><td>" + k + "</td><td class='n'>" + o.done +
+              "</td><td class='n'>" + o.skip +
+              "</td><td class='n'>" + o.left + "</td></tr>";
+    });
+    $("progBody").innerHTML = html;
+  }
+})();
+</script>
+</body>
+</html>
