@@ -19,14 +19,21 @@ def _load_env_file(filepath: Path) -> None:
                 os.environ.setdefault(k.strip(), v.strip())
 
 
+# Load .env first (standard convention), fall back to local uncommitted env.txt if present
 _load_env_file(_BACKEND_DIR / ".env")
 _load_env_file(_BACKEND_DIR / "env.txt")
 
 
 class Config:
-    MONGO_URI = os.environ["MONGO_URI"]
+    MONGO_URI = os.getenv(
+        "MONGO_URI",
+        "mongodb://localhost:27017/docuchain",
+    )
 
-    JWT_SECRET_KEY = os.environ["JWT_SECRET_KEY"]
+    JWT_SECRET_KEY = os.getenv(
+        "JWT_SECRET_KEY",
+        "dev-secret-key-change-in-production-min-32-chars",
+    )
 
     JWT_TOKEN_LOCATION = ["headers", "cookies"]
 
@@ -58,10 +65,10 @@ class Config:
     OPENAPI_VERSION = "3.1.0"
 
     CORS_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv(
-        "CORS_ORIGINS",
-        "http://localhost:5173",
-    ).split(",")
-    if origin.strip()
-]
+        origin.strip()
+        for origin in os.getenv(
+            "CORS_ORIGINS",
+            "http://localhost:5173",
+        ).split(",")
+        if origin.strip()
+    ]
