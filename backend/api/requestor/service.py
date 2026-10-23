@@ -79,7 +79,7 @@ def verify_otp(data):
         },
     )
 
-    resp = jsonify({"success": True})
+    resp = jsonify({"success": True, "access_token": token})
     set_access_cookies(resp, token)
 
     return resp

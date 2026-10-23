@@ -35,6 +35,9 @@ export const useVerifyRequestorOtp = () => {
         "/api/requestor/verify-otp",
         data,
       );
+      if (response?.access_token) {
+        localStorage.setItem("docuchain_access_token", response.access_token);
+      }
 
       return response;
       // return true;
@@ -54,10 +57,15 @@ export const useMe = () => {
 
     queryFn: async () => {
       try {
-        const { data } = await api.get("/api/auth/me");
+        const { data } = await api.get("/api/auth/me", {
+          skipAuthInterceptor: true,
+        });
         return data;
       } catch (error) {
-        if (error instanceof AxiosError && error.response?.status === 401) {
+        if (
+          error?.status === 401 ||
+          (error instanceof AxiosError && error.response?.status === 401)
+        ) {
           return null;
         }
 
@@ -79,6 +87,7 @@ export const useLogout = () => {
     },
 
     onSuccess: async () => {
+      localStorage.removeItem("docuchain_access_token");
       await queryClient.cancelQueries();
       queryClient.clear();
     },

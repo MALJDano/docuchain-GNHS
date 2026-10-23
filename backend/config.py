@@ -1,5 +1,26 @@
 import os
 from datetime import timedelta
+from pathlib import Path
+
+_BACKEND_DIR = Path(__file__).resolve().parent
+
+
+def _load_env_file(filepath: Path) -> None:
+    if not filepath.exists():
+        return
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(filepath)
+    except ImportError:
+        for line in filepath.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_env_file(_BACKEND_DIR / ".env")
+_load_env_file(_BACKEND_DIR / "env.txt")
 
 
 class Config:
@@ -19,9 +40,10 @@ class Config:
         os.getenv("JWT_COOKIE_SECURE", "false").lower() == "true"
     )
 
-    JWT_COOKIE_SAMESITE = os.getenv(
-        "JWT_COOKIE_SAMESITE",
-        "None",
+    JWT_COOKIE_SAMESITE = (
+        os.getenv("JWT_COOKIE_SAMESITE", "None")
+        if JWT_COOKIE_SECURE
+        else "Lax"
     )
 
     JWT_COOKIE_CSRF_PROTECT = (
