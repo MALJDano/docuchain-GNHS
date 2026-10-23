@@ -8,7 +8,7 @@ class LoginIn(Schema):
 
 
 class LoginOut(Schema):
-    # access_token = String()
+    access_token = String()
     message = String(required=True)
 
 class MeOut(Schema):
