@@ -1103,7 +1103,12 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                    reference_dir: str = None,
                    auto_restore: bool = True,
                    field_models: dict = None,
-                   force_deep: bool = False) -> dict:
+                   force_deep: bool = False,
+                   unified_model: str = None) -> dict:
+    if unified_model:
+        enable_hwr = True
+        hwr_model = unified_model
+
     raw = load_image_as_cv2(image_path)
     # Oriented (and optionally boundary-warped) COLOR image - shared base
     # for both printed OCR (grayscale below) and HWR crops (stays color).
