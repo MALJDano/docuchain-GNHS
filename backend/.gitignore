@@ -1,4 +1,14 @@
+# Environment & local secret files
 .env
+.env.*
+*.env
+env.txt
+
+# Allow example templates
+!.env.example
+!*.env.example
+
+# Python virtual environment & bytecode
 .venv/
 __pycache__/
 *.pyc

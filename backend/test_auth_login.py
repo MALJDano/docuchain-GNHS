@@ -15,7 +15,7 @@ from config import Config
 
 
 class TestAuthLoginFlow(unittest.TestCase):
-    def test_config_loads_env_txt_and_sets_safe_cookie_defaults(self):
+    def test_config_loads_env_and_sets_safe_cookie_defaults(self):
         self.assertTrue(len(Config.MONGO_URI) > 10)
         self.assertTrue(len(Config.JWT_SECRET_KEY) > 10)
         self.assertIn("headers", Config.JWT_TOKEN_LOCATION)
@@ -34,6 +34,33 @@ class TestAuthLoginFlow(unittest.TestCase):
         self.assertIn('"access_token": result["access_token"]', routes_text)
         self.assertIn("access_token = String()", schema_text)
         self.assertNotIn('# "access_token": result["access_token"]', routes_text)
+
+    def test_gitignore_protects_secrets_and_env_files(self):
+        root_gitignore = (Path(__file__).resolve().parent.parent / ".gitignore").read_text(
+            encoding="utf-8"
+        )
+        backend_gitignore = (Path(__file__).resolve().parent / ".gitignore").read_text(
+            encoding="utf-8"
+        )
+        for pattern in [".env", "env.txt"]:
+            self.assertIn(pattern, root_gitignore)
+            self.assertIn(pattern, backend_gitignore)
+
+    def test_env_examples_contain_placeholders_and_no_real_secrets(self):
+        backend_example = (Path(__file__).resolve().parent / ".env.example").read_text(
+            encoding="utf-8"
+        )
+        root_example = (Path(__file__).resolve().parent.parent / ".env.example").read_text(
+            encoding="utf-8"
+        )
+
+        for content in [backend_example, root_example]:
+            self.assertIn("MONGO_URI=", content)
+            self.assertIn("JWT_SECRET_KEY=", content)
+            # Ensure actual compromised credentials are never in example templates
+            self.assertNotIn("***REMOVED-CREDENTIAL***", content)
+            self.assertNotIn("***REMOVED-CREDENTIAL***", content)
+            self.assertNotIn("***REMOVED-CREDENTIAL***", content)
 
 
 if __name__ == "__main__":
