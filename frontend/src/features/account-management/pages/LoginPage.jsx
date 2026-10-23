@@ -30,6 +30,7 @@ export default function Login() {
     mutateAsync: login,
     isPending: isLoggingIn,
     isError: isLoginError,
+    error: loginError,
   } = useLogin();
 
   const form = useForm({
@@ -109,7 +110,8 @@ export default function Login() {
 
             {isLoginError && (
               <FieldError>
-                {isLoginError?.response?.data?.message ||
+                {loginError?.message ||
+                  loginError?.response?.data?.message ||
                   "Invalid email or password."}
               </FieldError>
             )}

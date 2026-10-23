@@ -23,7 +23,7 @@ def login(json_data):
     )
 
     response = make_response({
-        # "access_token": result["access_token"],
+        "access_token": result["access_token"],
         "message": "Login successful"
     })
 
