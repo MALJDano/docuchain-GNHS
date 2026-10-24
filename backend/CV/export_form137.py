@@ -211,6 +211,12 @@ def main():
     parser.add_argument("--field-models",
                          help="JSON file mapping field name -> model, overriding "
                               "the built-in routing table.")
+    parser.add_argument("--unified-model",
+                         help="Use ONE model for every text field, printed and "
+                              "handwritten alike, ignoring each region's 'type' "
+                              "key and not using Tesseract. Needs a checkpoint "
+                              "trained on both (generate_synthetic.py "
+                              "--printed-share). Implies --enable-hwr.")
     parser.add_argument("--psm", type=int, default=6)
     parser.add_argument("--reference-dir", default=None,
                          help="Folder to search for the regions file's _reference_image "
@@ -269,8 +275,10 @@ def main():
         try:
             result = process_image(
                 path, regions, regions_path=args.regions, default_psm=args.psm,
-                enable_hwr=args.enable_hwr, hwr_model=args.hwr_model,
+                enable_hwr=args.enable_hwr or bool(args.unified_model),
+                hwr_model=args.hwr_model,
                 reference_dir=args.reference_dir, field_models=field_models,
+                unified_model=args.unified_model,
             )
         except Exception as e:
             print(f"  ERROR: {e}")

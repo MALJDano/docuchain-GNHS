@@ -1103,7 +1103,12 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                    reference_dir: str = None,
                    auto_restore: bool = True,
                    field_models: dict = None,
-                   force_deep: bool = False) -> dict:
+                   force_deep: bool = False,
+                   unified_model: str = None) -> dict:
+    if unified_model:
+        enable_hwr = True
+        hwr_model = unified_model
+
     raw = load_image_as_cv2(image_path)
     # Oriented (and optionally boundary-warped) COLOR image - shared base
     # for both printed OCR (grayscale below) and HWR crops (stays color).
@@ -1117,6 +1122,26 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
     common = preprocess_common(common_color)
     alignment_failed = align_report.get("ok") is False
 
+    trained_detector_info = None
+    try:
+        try:
+            from training.model_lab_engine import get_active_config
+            from training.train_yolo_detector import predict_fields_with_detector
+        except ImportError:
+            from CV.training.model_lab_engine import get_active_config
+            from CV.training.train_yolo_detector import predict_fields_with_detector
+
+        if get_active_config().get("use_trained_models_in_production", True):
+            det_out = predict_fields_with_detector(common_color)
+            trained_detector_info = {
+                "active": True,
+                "model_type": det_out.get("model_type"),
+                "predicted_template": det_out.get("predicted_template"),
+                "template_confidence": det_out.get("template_confidence"),
+            }
+    except Exception:
+        trained_detector_info = None
+
     result = {
         "document": {
             "filename": os.path.basename(image_path),
@@ -1125,6 +1150,7 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
             # every field on this page is suspect for one shared reason,
             # rather than inferring it from identical per-field notes.
             "alignment": align_report or None,
+            "trained_detector": trained_detector_info,
         },
         "fields": {},
     }
