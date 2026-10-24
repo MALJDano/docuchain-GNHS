@@ -2,10 +2,9 @@ import axios from "axios";
 import { toast } from "sonner";
 
 const api = axios.create({
-  // baseURL: "https://docuchain-backend-cu77.onrender.com",
-  // baseURL: "https://docuchain-backend-v2.onrender.com",
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5001",
-  // baseURL: "http://127.0.0.1:5001",
+  baseURL:
+    import.meta.env.VITE_API_URL ||
+    "https://docuchain-backend-v2.onrender.com",
   withCredentials: true,
 
   xsrfCookieName: "csrf_access_token",
