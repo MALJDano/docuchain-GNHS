@@ -29,7 +29,7 @@ from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
 
 try:
-    from training.generate_yolo_dataset import (
+    from CV.training.generate_yolo_dataset import (
         CLASS_TO_ID,
         CV_DIR,
         DATASET_DIR,
@@ -42,18 +42,32 @@ try:
         load_template_regions,
     )
 except ImportError:
-    from generate_yolo_dataset import (
-        CLASS_TO_ID,
-        CV_DIR,
-        DATASET_DIR,
-        DETECTION_CLASSES,
-        TEMPLATE_CONFIGS,
-        WEIGHTS_DIR,
-        apply_page_augmentations,
-        create_synthetic_template_canvas,
-        generate_yolo_dataset,
-        load_template_regions,
-    )
+    try:
+        from training.generate_yolo_dataset import (
+            CLASS_TO_ID,
+            CV_DIR,
+            DATASET_DIR,
+            DETECTION_CLASSES,
+            TEMPLATE_CONFIGS,
+            WEIGHTS_DIR,
+            apply_page_augmentations,
+            create_synthetic_template_canvas,
+            generate_yolo_dataset,
+            load_template_regions,
+        )
+    except ImportError:
+        from generate_yolo_dataset import (
+            CLASS_TO_ID,
+            CV_DIR,
+            DATASET_DIR,
+            DETECTION_CLASSES,
+            TEMPLATE_CONFIGS,
+            WEIGHTS_DIR,
+            apply_page_augmentations,
+            create_synthetic_template_canvas,
+            generate_yolo_dataset,
+            load_template_regions,
+        )
 
 
 def extract_page_visual_features(image: np.ndarray) -> np.ndarray:
