@@ -1,0 +1,7 @@
+{
+  "use_trained_models_in_production": true,
+  "detector_enabled": true,
+  "arbitrator_enabled": true,
+  "recognition_repair_enabled": true,
+  "updated_at": "2026-10-22T03:36:12Z"
+}
