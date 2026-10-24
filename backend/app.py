@@ -12,6 +12,7 @@ from api.users.routes import bp as users_bp
 from api.cv.routes import bp as cv_bp
 from api.cv_external.routes import bp as cv_external_bp
 from api.model_lab.routes import bp as model_lab_bp
+from api.landing.routes import bp as landing_bp
 from config import Config
 
 
@@ -42,6 +43,7 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(cv_bp)
 app.register_blueprint(cv_external_bp)
 app.register_blueprint(model_lab_bp)
+app.register_blueprint(landing_bp)
 
 app.security_schemes = {
     "bearerAuth": {

@@ -44,7 +44,7 @@ export default function Login() {
   const onSubmit = async (data) => {
     try {
       await login(data);
-      navigate("/home");
+      navigate("/admin/home", { replace: true });
       toast.success("Login Successfully");
     } catch (error) {
       console.error(error);
@@ -144,7 +144,7 @@ export default function Login() {
             </div>
 
             <div className="text-center text-xs text-muted-foreground">
-              <Link to="/forgot-password">Forgot Password?</Link>
+              <Link to="/">Back to homepage</Link>
             </div>
           </form>
         </div>

@@ -36,7 +36,7 @@ export function ProtectedRoute() {
   }
 
   if (!["Admin", "Teacher", "Registrar"].includes(user?.role)) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
+    return <Navigate to="/admin/login" replace state={{ from: location }} />;
   }
 
   return <Outlet />;

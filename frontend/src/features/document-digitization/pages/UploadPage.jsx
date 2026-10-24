@@ -77,7 +77,7 @@ const UploadPage = () => {
 
     setIsDigitizeDialogOpen(false);
 
-    navigate(`/requests/${request._id}/review`, {
+    navigate(`/admin/requests/${request._id}/review`, {
       state: {
         file,
         request,

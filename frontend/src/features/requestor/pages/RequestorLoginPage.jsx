@@ -213,7 +213,7 @@ const EmailForm = () => {
   };
 
   const handleLoginAsAdmin = () => {
-    navigate("/login");
+    navigate("/admin/login");
   };
 
   return (

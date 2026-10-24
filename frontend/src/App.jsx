@@ -21,6 +21,8 @@ import AccountsPage from "./features/account-management/pages/AccountsPage";
 import ModelLabPage from "./features/model-lab/pages/ModelLabPage";
 import { ProtectedRoute } from "./shared/pages/ProtectedRoute";
 import { ProtectedRouteRequestor } from "./shared/pages/ProtectedRouteRequestor";
+import LandingPage from "./features/landing/pages/LandingPage";
+import LandingEditorPage from "./features/landing/pages/LandingEditorPage";
 
 function App() {
   return (
@@ -28,24 +30,26 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <Routes>
           {/* Login */}
-          <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/login" element={<LoginPage />} />
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/admin/login" element={<LoginPage />} />
           <Route path="/requestor/login" element={<RequestorLogin />} />
 
           {/* Admin */}
           <Route element={<ProtectedRoute />}>
-            <Route element={<MasterLayout />}>
-              <Route path="/home" element={<Dashboard />} />
-              <Route path="/accounts" element={<AccountsPage />} />
-              <Route path="/requests">
+            <Route path="/admin" element={<MasterLayout />}>
+              <Route index element={<Navigate to="home" replace />} />
+              <Route path="home" element={<Dashboard />} />
+              <Route path="landing-page" element={<LandingEditorPage />} />
+              <Route path="accounts" element={<AccountsPage />} />
+              <Route path="requests">
                 <Route index element={<Requests />} />
                 <Route path=":id" element={<RequestDetails />} />
                 <Route path=":id/upload" element={<UploadPage />} />
                 <Route path=":id/review" element={<ReviewPage />} />
               </Route>
-              <Route path="/documents" element={<DocumentsPage />} />
-              <Route path="/model-lab" element={<ModelLabPage />} />
-              <Route path="/profile" element={<>Profile Page</>} />
+              <Route path="documents" element={<DocumentsPage />} />
+              <Route path="model-lab" element={<ModelLabPage />} />
+              <Route path="profile" element={<>Profile Page</>} />
             </Route>
           </Route>
 
