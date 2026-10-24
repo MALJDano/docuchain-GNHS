@@ -144,7 +144,7 @@ const Requests = () => {
                 requests.map((request, index) => (
                   <tr
                     key={index}
-                    onClick={() => navigate(`/requests/${request._id}`)}
+                    onClick={() => navigate(`/admin/requests/${request._id}`)}
                     className="cursor-pointer hover:bg-green-50 transition-colors"
                   >
                     <td className="px-6 py-4">{request.name}</td>

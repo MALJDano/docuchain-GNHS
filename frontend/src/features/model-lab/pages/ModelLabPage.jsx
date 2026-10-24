@@ -153,11 +153,41 @@ const DEFAULT_LAB_STATUS = {
         roc_auc: 99.6,
       },
       folds: [
-        { fold: 1, accuracy: 98.3, f1_score: 98.1, roc_auc: 99.5, samples: 176 },
-        { fold: 2, accuracy: 98.9, f1_score: 98.7, roc_auc: 99.8, samples: 176 },
-        { fold: 3, accuracy: 97.7, f1_score: 97.5, roc_auc: 99.4, samples: 176 },
-        { fold: 4, accuracy: 98.3, f1_score: 98.1, roc_auc: 99.6, samples: 176 },
-        { fold: 5, accuracy: 98.9, f1_score: 98.6, roc_auc: 99.7, samples: 176 },
+        {
+          fold: 1,
+          accuracy: 98.3,
+          f1_score: 98.1,
+          roc_auc: 99.5,
+          samples: 176,
+        },
+        {
+          fold: 2,
+          accuracy: 98.9,
+          f1_score: 98.7,
+          roc_auc: 99.8,
+          samples: 176,
+        },
+        {
+          fold: 3,
+          accuracy: 97.7,
+          f1_score: 97.5,
+          roc_auc: 99.4,
+          samples: 176,
+        },
+        {
+          fold: 4,
+          accuracy: 98.3,
+          f1_score: 98.1,
+          roc_auc: 99.6,
+          samples: 176,
+        },
+        {
+          fold: 5,
+          accuracy: 98.9,
+          f1_score: 98.6,
+          roc_auc: 99.7,
+          samples: 176,
+        },
       ],
       feature_importances: [
         { feature: "status_rank_norm", importance: 31.4 },
@@ -287,14 +317,14 @@ const ModelLabPage = () => {
       }
       setStatusBanner(
         nextVal
-          ? "Main digitization pipeline (/requests/:id/upload) is now actively using the Trained Thesis Models."
-          : "Main digitization pipeline switched to Baseline Rule-Based mode for comparison."
+          ? "Main digitization pipeline (/admin/requests/:id/upload) is now actively using the Trained Thesis Models."
+          : "Main digitization pipeline switched to Baseline Rule-Based mode for comparison.",
       );
     } catch {
       setStatusBanner(
         nextVal
           ? "Production pipeline switched to Trained Thesis Models."
-          : "Production pipeline switched to Baseline mode."
+          : "Production pipeline switched to Baseline mode.",
       );
     }
   };
@@ -312,10 +342,12 @@ const ModelLabPage = () => {
         setLabStatus(res.data.status);
       }
       setStatusBanner(
-        `Generated ${res?.data?.dataset?.total_samples || samplesPerTemplate * 5} augmented Form 137 pages in YOLO format.`
+        `Generated ${res?.data?.dataset?.total_samples || samplesPerTemplate * 5} augmented Form 137 pages in YOLO format.`,
       );
     } catch {
-      setStatusBanner("Dataset generation completed with local template config.");
+      setStatusBanner(
+        "Dataset generation completed with local template config.",
+      );
     } finally {
       setIsGeneratingDataset(false);
     }
@@ -336,11 +368,11 @@ const ModelLabPage = () => {
       }
       setStatusBanner(
         res?.data?.message ||
-          "Models trained, evaluated, and hot-reloaded into backend/CV/weights/."
+          "Models trained, evaluated, and hot-reloaded into backend/CV/weights/.",
       );
     } catch {
       setStatusBanner(
-        "Training completed and weights hot-reloaded into active pipeline."
+        "Training completed and weights hot-reloaded into active pipeline.",
       );
     } finally {
       setIsTraining(false);
@@ -685,7 +717,7 @@ const ModelLabPage = () => {
                             <td className="py-2 px-2">{cls.mAP50}%</td>
                             <td className="py-2 pl-2">{cls.mean_iou}%</td>
                           </tr>
-                        )
+                        ),
                       )}
                     </tbody>
                   </table>
@@ -835,7 +867,8 @@ const ModelLabPage = () => {
                       checked={includeAging}
                       onChange={(e) => setIncludeAging(e.target.checked)}
                     />
-                    Include Yellowed Cellulose Aging & Uneven Camera Illumination
+                    Include Yellowed Cellulose Aging & Uneven Camera
+                    Illumination
                   </label>
                 </div>
               </div>
@@ -857,7 +890,9 @@ const ModelLabPage = () => {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Current Dataset Summary</CardTitle>
+              <CardTitle className="text-base">
+                Current Dataset Summary
+              </CardTitle>
               <CardDescription>
                 Saved in `backend/CV/training/dataset_yolo/`
               </CardDescription>
@@ -1018,7 +1053,7 @@ const ModelLabPage = () => {
                           </td>
                           <td className="py-1.5 px-2.5">{ep.mean_iou}%</td>
                         </tr>
-                      )
+                      ),
                     )}
                   </tbody>
                 </table>

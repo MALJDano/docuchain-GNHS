@@ -200,7 +200,7 @@ const DashboardPage = () => {
 
             <button
               type="button"
-              onClick={() => navigate("/requests")}
+              onClick={() => navigate("/admin/requests")}
               className="mt-3 flex items-center text-xs font-medium text-primary hover:underline"
             >
               Review
@@ -234,7 +234,7 @@ const DashboardPage = () => {
 
             <button
               type="button"
-              onClick={() => navigate("/requests")}
+              onClick={() => navigate("/admin/requests")}
               className="mt-3 flex items-center text-xs font-medium text-primary hover:underline"
             >
               View
@@ -268,7 +268,7 @@ const DashboardPage = () => {
 
             <button
               type="button"
-              onClick={() => navigate("/documents")}
+              onClick={() => navigate("/admin/documents")}
               className="mt-3 flex items-center text-xs font-medium text-primary hover:underline"
             >
               Documents
@@ -303,7 +303,7 @@ const DashboardPage = () => {
 
             <button
               type="button"
-              onClick={() => navigate("/requests")}
+              onClick={() => navigate("/admin/requests")}
               className="mt-3 flex items-center text-xs font-medium text-primary hover:underline"
             >
               View
@@ -328,7 +328,7 @@ const DashboardPage = () => {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => navigate("/requests")}
+              onClick={() => navigate("/admin/requests")}
             >
               {stats.pending} Pending
               <ArrowRight className="ml-2 size-4" />
@@ -374,7 +374,7 @@ const DashboardPage = () => {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => navigate(`/requests/${request.id}`)}
+                    onClick={() => navigate(`/admin/requests/${request.id}`)}
                   >
                     Review
                     <ArrowRight className="ml-2 size-4" />
@@ -389,7 +389,7 @@ const DashboardPage = () => {
               variant="ghost"
               size="sm"
               className="w-full"
-              onClick={() => navigate("/requests")}
+              onClick={() => navigate("/admin/requests")}
             >
               View All Requests
               <ArrowRight className="ml-2 size-4" />
@@ -415,7 +415,7 @@ const DashboardPage = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigate("/documents")}
+                onClick={() => navigate("/admin/documents")}
               >
                 View All
               </Button>
@@ -428,7 +428,7 @@ const DashboardPage = () => {
                 <button
                   key={document.id}
                   type="button"
-                  onClick={() => navigate("/documents")}
+                  onClick={() => navigate("/admin/documents")}
                   className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-muted/30"
                 >
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -469,7 +469,7 @@ const DashboardPage = () => {
               variant="ghost"
               size="sm"
               className="mt-2 w-full"
-              onClick={() => navigate("/documents")}
+              onClick={() => navigate("/admin/documents")}
             >
               View All Documents
               <ArrowRight className="ml-2 size-4" />
@@ -498,7 +498,7 @@ const DashboardPage = () => {
 
                   <button
                     type="button"
-                    onClick={() => navigate("/requests")}
+                    onClick={() => navigate("/admin/requests")}
                     className="text-xs font-medium text-primary hover:underline"
                   >
                     View
@@ -543,7 +543,7 @@ const DashboardPage = () => {
 
                   <button
                     type="button"
-                    onClick={() => navigate("/accounts")}
+                    onClick={() => navigate("/admin/accounts")}
                     className="text-xs font-medium text-primary hover:underline"
                   >
                     Manage
@@ -583,7 +583,7 @@ const DashboardPage = () => {
 
                   <button
                     type="button"
-                    onClick={() => navigate("/documents")}
+                    onClick={() => navigate("/admin/documents")}
                     className="text-xs font-medium text-primary hover:underline"
                   >
                     Open

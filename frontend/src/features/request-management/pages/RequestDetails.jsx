@@ -303,7 +303,9 @@ const RequestDetails = () => {
               <Button
                 type="button"
                 className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                onClick={() => navigate(`/requests/${request._id}/upload`)}
+                onClick={() =>
+                  navigate(`/admin/requests/${request._id}/upload`)
+                }
               >
                 Mark as Processing
               </Button>

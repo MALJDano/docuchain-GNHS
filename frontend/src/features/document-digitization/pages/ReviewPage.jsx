@@ -54,15 +54,33 @@ const setNestedValue = (current, path, value) => {
 };
 
 const FIELD_DEFINITIONS = {
-  student_name: { label: "Student Name", elementId: "field-student-name-surname" },
+  student_name: {
+    label: "Student Name",
+    elementId: "field-student-name-surname",
+  },
   lrn: { label: "LRN", elementId: "field-student-lrn" },
   school: { label: "School Name", elementId: "field-school-name" },
   school_year: { label: "School Year", elementId: "field-school-school_year" },
-  grade_level: { label: "Grade Level", elementId: "field-grades-0-grade_level" },
-  general_average: { label: "General Average", elementId: "field-grades-0-general_average" },
-  subjects: { label: "Subjects Table", elementId: "field-grades-subjects-table" },
-  birth_date: { label: "Date of Birth", elementId: "field-student-date_of_birth" },
-  place_of_birth: { label: "Place of Birth", elementId: "field-student-place_of_birth" },
+  grade_level: {
+    label: "Grade Level",
+    elementId: "field-grades-0-grade_level",
+  },
+  general_average: {
+    label: "General Average",
+    elementId: "field-grades-0-general_average",
+  },
+  subjects: {
+    label: "Subjects Table",
+    elementId: "field-grades-subjects-table",
+  },
+  birth_date: {
+    label: "Date of Birth",
+    elementId: "field-student-date_of_birth",
+  },
+  place_of_birth: {
+    label: "Place of Birth",
+    elementId: "field-student-place_of_birth",
+  },
   sex: { label: "Sex", elementId: "field-student-sex" },
 };
 
@@ -94,7 +112,12 @@ const pathToSchemaKey = (path) => {
 };
 
 const getProvisionalForPath = (path, meta) => {
-  if (!meta || meta.provisional_value === null || meta.provisional_value === undefined) return null;
+  if (
+    !meta ||
+    meta.provisional_value === null ||
+    meta.provisional_value === undefined
+  )
+    return null;
   const val = String(meta.provisional_value);
   if (path === "student.name.surname") {
     return val.includes(",") ? val.split(",")[0].trim() : val.trim();
@@ -192,8 +215,13 @@ const ReviewPage = () => {
       const mappedData = {
         student: {
           name: {
-            surname: rawResult.student_name ? rawResult.student_name.split(",")[0]?.trim() : "",
-            given_name: rawResult.student_name && rawResult.student_name.includes(",") ? rawResult.student_name.split(",")[1]?.trim() : (rawResult.student_name || ""),
+            surname: rawResult.student_name
+              ? rawResult.student_name.split(",")[0]?.trim()
+              : "",
+            given_name:
+              rawResult.student_name && rawResult.student_name.includes(",")
+                ? rawResult.student_name.split(",")[1]?.trim()
+                : rawResult.student_name || "",
             middle_name: "",
           },
           lrn: rawResult.lrn || "",
@@ -230,7 +258,7 @@ const ReviewPage = () => {
       setResponseMessage(
         isRestored
           ? `Extracted locally. Adaptive PreP-OCR restoration recovered ${rawResult.restored_fields.length} degraded field(s).`
-          : "Extracted locally using multi-engine Form 137 OCR."
+          : "Extracted locally using multi-engine Form 137 OCR.",
       );
       setDigitizationStatus("success");
     } catch (error) {
@@ -410,7 +438,10 @@ const ReviewPage = () => {
                 : "The Form 137 request has been rejected. The request can be reviewed again if necessary."}
             </p>
 
-            <Button className="mt-6" onClick={() => navigate("/requests")}>
+            <Button
+              className="mt-6"
+              onClick={() => navigate("/admin/requests")}
+            >
               Back to Requests
             </Button>
           </CardContent>
@@ -451,17 +482,30 @@ const ReviewPage = () => {
     setDigitizedData((current) => {
       let next = current;
       if (schemaKey === "student_name") {
-        const full = fieldMetadata?.student_name?.provisional_value || provValue;
+        const full =
+          fieldMetadata?.student_name?.provisional_value || provValue;
         if (typeof full === "string" && full.includes(",")) {
           const parts = full.split(",");
-          next = setNestedValue(next, ["student", "name", "surname"], parts[0]?.trim() || "");
-          next = setNestedValue(next, ["student", "name", "given_name"], parts.slice(1).join(",")?.trim() || "");
+          next = setNestedValue(
+            next,
+            ["student", "name", "surname"],
+            parts[0]?.trim() || "",
+          );
+          next = setNestedValue(
+            next,
+            ["student", "name", "given_name"],
+            parts.slice(1).join(",")?.trim() || "",
+          );
         } else {
           next = setNestedValue(next, path.split("."), provValue);
         }
       } else if (schemaKey === "general_average") {
         next = setNestedValue(next, ["general_average"], provValue);
-        next = setNestedValue(next, ["grades", 0, "general_average"], provValue);
+        next = setNestedValue(
+          next,
+          ["grades", 0, "general_average"],
+          provValue,
+        );
       } else if (schemaKey === "school_year") {
         next = setNestedValue(next, ["school", "school_year"], provValue);
         next = setNestedValue(next, ["grades", 0, "school_year"], provValue);
@@ -474,17 +518,30 @@ const ReviewPage = () => {
     setEditedData((current) => {
       let next = current;
       if (schemaKey === "student_name") {
-        const full = fieldMetadata?.student_name?.provisional_value || provValue;
+        const full =
+          fieldMetadata?.student_name?.provisional_value || provValue;
         if (typeof full === "string" && full.includes(",")) {
           const parts = full.split(",");
-          next = setNestedValue(next, ["student", "name", "surname"], parts[0]?.trim() || "");
-          next = setNestedValue(next, ["student", "name", "given_name"], parts.slice(1).join(",")?.trim() || "");
+          next = setNestedValue(
+            next,
+            ["student", "name", "surname"],
+            parts[0]?.trim() || "",
+          );
+          next = setNestedValue(
+            next,
+            ["student", "name", "given_name"],
+            parts.slice(1).join(",")?.trim() || "",
+          );
         } else {
           next = setNestedValue(next, path.split("."), provValue);
         }
       } else if (schemaKey === "general_average") {
         next = setNestedValue(next, ["general_average"], provValue);
-        next = setNestedValue(next, ["grades", 0, "general_average"], provValue);
+        next = setNestedValue(
+          next,
+          ["grades", 0, "general_average"],
+          provValue,
+        );
       } else if (schemaKey === "school_year") {
         next = setNestedValue(next, ["school", "school_year"], provValue);
         next = setNestedValue(next, ["grades", 0, "school_year"], provValue);
@@ -498,7 +555,9 @@ const ReviewPage = () => {
       ...prev,
       [path]: true,
       ...(schemaKey ? { [schemaKey]: true } : {}),
-      ...(schemaKey === "student_name" ? { "student.name.surname": true, "student.name.given_name": true } : {}),
+      ...(schemaKey === "student_name"
+        ? { "student.name.surname": true, "student.name.given_name": true }
+        : {}),
     }));
   };
 
@@ -521,7 +580,8 @@ const ReviewPage = () => {
    * Smooth-scroll to target field and flash highlight
    */
   const jumpToField = (schemaKey) => {
-    const targetId = SCHEMA_KEY_TO_ELEMENT_ID[schemaKey] || `field-${schemaKey}`;
+    const targetId =
+      SCHEMA_KEY_TO_ELEMENT_ID[schemaKey] || `field-${schemaKey}`;
     const el = document.getElementById(targetId);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -537,7 +597,7 @@ const ReviewPage = () => {
    */
   const handleApprove = () => {
     const unconfirmed = (verificationRequired || []).filter(
-      (key) => !confirmedFields[key]
+      (key) => !confirmedFields[key],
     );
     if (unconfirmed.length > 0) {
       setSafeguardOpen(true);
@@ -552,34 +612,67 @@ const ReviewPage = () => {
 
   const isFieldRestored = (path) => {
     if (!restoredFields || restoredFields.length === 0) return false;
-    if (path.startsWith("student.name") && restoredFields.includes("student_name")) return true;
+    if (
+      path.startsWith("student.name") &&
+      restoredFields.includes("student_name")
+    )
+      return true;
     if (path === "student.lrn" && restoredFields.includes("lrn")) return true;
-    if (path === "student.date_of_birth" && (restoredFields.includes("birth_date") || restoredFields.includes("date_of_birth"))) return true;
-    if (path === "student.place_of_birth" && restoredFields.includes("place_of_birth")) return true;
+    if (
+      path === "student.date_of_birth" &&
+      (restoredFields.includes("birth_date") ||
+        restoredFields.includes("date_of_birth"))
+    )
+      return true;
+    if (
+      path === "student.place_of_birth" &&
+      restoredFields.includes("place_of_birth")
+    )
+      return true;
     if (path === "student.sex" && restoredFields.includes("sex")) return true;
-    if (path === "school.name" && restoredFields.includes("school")) return true;
-    if (path.includes("school_year") && restoredFields.includes("school_year")) return true;
-    if (path.includes("general_average") && restoredFields.includes("general_average")) return true;
-    if (path.includes("grade_level") && restoredFields.includes("grade_level")) return true;
+    if (path === "school.name" && restoredFields.includes("school"))
+      return true;
+    if (path.includes("school_year") && restoredFields.includes("school_year"))
+      return true;
+    if (
+      path.includes("general_average") &&
+      restoredFields.includes("general_average")
+    )
+      return true;
+    if (path.includes("grade_level") && restoredFields.includes("grade_level"))
+      return true;
     return false;
   };
 
   const isFieldNeedsReview = (path) => {
-    if (!verificationRequired || verificationRequired.length === 0) return false;
-    if (path.startsWith("student.name") && verificationRequired.includes("student_name")) return true;
+    if (!verificationRequired || verificationRequired.length === 0)
+      return false;
+    if (
+      path.startsWith("student.name") &&
+      verificationRequired.includes("student_name")
+    )
+      return true;
     if (path === "student.lrn") return verificationRequired.includes("lrn");
-    if (path === "student.date_of_birth") return verificationRequired.includes("birth_date") || verificationRequired.includes("date_of_birth");
-    if (path === "student.place_of_birth") return verificationRequired.includes("place_of_birth");
+    if (path === "student.date_of_birth")
+      return (
+        verificationRequired.includes("birth_date") ||
+        verificationRequired.includes("date_of_birth")
+      );
+    if (path === "student.place_of_birth")
+      return verificationRequired.includes("place_of_birth");
     if (path === "student.sex") return verificationRequired.includes("sex");
     if (path === "school.name") return verificationRequired.includes("school");
-    if (path.includes("school_year")) return verificationRequired.includes("school_year");
-    if (path.includes("general_average")) return verificationRequired.includes("general_average");
-    if (path.includes("grade_level")) return verificationRequired.includes("grade_level");
+    if (path.includes("school_year"))
+      return verificationRequired.includes("school_year");
+    if (path.includes("general_average"))
+      return verificationRequired.includes("general_average");
+    if (path.includes("grade_level"))
+      return verificationRequired.includes("grade_level");
     return false;
   };
 
   const unconfirmedKeys = (verificationRequired || []).filter(
-    (key) => !confirmedFields[key]
+    (key) => !confirmedFields[key],
   );
 
   /*
@@ -591,11 +684,15 @@ const ReviewPage = () => {
     const value = getNestedValue(isEditing ? editedData : digitizedData, path);
     const restored = meta?.restored || isFieldRestored(path);
     const needsReview = meta?.needs_review || isFieldNeedsReview(path);
-    const isConfirmed = Boolean(confirmedFields[path] || (schemaKey && confirmedFields[schemaKey]));
+    const isConfirmed = Boolean(
+      confirmedFields[path] || (schemaKey && confirmedFields[schemaKey]),
+    );
     const provValue = getProvisionalForPath(path, meta);
 
     const elementId = `field-${path.replace(/\./g, "-")}`;
-    const isHighlighted = highlightedFieldId === elementId || (schemaKey && highlightedFieldId === SCHEMA_KEY_TO_ELEMENT_ID[schemaKey]);
+    const isHighlighted =
+      highlightedFieldId === elementId ||
+      (schemaKey && highlightedFieldId === SCHEMA_KEY_TO_ELEMENT_ID[schemaKey]);
 
     return (
       <div
@@ -605,10 +702,10 @@ const ReviewPage = () => {
           isHighlighted
             ? "ring-2 ring-primary ring-offset-2 bg-primary/5"
             : needsReview && !isConfirmed
-            ? "border border-dashed border-amber-300 bg-amber-50/30 dark:border-amber-700 dark:bg-amber-950/15"
-            : isConfirmed && needsReview
-            ? "border border-emerald-300/80 bg-emerald-50/20 dark:border-emerald-700/80"
-            : ""
+              ? "border border-dashed border-amber-300 bg-amber-50/30 dark:border-amber-700 dark:bg-amber-950/15"
+              : isConfirmed && needsReview
+                ? "border border-emerald-300/80 bg-emerald-50/20 dark:border-emerald-700/80"
+                : ""
         }`}
       >
         <div className="flex items-center justify-between gap-2">
@@ -620,19 +717,30 @@ const ReviewPage = () => {
           </label>
           <div className="flex items-center gap-1.5 flex-wrap justify-end">
             {restored && (
-              <Badge variant="outline" className="border-amber-400 bg-amber-50 text-[10px] text-amber-700 font-medium">
+              <Badge
+                variant="outline"
+                className="border-amber-400 bg-amber-50 text-[10px] text-amber-700 font-medium"
+              >
                 <Sparkles className="mr-0.5 size-3 text-amber-600" />
                 Auto-Restored
               </Badge>
             )}
             {needsReview && !isConfirmed && (
-              <Badge variant="outline" className="border-amber-400 bg-amber-50 text-[10px] text-amber-800 font-semibold">
+              <Badge
+                variant="outline"
+                className="border-amber-400 bg-amber-50 text-[10px] text-amber-800 font-semibold"
+              >
                 <AlertTriangle className="mr-0.5 size-3 text-amber-600" />
-                {meta?.confidence ? `Low Conf (${meta.confidence}%)` : "Needs Review"}
+                {meta?.confidence
+                  ? `Low Conf (${meta.confidence}%)`
+                  : "Needs Review"}
               </Badge>
             )}
             {needsReview && isConfirmed && (
-              <Badge variant="outline" className="border-emerald-400 bg-emerald-50 text-[10px] text-emerald-800 font-medium">
+              <Badge
+                variant="outline"
+                className="border-emerald-400 bg-emerald-50 text-[10px] text-emerald-800 font-medium"
+              >
                 <CheckCircle2 className="mr-0.5 size-3 text-emerald-600" />
                 Verified by Registrar
               </Badge>
@@ -650,7 +758,12 @@ const ReviewPage = () => {
             />
             {provValue && provValue !== value && (
               <div className="flex items-center justify-between text-xs text-muted-foreground bg-muted/40 px-2 py-1 rounded">
-                <span className="truncate">Suggested: <strong className="font-mono text-foreground">{provValue}</strong></span>
+                <span className="truncate">
+                  Suggested:{" "}
+                  <strong className="font-mono text-foreground">
+                    {provValue}
+                  </strong>
+                </span>
                 <Button
                   type="button"
                   size="xs"
@@ -683,7 +796,9 @@ const ReviewPage = () => {
                           type="button"
                           size="xs"
                           className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-2xs"
-                          onClick={() => handleConfirmField(schemaKey, path, provValue)}
+                          onClick={() =>
+                            handleConfirmField(schemaKey, path, provValue)
+                          }
                         >
                           <Check className="mr-1 size-3" /> Confirm
                         </Button>
@@ -726,8 +841,8 @@ const ReviewPage = () => {
                   isConfirmed && needsReview
                     ? "border-emerald-300/70 bg-emerald-50/20 text-emerald-950 dark:text-emerald-200"
                     : restored
-                    ? "border-amber-300 bg-amber-50/20"
-                    : ""
+                      ? "border-amber-300 bg-amber-50/20"
+                      : ""
                 }`}
               >
                 <span>{value || "—"}</span>
@@ -894,14 +1009,20 @@ const ReviewPage = () => {
               <div className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground">
                 <FileText className="size-12 mb-3 text-muted-foreground/50" />
                 <p className="text-sm font-medium">Document Preview</p>
-                <p className="text-xs mt-1 text-muted-foreground">{file?.name || "Uploaded file"}</p>
+                <p className="text-xs mt-1 text-muted-foreground">
+                  {file?.name || "Uploaded file"}
+                </p>
               </div>
             )}
           </CardContent>
 
           <div className="border-t px-4 py-2 bg-muted/10 flex items-center justify-between text-xs text-muted-foreground">
-            <span className="truncate max-w-[240px] font-medium">{file?.name}</span>
-            <span>{file?.size ? `${(file.size / 1024).toFixed(1)} KB` : ""}</span>
+            <span className="truncate max-w-[240px] font-medium">
+              {file?.name}
+            </span>
+            <span>
+              {file?.size ? `${(file.size / 1024).toFixed(1)} KB` : ""}
+            </span>
           </div>
         </Card>
 
@@ -913,7 +1034,8 @@ const ReviewPage = () => {
                 <CardTitle className="text-base">Digitized Data</CardTitle>
 
                 <CardDescription>
-                  Review and verify extracted information against the original document.
+                  Review and verify extracted information against the original
+                  document.
                 </CardDescription>
               </div>
 
@@ -955,10 +1077,12 @@ const ReviewPage = () => {
                     <ShieldAlert className="size-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                     <div>
                       <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-                        {unconfirmedKeys.length} Field(s) Require Registrar Verification
+                        {unconfirmedKeys.length} Field(s) Require Registrar
+                        Verification
                       </h4>
                       <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                        OCR confidence or historical form degradation requires manual review against the document preview on the left.
+                        OCR confidence or historical form degradation requires
+                        manual review against the document preview on the left.
                       </p>
                     </div>
                   </div>
@@ -996,7 +1120,8 @@ const ReviewPage = () => {
                   <strong className="font-semibold text-emerald-900 dark:text-emerald-200">
                     All Flagged Fields Verified:
                   </strong>{" "}
-                  All {verificationRequired.length} flagged fields have been confirmed or corrected by the registrar.
+                  All {verificationRequired.length} flagged fields have been
+                  confirmed or corrected by the registrar.
                 </div>
               </div>
             ) : null}
@@ -1006,7 +1131,12 @@ const ReviewPage = () => {
               <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-200">
                 <Sparkles className="size-4 shrink-0 text-amber-600" />
                 <span>
-                  <strong>Adaptive Restoration Recovered {restoredFields.length} field(s):</strong> Directional crease shadows and paper degradation were filtered using PreP-OCR median fusion and digital restoration.
+                  <strong>
+                    Adaptive Restoration Recovered {restoredFields.length}{" "}
+                    field(s):
+                  </strong>{" "}
+                  Directional crease shadows and paper degradation were filtered
+                  using PreP-OCR median fusion and digital restoration.
                 </span>
               </div>
             )}
@@ -1049,12 +1179,16 @@ const ReviewPage = () => {
             <section className="space-y-3" id="field-grades-subjects-table">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Grades</h3>
-                {verificationRequired.includes("subjects") && !confirmedFields["subjects"] && (
-                  <Badge variant="outline" className="border-amber-400 bg-amber-50 text-[10px] text-amber-800 font-semibold">
-                    <AlertTriangle className="mr-0.5 size-3 text-amber-600" />
-                    Subjects Table Needs Verification
-                  </Badge>
-                )}
+                {verificationRequired.includes("subjects") &&
+                  !confirmedFields["subjects"] && (
+                    <Badge
+                      variant="outline"
+                      className="border-amber-400 bg-amber-50 text-[10px] text-amber-800 font-semibold"
+                    >
+                      <AlertTriangle className="mr-0.5 size-3 text-amber-600" />
+                      Subjects Table Needs Verification
+                    </Badge>
+                  )}
               </div>
 
               {(digitizedData.grades ?? []).map((grade, gradeIndex) => (
@@ -1229,7 +1363,9 @@ const ReviewPage = () => {
               Unverified Fields Remaining
             </DialogTitle>
             <DialogDescription className="text-center text-sm text-muted-foreground pt-1">
-              There are still <strong>{unconfirmedKeys.length}</strong> field(s) with low OCR confidence or validation warnings that have not been confirmed against the original Form 137.
+              There are still <strong>{unconfirmedKeys.length}</strong> field(s)
+              with low OCR confidence or validation warnings that have not been
+              confirmed against the original Form 137.
             </DialogDescription>
           </DialogHeader>
 
@@ -1239,7 +1375,11 @@ const ReviewPage = () => {
             </p>
             <div className="flex flex-wrap gap-1.5">
               {unconfirmedKeys.map((key) => (
-                <Badge key={key} variant="outline" className="border-amber-300 bg-amber-50 text-amber-900 text-xs">
+                <Badge
+                  key={key}
+                  variant="outline"
+                  className="border-amber-300 bg-amber-50 text-amber-900 text-xs"
+                >
                   {FIELD_DEFINITIONS[key]?.label || key}
                 </Badge>
               ))}

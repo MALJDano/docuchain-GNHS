@@ -1,5 +1,18 @@
 # React + Vite
 
+## Public Homepage and Admin Routes
+
+- `/` is the public Docuchain homepage.
+- Staff routes live under `/admin`; `/admin` opens `/admin/home`, and staff sign-in is `/admin/login`.
+- Requestor routes remain under `/requestor`.
+- Active users with the `Admin` role can open **Landing Page** in the admin navigation at `/admin/landing-page`.
+
+The editor manages the page title, headline, introduction, logo and cover image URLs, image description, two CTA labels and links, one to six information sections, and footer text. **Save and publish** publishes immediately. Empty image URLs use the bundled school logo and campus photograph. Custom assets must already be hosted at an HTTP(S) URL or site-relative path; this editor does not upload files. CTA links accept HTTP(S) URLs and site-relative paths.
+
+`GET /api/landing` is public. `PUT /api/landing` uses the existing JWT authentication and verifies that the account is an active administrator in the database. Content is stored in the existing MongoDB database, in the `site_content` collection with `_id: "landing"`. No migration or seed is needed: the API returns default school content until the first save. Public content is refetched when the page opens or regains focus.
+
+Start the backend and frontend using the existing environment configuration. When changing frontend ports, add the new origin to the backend's CORS allowlist. Backend regression checks: run `.venv/bin/python -m unittest test_landing test_auth_login -v` from the backend directory. Frontend build: `npm run build`.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

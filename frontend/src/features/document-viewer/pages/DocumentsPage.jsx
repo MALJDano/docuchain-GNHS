@@ -21,12 +21,20 @@ import {
 } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Separator } from "@/shared/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/components/ui/dialog";
 
 const DocumentsPage = () => {
   const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
   const [academicYear, setAcademicYear] = useState("All");
+  const [selectedDocument, setSelectedDocument] = useState(null);
 
   // UI-only mock data
   const documents = [
@@ -129,7 +137,9 @@ const DocumentsPage = () => {
       .slice(0, 2);
 
   const handleView = (documentId) => {
-    navigate(`/documents/${documentId}`);
+    setSelectedDocument(
+      documents.find((document) => document.id === documentId),
+    );
   };
 
   const handleDownload = (documentId) => {
@@ -139,6 +149,33 @@ const DocumentsPage = () => {
 
   return (
     <div className="space-y-6">
+      <Dialog
+        open={!!selectedDocument}
+        onOpenChange={(open) => {
+          if (!open) setSelectedDocument(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Form 137 record</DialogTitle>
+            <DialogDescription>{selectedDocument?.id}</DialogDescription>
+          </DialogHeader>
+          {selectedDocument && (
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <dt>Learner</dt>
+              <dd>{selectedDocument.name}</dd>
+              <dt>LRN</dt>
+              <dd>{selectedDocument.lrn}</dd>
+              <dt>School</dt>
+              <dd>{selectedDocument.school}</dd>
+              <dt>School year</dt>
+              <dd>{selectedDocument.academicYear}</dd>
+              <dt>Digitized</dt>
+              <dd>{selectedDocument.digitizedAt}</dd>
+            </dl>
+          )}
+        </DialogContent>
+      </Dialog>
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
@@ -160,7 +197,7 @@ const DocumentsPage = () => {
           </p>
         </div>
 
-        <Button variant="outline" onClick={() => navigate("/requests")}>
+        <Button variant="outline" onClick={() => navigate("/admin/requests")}>
           <FileText className="mr-2 size-4" />
           View Requests
         </Button>

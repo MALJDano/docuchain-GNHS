@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { useState } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -9,6 +10,7 @@ import {
   ChevronRight,
   Menu,
   Cpu,
+  PanelsTopLeft,
 } from "lucide-react";
 
 import gulodLogo from "src/assets/images/gulodLogo.png";
@@ -21,82 +23,91 @@ import {
   SheetTrigger,
 } from "@/shared/components/ui/sheet";
 import { Button } from "@/shared/components/ui/button";
-import { useLogout } from "@/features/account-management/hooks/useAuth";
+import { useLogout, useMe } from "@/features/account-management/hooks/useAuth";
 
 const menus = [
   {
     name: "Dashboard",
-    link: "/home",
+    link: "/admin/home",
     icon: LayoutDashboard,
   },
   {
     name: "Accounts",
-    link: "/accounts",
+    link: "/admin/accounts",
     icon: Users,
   },
   {
     name: "Requests",
-    link: "/requests",
+    link: "/admin/requests",
     icon: ClipboardList,
   },
   {
     name: "Documents",
-    link: "/documents",
+    link: "/admin/documents",
     icon: FileText,
   },
   {
     name: "AI Model Lab",
-    link: "/model-lab",
+    link: "/admin/model-lab",
     icon: Cpu,
   },
   {
     name: "Profile",
-    link: "/profile",
+    link: "/admin/profile",
     icon: UserCircle,
+  },
+  {
+    name: "Landing Page",
+    link: "/admin/landing-page",
+    icon: PanelsTopLeft,
+    adminOnly: true,
   },
 ];
 
 const Navigation = ({ onNavigate }) => {
+  const { data: user } = useMe();
   return (
     <nav className="space-y-1 w-full">
-      {menus.map((menu) => {
-        const Icon = menu.icon;
+      {menus
+        .filter((menu) => !menu.adminOnly || user?.role === "Admin")
+        .map((menu) => {
+          const Icon = menu.icon;
 
-        return (
-          <NavLink
-            key={menu.link}
-            to={menu.link}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              `group flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200 w-full ${
-                isActive
-                  ? "bg-[#2f9f63] text-white shadow-sm"
-                  : "text-[#285c4b] hover:bg-[#e9f7e7] hover:text-[#006b5f]"
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon
-                  size={20}
-                  strokeWidth={isActive ? 2.5 : 2}
-                  className={
-                    isActive
-                      ? "text-white"
-                      : "text-[#4f8064] group-hover:text-[#006b5f]"
-                  }
-                />
+          return (
+            <NavLink
+              key={menu.link}
+              to={menu.link}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                `group flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200 w-full ${
+                  isActive
+                    ? "bg-[#2f9f63] text-white shadow-sm"
+                    : "text-[#285c4b] hover:bg-[#e9f7e7] hover:text-[#006b5f]"
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon
+                    size={20}
+                    strokeWidth={isActive ? 2.5 : 2}
+                    className={
+                      isActive
+                        ? "text-white"
+                        : "text-[#4f8064] group-hover:text-[#006b5f]"
+                    }
+                  />
 
-                <span className="font-semibold flex-1">{menu.name}</span>
+                  <span className="font-semibold flex-1">{menu.name}</span>
 
-                {isActive && (
-                  <ChevronRight size={17} className="text-white/80" />
-                )}
-              </>
-            )}
-          </NavLink>
-        );
-      })}
+                  {isActive && (
+                    <ChevronRight size={17} className="text-white/80" />
+                  )}
+                </>
+              )}
+            </NavLink>
+          );
+        })}
     </nav>
   );
 };
@@ -124,8 +135,9 @@ const SidebarContent = ({ onNavigate }) => {
 
         <Button
           onClick={() => {
-            logout();
-            navigate("/login");
+            logout(undefined, {
+              onSettled: () => navigate("/admin/login", { replace: true }),
+            });
           }}
           variant="ghost"
           className="group w-full flex items-center justify-start gap-3 px-3 py-3 rounded-lg text-[#285c4b] hover:bg-[#e9f7e7] hover:text-red-600 transition-all duration-200"
@@ -143,6 +155,7 @@ const SidebarContent = ({ onNavigate }) => {
 };
 
 const MasterLayout = () => {
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="h-screen overflow-hidden bg-[#f6f3ea]">
       {/* TOPBAR */}
@@ -150,7 +163,7 @@ const MasterLayout = () => {
         <div className="h-full px-4 md:px-6 flex items-center justify-between">
           {/* Logo */}
           <Link
-            to="/home"
+            to="/admin/home"
             className="flex items-center gap-3 min-w-0"
             aria-label="Go to home"
           >
@@ -168,16 +181,18 @@ const MasterLayout = () => {
           </Link>
 
           {/* MOBILE MENU */}
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="lg:hidden text-white hover:bg-white/10 hover:text-white"
-              >
-                <Menu size={24} />
-                <span className="sr-only">Open navigation menu</span>
-              </Button>
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="lg:hidden text-white hover:bg-white/10 hover:text-white"
+                />
+              }
+            >
+              <Menu size={24} />
+              <span className="sr-only">Open navigation menu</span>
             </SheetTrigger>
 
             <SheetContent
@@ -187,7 +202,7 @@ const MasterLayout = () => {
               <SheetHeader className="mb-5">
                 <SheetTitle className="flex items-center gap-3 text-[#285c4b]">
                   <Link
-                    to="/home"
+                    to="/admin/home"
                     className="flex items-center gap-3"
                     aria-label="Go to home"
                   >
@@ -206,7 +221,7 @@ const MasterLayout = () => {
                 </SheetTitle>
               </SheetHeader>
 
-              <SidebarContent />
+              <SidebarContent onNavigate={() => setMenuOpen(false)} />
             </SheetContent>
           </Sheet>
         </div>
