@@ -44,13 +44,16 @@ class Config:
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=30)
 
     JWT_COOKIE_SECURE = (
-        os.getenv("JWT_COOKIE_SECURE", "false").lower() == "true"
+        os.getenv(
+            "JWT_COOKIE_SECURE",
+            "true" if os.getenv("RENDER") else "false",
+        ).lower()
+        == "true"
     )
 
-    JWT_COOKIE_SAMESITE = (
-        os.getenv("JWT_COOKIE_SAMESITE", "None")
-        if JWT_COOKIE_SECURE
-        else "Lax"
+    JWT_COOKIE_SAMESITE = os.getenv(
+        "JWT_COOKIE_SAMESITE",
+        "None" if JWT_COOKIE_SECURE else "Lax",
     )
 
     JWT_COOKIE_CSRF_PROTECT = (
@@ -68,7 +71,7 @@ class Config:
         origin.strip()
         for origin in os.getenv(
             "CORS_ORIGINS",
-            "http://localhost:5173",
+            "http://localhost:5173,http://127.0.0.1:5173,https://docuchain-revamp.vercel.app",
         ).split(",")
         if origin.strip()
     ]
