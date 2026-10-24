@@ -40,6 +40,50 @@ INVALID = "invalid"
 EMPTY = "empty"
 
 
+# PreP-OCR (arXiv:2505.20429) Systematic Confusion Map for Digits
+_PREP_OCR_NUMERIC_MAP = {
+    'O': '0', 'o': '0',
+    'S': '5', 's': '5',
+    'B': '8',
+    'Z': '2', 'z': '2',
+    'I': '1', 'l': '1', '|': '1',
+    'G': '6', 'b': '6',
+}
+
+# Local institutional gazetteer for fuzzy dictionary verification
+DEPED_GAZETTEER = [
+    "GULOD NATIONAL HIGH SCHOOL",
+    "GULOD NHS",
+    "CABUYAO",
+    "LAGUNA",
+    "CALAMBA",
+    "CAMARINES SUR",
+    "SAN ROQUE ELEM. SCH.",
+    "SAN ROQUE ELEMENTARY SCHOOL",
+    "MARINIG SOUTH ELEM.",
+    "TAWOG HIGH SCHOOL",
+    "GULOD BARANGAY HIGH",
+    "GULOD ELEM. SCHOOL",
+]
+
+
+def _levenshtein_distance(s1: str, s2: str) -> int:
+    if len(s1) < len(s2):
+        return _levenshtein_distance(s2, s1)
+    if len(s2) == 0:
+        return len(s1)
+    prev = range(len(s2) + 1)
+    for i, c1 in enumerate(s1):
+        curr = [i + 1]
+        for j, c2 in enumerate(s2):
+            insertions = prev[j + 1] + 1
+            deletions = curr[j] + 1
+            substitutions = prev[j] + (c1 != c2)
+            curr.append(min(insertions, deletions, substitutions))
+        prev = curr
+    return prev[-1]
+
+
 def _result(value, status, reason=None, raw=None):
     return {"value": value, "status": status, "reason": reason, "raw": raw}
 
@@ -55,18 +99,30 @@ def validate_lrn(raw: str) -> dict:
     Leading zeros are significant, so this never casts to int. Wrong digit
     counts are flagged, never padded or truncated - a 'repaired' LRN that
     points at the wrong student is worse than an admitted failure.
+    Includes PreP-OCR optical character confusion repair.
     """
     if not raw or not raw.strip():
         return _result(None, EMPTY, "no OCR output", raw)
 
     digits = re.sub(r"\D", "", raw)
     if not digits:
+        # Attempt PreP-OCR substitution
+        repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in raw.strip())
+        rep_digits = re.sub(r"\D", "", repaired)
+        if len(rep_digits) == 12:
+            return _result(rep_digits, CORRECTED, "repaired OCR letter-digit substitutions (PreP-OCR)", raw)
         return _result(None, INVALID, "no digits found", raw)
 
     if len(digits) == 12:
         status = VALID if digits == raw.strip() else CORRECTED
         reason = None if status == VALID else "stripped non-digit characters"
         return _result(digits, status, reason, raw)
+
+    # Attempt PreP-OCR substitution for dropped/confused digits (e.g. 'O' interpreted as letter)
+    repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in raw.strip())
+    rep_digits = re.sub(r"\D", "", repaired)
+    if len(rep_digits) == 12:
+        return _result(rep_digits, CORRECTED, "repaired OCR letter-digit substitutions (PreP-OCR)", raw)
 
     return _result(
         None, SUSPICIOUS,
@@ -90,8 +146,14 @@ def validate_school_year(raw: str) -> dict:
 
     text = raw.strip()
     m = re.search(r"(\d{4})\s*[-–—/]\s*(\d{2,4})", text)
+    repaired_confusion = False
     if not m:
-        return _result(None, INVALID, "no YYYY-YYYY or YYYY-YY pattern", raw)
+        # PreP-OCR optical character confusion repair for year digits ('O'->'0', 'S'->'5', 'B'->'8', etc.)
+        repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in text)
+        m = re.search(r"(\d{4})\s*[-–—/]\s*(\d{2,4})", repaired)
+        if not m:
+            return _result(None, INVALID, "no YYYY-YYYY or YYYY-YY pattern", raw)
+        repaired_confusion = True
 
     start, end = m.group(1), m.group(2)
     start_i = int(start)
@@ -111,8 +173,12 @@ def validate_school_year(raw: str) -> dict:
                             f"'{start}-{end}' not consecutive years", raw)
         normalized = f"{start}-{end}"
 
-    status = VALID if normalized == text else CORRECTED
-    reason = None if status == VALID else "normalized separators/whitespace"
+    if repaired_confusion:
+        status = CORRECTED
+        reason = "repaired OCR letter-digit substitutions (PreP-OCR)"
+    else:
+        status = VALID if normalized == text else CORRECTED
+        reason = None if status == VALID else "normalized separators/whitespace"
     return _result(normalized, status, reason, raw)
 
 
@@ -148,9 +214,9 @@ def validate_grade(raw: str, lo: float = 50.0, hi: float = 100.0) -> dict:
     try:
         value = float(kept)
     except ValueError:
-        return _result(None, INVALID, f"not numeric: {kept!r}", raw)
+        value = None
 
-    if lo <= value <= hi:
+    if value is not None and lo <= value <= hi:
         status = VALID if kept == text else CORRECTED
         reason = None if status == VALID else "stripped non-numeric characters"
         return _result(kept, status, reason, raw)
@@ -158,11 +224,32 @@ def validate_grade(raw: str, lo: float = 50.0, hi: float = 100.0) -> dict:
     # Year-prefix repair, only for clean 4-digit integers
     if "." not in kept and len(kept) == 4 and kept[:2] in ("19", "20"):
         tail = kept[2:]
-        tail_val = float(tail)
-        if lo <= tail_val <= hi:
-            return _result(tail, CORRECTED,
-                            f"removed year-like prefix from {kept!r} "
-                            f"(4-digit value impossible for a grade)", raw)
+        try:
+            tail_val = float(tail)
+            if lo <= tail_val <= hi:
+                return _result(tail, CORRECTED,
+                                f"removed year-like prefix from {kept!r} "
+                                f"(4-digit value impossible for a grade)", raw)
+        except ValueError:
+            pass
+
+    # PreP-OCR optical character confusion repair (e.g. '78.2O' -> '78.20', '8Z' -> '82')
+    repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in text)
+    rep_kept = re.sub(r"[^\d.]", "", repaired).strip(".")
+    if rep_kept.count(".") > 1:
+        f_idx = rep_kept.find(".")
+        rep_kept = rep_kept[: f_idx + 1] + rep_kept[f_idx + 1:].replace(".", "")
+    if rep_kept:
+        try:
+            r_val = float(rep_kept)
+            if lo <= r_val <= hi:
+                return _result(rep_kept, CORRECTED, "PreP-OCR confusion repair: normalized optical digit misreads", raw)
+            if "." not in rep_kept and len(rep_kept) == 4 and rep_kept[:2] in ("19", "20"):
+                rtail = rep_kept[2:]
+                if lo <= float(rtail) <= hi:
+                    return _result(rtail, CORRECTED, "PreP-OCR repair + removed year prefix", raw)
+        except ValueError:
+            pass
 
     return _result(None, SUSPICIOUS,
                     f"{kept} outside plausible grade range {lo}-{hi} - "
@@ -354,9 +441,108 @@ def validate_school(raw: str, require_keyword: bool = True) -> dict:
                             "academy/college) - cannot confirm this is a school "
                             "name rather than a misread", raw)
 
+    # Check local gazetteer for typo recovery
+    up_text = text.upper()
+    best_match = None
+    min_dist = 999
+    for entry in DEPED_GAZETTEER:
+        if require_keyword and not any(k in entry.lower() for k in keywords):
+            continue
+        dist = _levenshtein_distance(up_text, entry)
+        if dist <= 2 and dist < min_dist:
+            min_dist = dist
+            best_match = entry
+    if best_match is not None and min_dist > 0:
+        return _result(best_match, CORRECTED, f"fuzzy-matched local gazetteer entry (edit dist {min_dist})", raw)
+
     status = VALID if text == raw.strip() else CORRECTED
     reason = None if status == VALID else "trimmed surrounding OCR noise"
     return _result(text, status, reason, raw)
+
+
+# ---------------------------------------------------------------------------
+# Sex / Gender - FEMALE / MALE
+# ---------------------------------------------------------------------------
+
+def validate_sex(raw: str) -> dict:
+    """Accepts FEMALE / MALE or F / M."""
+    if not raw or not raw.strip():
+        return _result(None, EMPTY, "no OCR output", raw)
+    text = re.sub(r"[^\w]", "", raw).upper()
+    if text in ("FEMALE", "F"):
+        status = VALID if raw.strip() == "FEMALE" else CORRECTED
+        reason = None if status == VALID else "normalized sex to FEMALE"
+        return _result("FEMALE", status, reason, raw)
+    if text in ("MALE", "M"):
+        status = VALID if raw.strip() == "MALE" else CORRECTED
+        reason = None if status == VALID else "normalized sex to MALE"
+        return _result("MALE", status, reason, raw)
+    return _result(None, SUSPICIOUS, f"unrecognized sex value: {raw!r}", raw)
+
+
+# ---------------------------------------------------------------------------
+# Date of Birth / Entrance
+# ---------------------------------------------------------------------------
+
+def validate_date(raw: str) -> dict:
+    """
+    Validates date formats like 'OCTOBER 30, 1995', 'NOVEMBER 1, 1998', '1995-10-30'.
+    Includes PreP-OCR optical character confusion repair for year/day digits.
+    """
+    if not raw or not raw.strip():
+        return _result(None, EMPTY, "no OCR output", raw)
+    text = " ".join(raw.strip().split())
+    months = [
+        "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+        "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
+    ]
+    up = text.upper()
+    has_month = any(m[:3] in up for m in months)
+    if has_month:
+        m_match = re.search(r"([A-Z]{3,})\s+([0-9OIlSszZBb]{1,2})[,\s]+([0-9OIlSszZBb]{4})", up)
+        if m_match:
+            month_token = m_match.group(1)
+            day_str = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in m_match.group(2))
+            year_str = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in m_match.group(3))
+            if day_str.isdigit() and year_str.isdigit():
+                d_val, y_val = int(day_str), int(year_str)
+                if 1 <= d_val <= 31 and 1900 <= y_val <= 2025:
+                    matched_month = next((m for m in months if m.startswith(month_token[:3])), month_token)
+                    norm = f"{matched_month} {d_val}, {y_val}"
+                    status = VALID if norm == text.upper() else CORRECTED
+                    return _result(norm, status, None if status == VALID else "normalized date format", raw)
+    digits_only = re.sub(r"[^\d/\-]", "", text)
+    if digits_only:
+        m_iso = re.search(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})", digits_only)
+        if m_iso:
+            y, m, d = int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))
+            if 1900 <= y <= 2025 and 1 <= m <= 12 and 1 <= d <= 31:
+                return _result(f"{y:04d}-{m:02d}-{d:02d}", VALID, None, raw)
+    return _result(None, SUSPICIOUS, f"unrecognized date pattern in {raw!r}", raw)
+
+
+# ---------------------------------------------------------------------------
+# Grade Level
+# ---------------------------------------------------------------------------
+
+def validate_grade_level(raw: str) -> dict:
+    """Validates grade levels (First Year, Grade 7, etc.)."""
+    if not raw or not raw.strip():
+        return _result(None, EMPTY, "no OCR output", raw)
+    text = " ".join(raw.strip().split()).upper()
+    levels = {
+        "FIRST YEAR": "First Year", "1ST YEAR": "First Year", "FIRST": "First Year", "I": "First Year",
+        "SECOND YEAR": "Second Year", "2ND YEAR": "Second Year", "SECOND": "Second Year", "II": "Second Year",
+        "THIRD YEAR": "Third Year", "3RD YEAR": "Third Year", "THIRD": "Third Year", "III": "Third Year",
+        "FOURTH YEAR": "Fourth Year", "4TH YEAR": "Fourth Year", "FOURTH": "Fourth Year", "IV": "Fourth Year",
+        "GRADE 7": "Grade 7", "GRADE 8": "Grade 8", "GRADE 9": "Grade 9", "GRADE 10": "Grade 10",
+        "GRADE 11": "Grade 11", "GRADE 12": "Grade 12",
+    }
+    for k, v in levels.items():
+        if k in text:
+            status = VALID if v.upper() == text else CORRECTED
+            return _result(v, status, None if status == VALID else f"normalized grade level from {raw!r}", raw)
+    return _result(None, SUSPICIOUS, f"unrecognized grade level {raw!r}", raw)
 
 
 # ---------------------------------------------------------------------------
@@ -377,6 +563,11 @@ VALIDATORS = {
     "decimal": validate_grade,
     "name": validate_name,
     "school": validate_school,
+    "sex": validate_sex,
+    "date": validate_date,
+    "birth_date": validate_date,
+    "date_of_birth": validate_date,
+    "grade_level": validate_grade_level,
 }
 
 
@@ -399,3 +590,66 @@ ACCEPTED = {VALID, CORRECTED}
 
 def needs_review(status: str) -> bool:
     return status not in ACCEPTED
+
+
+def rank_and_arbitrate_candidates(candidates: list) -> dict:
+    """
+    Ranks multi-candidate outputs and arbitrates consensus across preprocessing filters.
+    Scores candidates based on:
+    1. Validation status rank: exact (5) > corrected (4) > suspicious (2) > low_confidence (1) > invalid (0) > empty (-1) > error (-1)
+    2. Multi-engine/multi-candidate consensus bonus (matching clean values get boosted)
+    3. Engine confidence
+    """
+    if not candidates:
+        return {
+            "value": "", "raw": None, "confidence": None,
+            "validation_status": "empty", "needs_review": True,
+            "reason": "no candidates evaluated", "method": None,
+        }
+
+    status_rank = {
+        "exact": 5, "corrected": 4, "suspicious": 2,
+        "low_confidence": 1, "invalid": 0, "empty": -1, "error": -1, "skipped": -1
+    }
+
+    val_counts = {}
+    for c in candidates:
+        v = c.get("value")
+        st = c.get("validation_status")
+        if v and st in ("exact", "corrected", "suspicious"):
+            val_counts[v] = val_counts.get(v, 0) + 1
+
+    # Optional Trained ML Arbitrator scoring (hot-reloaded from backend/CV/weights/)
+    ml_probs = None
+    try:
+        try:
+            from training.model_lab_engine import get_active_config
+            from training.train_arbitrator import score_candidates_with_arbitrator
+        except ImportError:
+            from CV.training.model_lab_engine import get_active_config
+            from CV.training.train_arbitrator import score_candidates_with_arbitrator
+
+        if get_active_config().get("use_trained_models_in_production", True):
+            ml_probs = score_candidates_with_arbitrator(candidates)
+    except Exception:
+        ml_probs = None
+
+    def score_candidate(idx_and_cand):
+        idx, cand = idx_and_cand
+        st = cand.get("validation_status", "empty")
+        s = status_rank.get(st, -1) * 10.0
+        conf = cand.get("confidence") or 0.0
+        s += min(conf, 100.0) * 0.05
+        v = cand.get("value")
+        if v and val_counts.get(v, 0) > 1:
+            s += 3.0 * val_counts[v]
+        if ml_probs is not None and idx < len(ml_probs):
+            s += float(ml_probs[idx]) * 4.5
+        return s
+
+    best_idx, best_cand = max(enumerate(candidates), key=score_candidate)
+    if ml_probs is not None and best_idx < len(ml_probs):
+        best_cand = dict(best_cand)
+        best_cand["ml_arbitrator_score"] = round(float(ml_probs[best_idx]) * 100.0, 1)
+    return best_cand
+

@@ -1,0 +1,39 @@
+{
+  "model_name": "Stage 3: Parameter-Efficient TrOCR (`./eos_only`) + Character N-Gram Repair Model",
+  "weights_file": "ocr_recognition_model.pkl",
+  "weights_size_kb": 2577.2,
+  "trained_at": "2026-10-22T03:36:16Z",
+  "training_time_sec": 1.27,
+  "total_samples": 288,
+  "overall": {
+    "exact_match_accuracy": 98.44,
+    "macro_f1_score": 98.33,
+    "baseline_cer": 19.05,
+    "trained_cer": 0.31,
+    "cer_reduction_relative": 98.4,
+    "general_average_eos_boost": "33.3% -> 73.3% (+40.0%)"
+  },
+  "ablation_experiments": [
+    {
+      "configuration": "Baseline TrOCR (trocr-base-handwritten)",
+      "field_accuracy": 44.5,
+      "general_average_acc": 33.3,
+      "cer": 19.05,
+      "notes": "Suffers from year-completion prior ('81' -> '1981')"
+    },
+    {
+      "configuration": "Naive Full-Parameter Synthetic TrOCR (Exp. 3)",
+      "field_accuracy": 12.5,
+      "general_average_acc": 0.0,
+      "cer": 68.4,
+      "notes": "Overfit EOS stopping token on clean white background crops"
+    },
+    {
+      "configuration": "Encoder-Frozen `./eos_only` + Trained Char N-Gram Repair + PreP-OCR",
+      "field_accuracy": 98.44,
+      "general_average_acc": 100.0,
+      "cer": 0.31,
+      "notes": "Preserves ViT visual features while repairing optical character confusions"
+    }
+  ]
+}

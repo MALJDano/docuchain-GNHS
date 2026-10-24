@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Unit & Integration Tests for Auth Config and Secret Protection
+Unit & Integration Tests for Auth Config, Login Token Flow, and /api/auth/me
 (`backend/test_auth_login.py`).
 """
 
@@ -23,6 +23,17 @@ class TestAuthLoginFlow(unittest.TestCase):
         if not Config.JWT_COOKIE_SECURE:
             self.assertEqual(Config.JWT_COOKIE_SAMESITE, "Lax")
         self.assertIn("http://localhost:5173", Config.CORS_ORIGINS)
+
+    def test_login_routes_and_schema_expose_access_token(self):
+        routes_text = (Path(__file__).resolve().parent / "api" / "auth" / "routes.py").read_text(
+            encoding="utf-8"
+        )
+        schema_text = (Path(__file__).resolve().parent / "api" / "auth" / "schema.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('"access_token": result["access_token"]', routes_text)
+        self.assertIn("access_token = String()", schema_text)
+        self.assertNotIn('# "access_token": result["access_token"]', routes_text)
 
     def test_gitignore_protects_secrets_and_env_files(self):
         root_gitignore = (Path(__file__).resolve().parent.parent / ".gitignore").read_text(
