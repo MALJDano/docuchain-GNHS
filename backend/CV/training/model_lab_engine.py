@@ -25,7 +25,7 @@ import cv2
 import numpy as np
 
 try:
-    from training.generate_yolo_dataset import (
+    from CV.training.generate_yolo_dataset import (
         CV_DIR,
         DATASET_DIR,
         DETECTION_CLASSES,
@@ -33,33 +33,52 @@ try:
         WEIGHTS_DIR,
         generate_yolo_dataset,
     )
-    from training.train_arbitrator import (
+    from CV.training.train_arbitrator import (
         score_candidates_with_arbitrator,
         train_arbitrator_model,
     )
-    from training.train_ocr_corrector import train_recognition_model
-    from training.train_yolo_detector import (
+    from CV.training.train_ocr_corrector import train_recognition_model
+    from CV.training.train_yolo_detector import (
         predict_fields_with_detector,
         train_detector_model,
     )
 except ImportError:
-    from generate_yolo_dataset import (
-        CV_DIR,
-        DATASET_DIR,
-        DETECTION_CLASSES,
-        TEMPLATE_CONFIGS,
-        WEIGHTS_DIR,
-        generate_yolo_dataset,
-    )
-    from train_arbitrator import (
-        score_candidates_with_arbitrator,
-        train_arbitrator_model,
-    )
-    from train_ocr_corrector import train_recognition_model
-    from train_yolo_detector import (
-        predict_fields_with_detector,
-        train_detector_model,
-    )
+    try:
+        from training.generate_yolo_dataset import (
+            CV_DIR,
+            DATASET_DIR,
+            DETECTION_CLASSES,
+            TEMPLATE_CONFIGS,
+            WEIGHTS_DIR,
+            generate_yolo_dataset,
+        )
+        from training.train_arbitrator import (
+            score_candidates_with_arbitrator,
+            train_arbitrator_model,
+        )
+        from training.train_ocr_corrector import train_recognition_model
+        from training.train_yolo_detector import (
+            predict_fields_with_detector,
+            train_detector_model,
+        )
+    except ImportError:
+        from generate_yolo_dataset import (
+            CV_DIR,
+            DATASET_DIR,
+            DETECTION_CLASSES,
+            TEMPLATE_CONFIGS,
+            WEIGHTS_DIR,
+            generate_yolo_dataset,
+        )
+        from train_arbitrator import (
+            score_candidates_with_arbitrator,
+            train_arbitrator_model,
+        )
+        from train_ocr_corrector import train_recognition_model
+        from train_yolo_detector import (
+            predict_fields_with_detector,
+            train_detector_model,
+        )
 
 ACTIVE_CONFIG_PATH = WEIGHTS_DIR / "active_config.json"
 
