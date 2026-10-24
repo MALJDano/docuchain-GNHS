@@ -1,0 +1,128 @@
+{
+  "model_name": "Multi-Engine OCR Candidate Arbitrator (Random Forest Meta-Classifier)",
+  "weights_file": "ensemble_arbitrator.pkl",
+  "weights_size_kb": 297.8,
+  "trained_at": "2026-10-22T03:35:39Z",
+  "training_time_sec": 3.19,
+  "total_candidates_evaluated": 291,
+  "positive_candidates": 131,
+  "negative_candidates": 160,
+  "overall": {
+    "cv_accuracy": 99.66,
+    "precision": 99.24,
+    "recall": 100.0,
+    "f1_score": 99.62,
+    "roc_auc": 99.99
+  },
+  "folds": [
+    {
+      "fold": 1,
+      "accuracy": 100.0,
+      "f1_score": 100.0,
+      "roc_auc": 100.0,
+      "samples": 59
+    },
+    {
+      "fold": 2,
+      "accuracy": 100.0,
+      "f1_score": 100.0,
+      "roc_auc": 100.0,
+      "samples": 58
+    },
+    {
+      "fold": 3,
+      "accuracy": 100.0,
+      "f1_score": 100.0,
+      "roc_auc": 100.0,
+      "samples": 58
+    },
+    {
+      "fold": 4,
+      "accuracy": 100.0,
+      "f1_score": 100.0,
+      "roc_auc": 100.0,
+      "samples": 58
+    },
+    {
+      "fold": 5,
+      "accuracy": 98.28,
+      "f1_score": 98.11,
+      "roc_auc": 99.88,
+      "samples": 58
+    }
+  ],
+  "confusion_matrix": {
+    "labels": [
+      "Rejected Candidate (0)",
+      "Winning Candidate (1)"
+    ],
+    "matrix": [
+      [
+        159,
+        1
+      ],
+      [
+        0,
+        131
+      ]
+    ]
+  },
+  "feature_importances": [
+    {
+      "feature": "status_rank_norm",
+      "importance": 36.98
+    },
+    {
+      "feature": "raw_confidence_norm",
+      "importance": 20.22
+    },
+    {
+      "feature": "raw_to_clean_retention",
+      "importance": 14.35
+    },
+    {
+      "feature": "consensus_ratio",
+      "importance": 7.7
+    },
+    {
+      "feature": "is_easyocr_engine",
+      "importance": 7.56
+    },
+    {
+      "feature": "has_exact_or_corrected",
+      "importance": 4.34
+    },
+    {
+      "feature": "has_custom_checkpoint",
+      "importance": 1.83
+    },
+    {
+      "feature": "char_length_norm",
+      "importance": 1.75
+    },
+    {
+      "feature": "digit_ratio",
+      "importance": 1.57
+    },
+    {
+      "feature": "is_prep_ocr_restored",
+      "importance": 1.47
+    },
+    {
+      "feature": "punct_ratio",
+      "importance": 1.24
+    },
+    {
+      "feature": "is_tesseract_engine",
+      "importance": 0.63
+    },
+    {
+      "feature": "alpha_ratio",
+      "importance": 0.27
+    },
+    {
+      "feature": "is_trocr_engine",
+      "importance": 0.09
+    }
+  ]
+}
