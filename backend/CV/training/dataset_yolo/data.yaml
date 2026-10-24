@@ -1,0 +1,5 @@
+path: D:/DocuChain/backend/CV/training/dataset_yolo
+train: images/train
+val: images/val
+nc: 12
+names: ["student_name", "lrn", "school", "school_year", "general_average", "district", "division", "date_of_birth", "place_of_birth", "sex", "grade_level", "subjects"]

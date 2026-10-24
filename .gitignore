@@ -1,1 +1,20 @@
+# Environments & local secrets
+.env
+.env.*
+*.env
+env.txt
+backend/env.txt
+
+# Allow example environment templates
+!.env.example
+!*.env.example
+!backend/.env.example
+!frontend/.env.example
+
+# Python virtual environment & cache
 .venv
+__pycache__/
+*.pyc
+
+# Dataset images
+backend/CV/training/dataset_yolo/images/
