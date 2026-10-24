@@ -23,6 +23,8 @@ class TestAuthLoginFlow(unittest.TestCase):
         if not Config.JWT_COOKIE_SECURE:
             self.assertEqual(Config.JWT_COOKIE_SAMESITE, "Lax")
         self.assertIn("http://localhost:5173", Config.CORS_ORIGINS)
+        self.assertIn("http://127.0.0.1:5173", Config.CORS_ORIGINS)
+        self.assertIn("https://docuchain-revamp.vercel.app", Config.CORS_ORIGINS)
 
     def test_login_routes_and_schema_expose_access_token(self):
         routes_text = (Path(__file__).resolve().parent / "api" / "auth" / "routes.py").read_text(
@@ -45,6 +47,12 @@ class TestAuthLoginFlow(unittest.TestCase):
         for pattern in [".env", "env.txt"]:
             self.assertIn(pattern, root_gitignore)
             self.assertIn(pattern, backend_gitignore)
+
+    def test_frontend_api_client_defaults_to_production_render_backend(self):
+        client_js = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "shared" / "lib" / "axios" / "api.client.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("https://docuchain-backend-v2.onrender.com", client_js)
 
     def test_env_examples_contain_placeholders_and_no_real_secrets(self):
         backend_example = (Path(__file__).resolve().parent / ".env.example").read_text(
