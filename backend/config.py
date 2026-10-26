@@ -75,3 +75,14 @@ class Config:
         ).split(",")
         if origin.strip()
     ]
+
+    # Handwriting Recognition (TrOCR 1.3GB model):
+    # Free/starter cloud hosts like Render have only 512MB RAM and get OOM-killed (HTTP 502)
+    # when loading large transformer weights. Disable heavy TrOCR by default on Render.
+    ENABLE_HEAVY_HWR = (
+        os.getenv(
+            "ENABLE_HEAVY_HWR",
+            "false" if os.getenv("RENDER") else "true",
+        ).lower()
+        == "true"
+    )

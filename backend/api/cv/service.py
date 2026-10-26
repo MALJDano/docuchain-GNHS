@@ -72,6 +72,11 @@ def extract_form137(
     There is no need for output JSON files because the result is
     returned directly to the HTTP client.
     """
+    from config import Config
+
+    # Memory safeguard: disable heavy 1.3GB TrOCR on memory-constrained servers (Render 512MB RAM)
+    if enable_hwr and not getattr(Config, "ENABLE_HEAVY_HWR", True):
+        enable_hwr = False
 
     # ---------------------------------------------------------
     # Validate image

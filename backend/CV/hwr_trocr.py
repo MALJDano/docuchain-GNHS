@@ -154,6 +154,17 @@ def load_model(model_name: str = BASELINE_MODEL):
     to run_hwr() in a batch don't reload the model every time (that would be
     extremely slow). Several models can be cached at once - see _LOADED.
     """
+    is_render = bool(os.getenv("RENDER"))
+    heavy_enabled = os.getenv(
+        "ENABLE_HEAVY_HWR",
+        "false" if is_render else "true",
+    ).lower() == "true"
+    if not heavy_enabled:
+        raise RuntimeError(
+            f"Heavy TrOCR model '{model_name}' (~1.3GB) is disabled in memory-constrained environment (Render 512MB RAM). "
+            "Falling back to ensemble OCR."
+        )
+
     if model_name not in _LOADED:
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
         print(f"Loading {model_name} (first run of a HF model name downloads ~1.3GB, cached after)...")
