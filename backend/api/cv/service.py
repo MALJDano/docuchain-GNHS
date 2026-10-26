@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -58,7 +59,7 @@ def extract_form137(
     image,
     template: str,
     enable_hwr: bool = True,
-    hwr_model: str = "microsoft/trocr-base-handwritten",
+    hwr_model: str | None = None,
     psm: int = 6,
     reference_dir: Path | None = None,
     detail: bool = False,
@@ -74,9 +75,15 @@ def extract_form137(
     """
     from config import Config
 
-    # Memory safeguard: disable heavy 1.3GB TrOCR on memory-constrained servers (Render 512MB RAM)
-    if enable_hwr and not getattr(Config, "ENABLE_HEAVY_HWR", True):
+    if enable_hwr and not getattr(Config, "ENABLE_HWR", True):
         enable_hwr = False
+
+    if hwr_model is None:
+        hwr_model = getattr(
+            Config,
+            "HWR_MODEL",
+            "microsoft/trocr-small-handwritten" if os.getenv("RENDER") else "microsoft/trocr-base-handwritten",
+        )
 
     # ---------------------------------------------------------
     # Validate image

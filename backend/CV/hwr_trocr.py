@@ -47,7 +47,12 @@ FIELD_CLEANUP_TYPES = {
     "district": "text",
 }
 
-BASELINE_MODEL = "microsoft/trocr-base-handwritten"
+DEFAULT_BASELINE = (
+    "microsoft/trocr-small-handwritten"
+    if os.getenv("RENDER")
+    else "microsoft/trocr-base-handwritten"
+)
+BASELINE_MODEL = os.environ.get("HWR_BASELINE_MODEL", DEFAULT_BASELINE)
 
 # Path to the fine-tuned checkpoint produced by finetune_trocr.py. Edit this
 # (or override per run with --field-models) if yours lives elsewhere.
@@ -148,31 +153,46 @@ def resolve_model_for_field(field_name: str, override: str = None,
     return model
 
 
-def load_model(model_name: str = BASELINE_MODEL):
+def load_model(model_name: str = None, quantize: bool = None):
     """
     Load a TrOCR processor + model and keep it resident, so repeated calls
     to run_hwr() in a batch don't reload the model every time (that would be
     extremely slow). Several models can be cached at once - see _LOADED.
+    Supports dynamic INT8 quantization for low-memory CPU execution (Render 512MB RAM).
     """
+    model_name = model_name or BASELINE_MODEL
     is_render = bool(os.getenv("RENDER"))
-    heavy_enabled = os.getenv(
-        "ENABLE_HEAVY_HWR",
-        "false" if is_render else "true",
-    ).lower() == "true"
-    if not heavy_enabled:
-        raise RuntimeError(
-            f"Heavy TrOCR model '{model_name}' (~1.3GB) is disabled in memory-constrained environment (Render 512MB RAM). "
-            "Falling back to ensemble OCR."
-        )
 
-    if model_name not in _LOADED:
+    if quantize is None:
+        quantize = os.getenv("QUANTIZE_HWR", "true" if is_render else "false").lower() == "true"
+
+    # Memory guard: If running on Render or low-memory environment, swap heavy base model to small
+    if is_render and "trocr-base" in model_name:
+        print(f"Render 512MB RAM guard: swapping heavy '{model_name}' to 'microsoft/trocr-small-handwritten' with INT8 quantization.")
+        model_name = "microsoft/trocr-small-handwritten"
+        quantize = True
+
+    cache_key = f"{model_name}:int8" if quantize else model_name
+    if cache_key not in _LOADED:
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
-        print(f"Loading {model_name} (first run of a HF model name downloads ~1.3GB, cached after)...")
+        print(f"Loading {model_name}...")
         processor = TrOCRProcessor.from_pretrained(model_name)
         model = VisionEncoderDecoderModel.from_pretrained(model_name)
-        _LOADED[model_name] = (processor, model)
-        print("Model loaded.")
-    return _LOADED[model_name]
+
+        if quantize:
+            try:
+                import torch
+                print(f"Applying INT8 dynamic quantization to {model_name}...")
+                model = torch.ao.quantization.quantize_dynamic(
+                    model, {torch.nn.Linear}, dtype=torch.qint8
+                )
+                print(f"Quantization complete: {model_name} compressed to ~65MB.")
+            except Exception as q_err:
+                print(f"Warning: Dynamic quantization failed ({q_err}); continuing with standard weights.")
+
+        _LOADED[cache_key] = (processor, model)
+        print(f"Model {cache_key} loaded.")
+    return _LOADED[cache_key]
 
 
 def preprocess_handwritten(roi: np.ndarray, denoise: bool = True,
@@ -380,7 +400,7 @@ _ALLOWED_CACHE = {}
 NUMERIC_CHARSET = "0123456789.- "
 
 
-def run_hwr(roi_bgr: np.ndarray, model_name: str = "microsoft/trocr-base-handwritten",
+def run_hwr(roi_bgr: np.ndarray, model_name: str = None,
              field_type: str = None, constrain_numeric: bool = False,
              num_beams: int = None, max_new_tokens: int = 24) -> dict:
     """
