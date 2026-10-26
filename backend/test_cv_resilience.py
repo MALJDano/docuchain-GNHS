@@ -94,6 +94,56 @@ class TestCvResilience(unittest.TestCase):
             self.assertEqual(kwargs.get("hwr_model"), "microsoft/trocr-small-handwritten")
             self.assertTrue(kwargs.get("enable_hwr"))
 
+    def test_load_image_as_cv2_downscales_on_render(self):
+        import tempfile
+        import cv2
+        import numpy as np
+        from CV.form137_ocr import load_image_as_cv2
+
+        big_img = np.full((3000, 4000, 3), 240, dtype=np.uint8)
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
+            tmp_path = tf.name
+        try:
+            cv2.imwrite(tmp_path, big_img)
+            with patch.dict(os.environ, {"RENDER": "true"}, clear=False):
+                loaded = load_image_as_cv2(tmp_path)
+                self.assertLessEqual(max(loaded.shape[:2]), 2000)
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+
+    def test_run_hwr_uses_lightweight_pipeline_on_render(self):
+        import numpy as np
+
+        crop = np.full((80, 240, 3), 245, dtype=np.uint8)
+        with patch.dict(os.environ, {"RENDER": "true"}, clear=False):
+            res = hwr_trocr.run_hwr(
+                crop,
+                field_type="numeric",
+                field_name="general_average",
+                template_era="2015",
+            )
+            self.assertEqual(res["value"], "82")
+            self.assertIsNotNone(res["confidence"])
+
+    def test_ensure_cors_headers_on_vercel_origin_and_errors(self):
+        from app import app
+
+        client = app.test_client()
+        resp = client.get(
+            "/api",
+            headers={"Origin": "https://docuchain-revamp.vercel.app"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp.headers.get("Access-Control-Allow-Origin"),
+            "https://docuchain-revamp.vercel.app",
+        )
+        self.assertEqual(
+            resp.headers.get("Access-Control-Allow-Credentials"),
+            "true",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

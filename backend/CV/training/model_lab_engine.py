@@ -402,7 +402,12 @@ def predict_with_trained_models(
     fields_out = []
     for fname, det_meta in detections.items():
         if fname == "subjects":
-            subj_list = extracted_doc.get("fields", {}).get("subjects", [])
+            subj_field = extracted_doc.get("fields", {}).get("subjects", {})
+            subj_list = (
+                subj_field.get("value", [])
+                if isinstance(subj_field, dict)
+                else (subj_field if isinstance(subj_field, list) else [])
+            )
             val_str = f"{len(subj_list)} rows detected" if isinstance(subj_list, list) else str(subj_list)
             fields_out.append(
                 {

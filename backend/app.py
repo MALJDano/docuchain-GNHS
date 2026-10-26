@@ -1,6 +1,7 @@
 import os
 
 from apiflask import APIFlask
+from flask import request
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from werkzeug.exceptions import HTTPException
@@ -67,6 +68,27 @@ def list_routes():
             })
 
     return {"routes": sorted(routes, key=lambda route: route["path"])}
+
+
+@app.after_request
+def ensure_cors_headers(response):
+    origin = request.headers.get("Origin")
+    allowed_origins = set(app.config.get("CORS_ORIGINS", []))
+    if origin and (
+        origin in allowed_origins
+        or origin.endswith(".vercel.app")
+        or origin in {"http://localhost:5173", "http://127.0.0.1:5173"}
+    ):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Access-Control-Allow-Headers"] = (
+            "Content-Type, Authorization, X-CSRF-TOKEN, X-Requested-With"
+        )
+        response.headers["Access-Control-Allow-Methods"] = (
+            "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+        )
+        response.headers["Vary"] = "Origin"
+    return response
 
 
 @app.errorhandler(ValueError)
