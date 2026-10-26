@@ -75,3 +75,29 @@ class Config:
         ).split(",")
         if origin.strip()
     ]
+
+    # Handwriting Recognition (HWR) Configuration:
+    # On memory-constrained cloud hosts like Render (512MB RAM), use the lightweight
+    # 'microsoft/trocr-small-handwritten' model (~65MB quantized) with dynamic INT8 quantization.
+    ENABLE_HWR = (
+        os.getenv(
+            "ENABLE_HWR",
+            "true",
+        ).lower()
+        == "true"
+    )
+
+    HWR_MODEL = os.getenv(
+        "HWR_MODEL",
+        "microsoft/trocr-small-handwritten"
+        if os.getenv("RENDER")
+        else "microsoft/trocr-base-handwritten",
+    )
+
+    QUANTIZE_HWR = (
+        os.getenv(
+            "QUANTIZE_HWR",
+            "true" if os.getenv("RENDER") else "false",
+        ).lower()
+        == "true"
+    )
