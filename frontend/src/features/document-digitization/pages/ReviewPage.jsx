@@ -192,13 +192,28 @@ const ReviewPage = () => {
     setDigitizationStatus("loading");
 
     try {
-      const rawResult = await digitize({
-        detail: true,
-        enable_hwr: true,
-        image: file,
-        template: request?.template ?? "2015",
-        mode: currentMode,
-      });
+      let rawResult;
+      try {
+        rawResult = await digitize({
+          detail: true,
+          enable_hwr: true,
+          image: file,
+          template: request?.template ?? "2015",
+          mode: currentMode,
+        });
+      } catch (primaryErr) {
+        console.warn(
+          "Primary digitization attempt with HWR failed. Retrying with resilient OCR pipeline...",
+          primaryErr,
+        );
+        rawResult = await digitize({
+          detail: true,
+          enable_hwr: false,
+          image: file,
+          template: request?.template ?? "2015",
+          mode: currentMode,
+        });
+      }
 
       console.log("Digitization result:", rawResult);
 
