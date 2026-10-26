@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -58,7 +59,7 @@ def extract_form137(
     image,
     template: str,
     enable_hwr: bool = True,
-    hwr_model: str = "microsoft/trocr-base-handwritten",
+    hwr_model: str | None = None,
     psm: int = 6,
     reference_dir: Path | None = None,
     detail: bool = False,
@@ -72,6 +73,17 @@ def extract_form137(
     There is no need for output JSON files because the result is
     returned directly to the HTTP client.
     """
+    from config import Config
+
+    if enable_hwr and not getattr(Config, "ENABLE_HWR", True):
+        enable_hwr = False
+
+    if hwr_model is None:
+        hwr_model = getattr(
+            Config,
+            "HWR_MODEL",
+            "microsoft/trocr-small-handwritten" if os.getenv("RENDER") else "microsoft/trocr-base-handwritten",
+        )
 
     # ---------------------------------------------------------
     # Validate image
