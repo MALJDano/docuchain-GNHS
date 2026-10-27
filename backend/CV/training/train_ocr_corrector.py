@@ -236,6 +236,68 @@ def train_recognition_model(samples_per_entry: int = 24, seed: int = 42, progres
     return metrics_payload
 
 
+_CACHED_REC_BUNDLE = None
+_CACHED_REC_MTIME = None
+
+
+def repair_with_recognition_model(raw_text: str, field_type: str = None) -> dict:
+    """
+    Applies the trained Stage 3 Character N-Gram Recognition & Optical Post-Correction
+    model (`weights/ocr_recognition_model.pkl`) with hot-reload on file modification.
+    """
+    global _CACHED_REC_BUNDLE, _CACHED_REC_MTIME
+    if not raw_text or len(raw_text.strip()) < 2:
+        return {"value": raw_text or "", "repaired": False, "confidence": 0.0}
+
+    cleaned_in = raw_text.strip()
+    weights_path = WEIGHTS_DIR / "ocr_recognition_model.pkl"
+    if not weights_path.exists():
+        return {"value": cleaned_in, "repaired": False, "confidence": 0.0}
+
+    try:
+        mtime = weights_path.stat().st_mtime
+        if _CACHED_REC_BUNDLE is None or _CACHED_REC_MTIME != mtime:
+            with open(weights_path, "rb") as wf:
+                _CACHED_REC_BUNDLE = pickle.load(wf)
+                _CACHED_REC_MTIME = mtime
+
+        vectorizer = _CACHED_REC_BUNDLE["vectorizer"]
+        clf = _CACHED_REC_BUNDLE["classifier"]
+        canonical_targets = _CACHED_REC_BUNDLE["canonical_targets"]
+
+        type_map = {
+            "year": "school_year",
+            "school_year": "school_year",
+            "numeric": "grade" if len(cleaned_in) <= 6 else "lrn",
+            "grade": "grade",
+            "lrn": "lrn",
+            "text": "name",
+            "name": "name",
+            "school": "school",
+            "place": "place",
+            "date": "date",
+        }
+        mapped_type = type_map.get(field_type or "text", "name")
+        query = f"[{mapped_type}] {cleaned_in}"
+        vec = vectorizer.transform([query])
+        probs = clf.predict_proba(vec)[0]
+        best_idx = int(np.argmax(probs))
+        best_prob = float(probs[best_idx])
+        candidate = canonical_targets[best_idx]
+
+        # Only snap to canonical target when character error distance confirms optical similarity
+        cer = compute_cer(cleaned_in, candidate)
+        if best_prob >= 0.42 and cer <= 0.42:
+            return {
+                "value": candidate,
+                "repaired": candidate != cleaned_in,
+                "confidence": round(best_prob * 100.0, 1),
+            }
+        return {"value": cleaned_in, "repaired": False, "confidence": round(best_prob * 100.0, 1)}
+    except Exception:
+        return {"value": cleaned_in, "repaired": False, "confidence": 0.0}
+
+
 if __name__ == "__main__":
     res = train_recognition_model()
     print("Trained Recognition Model Summary:", json.dumps(res["overall"], indent=2))

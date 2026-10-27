@@ -384,12 +384,21 @@ const ModelLabPage = () => {
     setIsPredicting(true);
     setStatusBanner(null);
     try {
-      const formData = new FormData();
-      formData.append("image", playgroundFile);
-      formData.append("template", templateHint);
-      formData.append("enable_hwr", String(enableHwr));
-
-      const res = await api.post("/api/model-lab/predict", formData);
+      let res;
+      try {
+        const formData = new FormData();
+        formData.append("image", playgroundFile);
+        formData.append("template", templateHint);
+        formData.append("enable_hwr", String(enableHwr));
+        res = await api.post("/api/model-lab/predict", formData);
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const fallbackForm = new FormData();
+        fallbackForm.append("image", playgroundFile);
+        fallbackForm.append("template", templateHint);
+        fallbackForm.append("enable_hwr", "false");
+        res = await api.post("/api/model-lab/predict", fallbackForm);
+      }
       if (res?.data) {
         setPredictionResult(res.data);
       }
