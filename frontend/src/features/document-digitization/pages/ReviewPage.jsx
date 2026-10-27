@@ -203,9 +203,10 @@ const ReviewPage = () => {
         });
       } catch (primaryErr) {
         console.warn(
-          "Primary digitization attempt with HWR failed. Retrying with resilient OCR pipeline...",
+          "Primary digitization attempt with HWR failed. Waiting briefly and retrying with resilient OCR pipeline...",
           primaryErr,
         );
+        await new Promise((resolve) => setTimeout(resolve, 2000));
         rawResult = await digitize({
           detail: true,
           enable_hwr: false,
