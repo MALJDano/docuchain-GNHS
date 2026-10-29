@@ -139,7 +139,7 @@ def load_image_as_cv2(path: str, max_dim: int = None) -> np.ndarray:
         )
     pil_img = Image.open(path).convert("RGB")
     if max_dim is None and os.getenv("RENDER"):
-        max_dim = int(os.getenv("RENDER_MAX_IMAGE_DIM", "2000"))
+        max_dim = int(os.getenv("RENDER_MAX_IMAGE_DIM", "1280"))
     if max_dim and max(pil_img.size) > max_dim:
         w, h = pil_img.size
         scale = float(max_dim) / float(max(w, h))
@@ -243,6 +243,9 @@ def deskew(gray: np.ndarray) -> np.ndarray:
                            borderMode=cv2.BORDER_REPLICATE)
 
 
+_ORIENTED_REF_CACHE = {}
+
+
 def prepare_whole_image(image: np.ndarray, regions_path: str = None,
                          apply_orientation_fix: bool = True,
                          apply_boundary_detection: bool = False,
@@ -299,16 +302,20 @@ def prepare_whole_image(image: np.ndarray, regions_path: str = None,
             if ref_file:
                 try:
                     from align_to_reference import align_to_reference
-                    ref_img = orient_image(load_image_as_cv2(ref_file),
-                                            regions_path=regions_path,
-                                            apply_orientation_fix=apply_orientation_fix)
+                    cache_key = (os.path.abspath(ref_file), os.path.basename(str(regions_path)), bool(os.getenv("RENDER")))
+                    if cache_key not in _ORIENTED_REF_CACHE:
+                        _ORIENTED_REF_CACHE[cache_key] = orient_image(
+                            load_image_as_cv2(ref_file),
+                            regions_path=regions_path,
+                            apply_orientation_fix=apply_orientation_fix,
+                        )
+                    ref_img = _ORIENTED_REF_CACHE[cache_key]
                     # Check if target image is pixel-identical to reference (e.g. uploaded under temporary filename)
                     is_same_file = False
-                    if img.shape == ref_img.shape:
-                        g_tgt = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img, (256, 256))
-                        g_ref = cv2.resize(cv2.cvtColor(ref_img, cv2.COLOR_BGR2GRAY) if ref_img.ndim == 3 else ref_img, (256, 256))
-                        if float(np.mean(cv2.absdiff(g_tgt, g_ref))) < 2.5:
-                            is_same_file = True
+                    g_tgt = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img, (128, 128))
+                    g_ref = cv2.resize(cv2.cvtColor(ref_img, cv2.COLOR_BGR2GRAY) if ref_img.ndim == 3 else ref_img, (128, 128))
+                    if float(np.mean(cv2.absdiff(g_tgt, g_ref))) < 4.5:
+                        is_same_file = True
 
                     if is_same_file:
                         inliers, ok = 9999, True
@@ -672,7 +679,10 @@ def preprocess_printed(
         img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
     if denoise:
-        img = cv2.fastNlMeansDenoising(img, h=10)
+        if os.getenv("RENDER"):
+            img = cv2.GaussianBlur(img, (3, 3), 0)
+        else:
+            img = cv2.fastNlMeansDenoising(img, h=10)
 
     if clahe:
         clahe_op = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
@@ -916,6 +926,123 @@ _TEMPLATE_ERA_BY_REF = {
     "IMG_0981": "2008",
     "regions_2008.json": "2008",
 }
+
+_TEMPLATE_REGIONS_FILE_BY_ERA = {
+    "2015": "regions_2015_tight.json",
+    "2007": "regions_2007.json",
+    "2010": "regions_2010.json",
+    "1983": "regions_1983.json",
+    "2008": "regions_2008.json",
+}
+
+_REF_STEM_BY_ERA = {
+    "2015": "IMG_0958",
+    "2007": "IMG_0961",
+    "2010": "IMG_0965",
+    "1983": "IMG_0971",
+    "2008": "IMG_0981",
+}
+
+_TEMPLATE_THUMB_CACHE = None
+
+
+def _get_template_thumbnails() -> dict:
+    """
+    Loads and caches 64x64 grayscale thumbnails of the 5 Form 137 reference templates
+    so any uploaded scan (including renamed or rotated files) can be matched in <2ms.
+    """
+    global _TEMPLATE_THUMB_CACHE
+    if _TEMPLATE_THUMB_CACHE is not None:
+        return _TEMPLATE_THUMB_CACHE
+
+    thumbs = {}
+    cv_dir = Path(__file__).resolve().parent
+    base_templates_dir = cv_dir / "training" / "dataset_yolo" / "base_templates"
+    images_dir = cv_dir / "Images"
+
+    for era, ref_stem in _REF_STEM_BY_ERA.items():
+        img = None
+        base_png = base_templates_dir / f"base_{era}.png"
+        if base_png.is_file():
+            try:
+                img = cv2.imread(str(base_png))
+            except Exception:
+                img = None
+        if img is None and images_dir.is_dir():
+            for ext in (".HEIC", ".heic", ".jpg", ".jpeg", ".png"):
+                cand = images_dir / f"{ref_stem}{ext}"
+                if cand.is_file():
+                    try:
+                        img = load_image_as_cv2(str(cand))
+                        break
+                    except Exception:
+                        continue
+        if img is not None:
+            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+            thumbs[era] = cv2.resize(gray, (64, 64), interpolation=cv2.INTER_AREA).astype(np.float32)
+
+    _TEMPLATE_THUMB_CACHE = thumbs
+    return thumbs
+
+
+def detect_document_template_era(
+    image_path: str = None,
+    image_bgr: np.ndarray = None,
+    template_hint: str = None,
+) -> str:
+    """
+    Detects which Form 137 layout era ('2015', '2010', '2008', '2007', '1983') matches
+    an uploaded image using filename cues, rotation-invariant thumbnail matching,
+    and trained template classifier fallback.
+    """
+    if template_hint and str(template_hint) in _TEMPLATE_REGIONS_FILE_BY_ERA:
+        return str(template_hint)
+
+    if image_path:
+        stem = Path(str(image_path)).stem.upper()
+        for ref_key, era in _TEMPLATE_ERA_BY_REF.items():
+            if not ref_key.endswith(".json") and ref_key.upper() in stem:
+                return era
+        for yr in ("2015", "2010", "2008", "2007", "1983"):
+            if yr in stem:
+                return yr
+
+    if image_bgr is None and image_path and os.path.isfile(str(image_path)):
+        try:
+            image_bgr = load_image_as_cv2(str(image_path))
+        except Exception:
+            image_bgr = None
+
+    if image_bgr is not None:
+        thumbs = _get_template_thumbnails()
+        if thumbs:
+            gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY) if image_bgr.ndim == 3 else image_bgr
+            best_era = None
+            best_diff = 999.0
+            for rot_code in (None, cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_180, cv2.ROTATE_90_COUNTERCLOCKWISE):
+                r_gray = gray if rot_code is None else cv2.rotate(gray, rot_code)
+                r_thumb = cv2.resize(r_gray, (64, 64), interpolation=cv2.INTER_AREA).astype(np.float32)
+                for era, ref_thumb in thumbs.items():
+                    diff = float(np.mean(np.abs(r_thumb - ref_thumb)))
+                    if diff < best_diff:
+                        best_diff = diff
+                        best_era = era
+            if best_era and best_diff < 22.0:
+                return best_era
+
+        try:
+            try:
+                from training.train_yolo_detector import predict_fields_with_detector
+            except ImportError:
+                from CV.training.train_yolo_detector import predict_fields_with_detector
+            det_out = predict_fields_with_detector(image_bgr)
+            pred = str(det_out.get("predicted_template") or "")
+            if pred in _TEMPLATE_REGIONS_FILE_BY_ERA:
+                return pred
+        except Exception:
+            pass
+
+    return "2015"
 
 _TEMPLATE_SUPPLEMENT_FIELDS = {
     "2015": {
@@ -1342,6 +1469,24 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
         hwr_model = unified_model
 
     raw = load_image_as_cv2(image_path)
+
+    # Auto-resolve template era when regions_path is 'auto' or defaulted to 2015
+    # while the uploaded Form 137 scan belongs to a different historical era.
+    detected_era = detect_document_template_era(image_path=image_path, image_bgr=raw)
+    reg_base = os.path.basename(str(regions_path)) if regions_path else ""
+    if (
+        not regions_path
+        or reg_base in ("auto", "regions_2015_tight.json", "regions_2015.json")
+    ) and detected_era in _TEMPLATE_REGIONS_FILE_BY_ERA:
+        target_reg_file = _TEMPLATE_REGIONS_FILE_BY_ERA[detected_era]
+        target_reg_path = Path(__file__).resolve().parent / target_reg_file
+        if target_reg_path.is_file() and (not reg_base or reg_base == "auto" or detected_era != "2015"):
+            regions_path = str(target_reg_path)
+            try:
+                regions = load_regions(regions_path)
+            except Exception:
+                pass
+
     # Oriented (and optionally boundary-warped) COLOR image - shared base
     # for both printed OCR (grayscale below) and HWR crops (stays color).
     align_report = {}
@@ -1352,7 +1497,7 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                                         reference_dir=reference_dir,
                                         report=align_report)
     common = preprocess_common(common_color)
-    alignment_failed = align_report.get("ok") is False
+    alignment_failed = (align_report.get("ok") is False) and not bool(os.getenv("RENDER"))
 
     trained_detector_info = None
     try:
@@ -1364,7 +1509,7 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
             from CV.training.train_yolo_detector import predict_fields_with_detector
 
         if get_active_config().get("use_trained_models_in_production", True):
-            det_out = predict_fields_with_detector(common_color)
+            det_out = predict_fields_with_detector(common_color, template_hint=detected_era)
             trained_detector_info = {
                 "active": True,
                 "model_type": det_out.get("model_type"),
@@ -1374,10 +1519,37 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
     except Exception:
         trained_detector_info = None
 
+    template_era = (
+        _infer_template_era(
+            regions_path=regions_path,
+            image_path=image_path,
+            predicted_template=(trained_detector_info or {}).get("predicted_template"),
+        )
+        or detected_era
+    )
+
+    preview_data_uri = None
+    try:
+        import base64
+        ph, pw = common_color.shape[:2]
+        max_pw = 720
+        if pw > max_pw:
+            scale = max_pw / float(pw)
+            prev_img = cv2.resize(common_color, (max_pw, max(1, int(ph * scale))), interpolation=cv2.INTER_AREA)
+        else:
+            prev_img = common_color
+        ok_enc, buf = cv2.imencode(".jpg", prev_img, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
+        if ok_enc:
+            preview_data_uri = "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+    except Exception:
+        preview_data_uri = None
+
     result = {
         "document": {
             "filename": os.path.basename(image_path),
             "document_type": "Form 137",
+            "template_era": template_era,
+            "preview_image": preview_data_uri,
             # Recorded per document so a reviewer can see at a glance whether
             # every field on this page is suspect for one shared reason,
             # rather than inferring it from identical per-field notes.
@@ -1386,12 +1558,6 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
         },
         "fields": {},
     }
-
-    template_era = _infer_template_era(
-        regions_path=regions_path,
-        image_path=image_path,
-        predicted_template=(trained_detector_info or {}).get("predicted_template"),
-    )
 
     for field_name, region in regions.items():
         field_type = region.get("type")

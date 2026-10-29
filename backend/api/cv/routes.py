@@ -48,6 +48,7 @@ bp = APIBlueprint(
 
 # API template name -> actual regions configuration file
 TEMPLATE_REGIONS = {
+    "auto": "auto",
     "2015": "regions_2015_tight.json",
     "2007": "regions_2007.json",
     "2010": "regions_2010.json",
@@ -60,7 +61,7 @@ class Form137ExtractIn(Schema):
     image = File(required=True)
 
     template = String(
-        required=True,
+        load_default="auto",
         validate=validate.OneOf(list(TEMPLATE_REGIONS.keys())),
     )
 

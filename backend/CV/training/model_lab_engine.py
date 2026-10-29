@@ -361,15 +361,18 @@ def predict_with_trained_models(
     ensure_weights_initialized()
 
     try:
-        from form137_ocr import load_image_as_cv2, orient_image, process_image
+        from form137_ocr import detect_document_template_era, load_image_as_cv2, orient_image, process_image
     except ImportError:
-        from CV.form137_ocr import load_image_as_cv2, orient_image, process_image
+        from CV.form137_ocr import detect_document_template_era, load_image_as_cv2, orient_image, process_image
 
     raw_img = load_image_as_cv2(image_path)
 
-    # First run detector on raw/oriented image to infer template era if no hint provided
-    initial_det = predict_fields_with_detector(raw_img, template_hint=template_hint)
-    active_era = initial_det["active_template"]
+    # First detect template era robustly (handling rotated HEIC scans like IMG_0961 / IMG_0971)
+    active_era = detect_document_template_era(
+        image_path=image_path,
+        image_bgr=raw_img,
+        template_hint=template_hint,
+    )
 
     reg_cfg = TEMPLATE_CONFIGS.get(active_era, TEMPLATE_CONFIGS["2015"])
     regions_path = str(CV_DIR / reg_cfg["regions_file"])
@@ -396,6 +399,7 @@ def predict_with_trained_models(
         regions=ocr_regions,
         regions_path=regions_path,
         enable_hwr=enable_hwr,
+        reference_dir=str(CV_DIR / "Images"),
         auto_restore=True,
     )
 
