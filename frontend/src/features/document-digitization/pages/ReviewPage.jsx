@@ -161,6 +161,9 @@ const ReviewPage = () => {
   const [safeguardOpen, setSafeguardOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(100);
   const [highlightedFieldId, setHighlightedFieldId] = useState(null);
+  const [detectedTemplateEra, setDetectedTemplateEra] = useState(null);
+  const [backendPreviewUri, setBackendPreviewUri] = useState(null);
+  const [blobPreviewFailed, setBlobPreviewFailed] = useState(false);
 
   const previewUrl = useMemo(() => {
     if (!file) return null;
@@ -173,6 +176,7 @@ const ReviewPage = () => {
   }, [file]);
 
   useEffect(() => {
+    setBlobPreviewFailed(false);
     return () => {
       if (previewUrl) {
         URL.revokeObjectURL(previewUrl);
@@ -198,7 +202,7 @@ const ReviewPage = () => {
           detail: true,
           enable_hwr: true,
           image: file,
-          template: request?.template ?? "2015",
+          template: request?.template ?? "auto",
           mode: currentMode,
         });
       } catch (primaryErr) {
@@ -211,7 +215,7 @@ const ReviewPage = () => {
           detail: true,
           enable_hwr: false,
           image: file,
-          template: request?.template ?? "2015",
+          template: request?.template ?? "auto",
           mode: currentMode,
         });
       }
@@ -220,6 +224,14 @@ const ReviewPage = () => {
 
       if (!rawResult) {
         throw new Error("The digitization response was empty.");
+      }
+
+      const docInfo = rawResult.details?.document || {};
+      if (docInfo.template_era) {
+        setDetectedTemplateEra(docInfo.template_era);
+      }
+      if (docInfo.preview_image) {
+        setBackendPreviewUri(docInfo.preview_image);
       }
 
       setVerificationRequired(rawResult.verification_required || []);
@@ -965,7 +977,7 @@ const ReviewPage = () => {
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
                   <span>Original Form 137</span>
                   <Badge variant="outline" className="text-[10px] font-normal">
-                    Template {request?.template || "2015"}
+                    Template {detectedTemplateEra || request?.template || "Auto"}
                   </Badge>
                 </CardTitle>
                 <CardDescription className="text-xs">
@@ -1009,11 +1021,16 @@ const ReviewPage = () => {
           </CardHeader>
 
           <CardContent className="p-0 overflow-auto bg-muted/30 min-h-[460px] max-h-[calc(100vh-220px)] flex items-start justify-center">
-            {previewUrl ? (
+            {backendPreviewUri || (previewUrl && !blobPreviewFailed) ? (
               <div className="p-4 flex items-center justify-center w-full transition-transform duration-150 origin-top">
                 <img
-                  src={previewUrl}
+                  src={backendPreviewUri || previewUrl}
                   alt="Original Form 137"
+                  onError={() => {
+                    if (!backendPreviewUri) {
+                      setBlobPreviewFailed(true);
+                    }
+                  }}
                   style={{
                     transform: `scale(${zoomLevel / 100})`,
                     transformOrigin: "top center",

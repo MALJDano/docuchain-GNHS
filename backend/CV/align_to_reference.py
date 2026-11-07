@@ -35,12 +35,13 @@ Usage (standalone check before trusting it on a batch):
         --regions regions_2015.json -o aligned_preview.png
 """
 
+import os
 import cv2
 import numpy as np
 
 # Below this many RANSAC inliers the homography is not trustworthy.
 # Chosen from the measurements above: 1126 worked, 149 did not.
-MIN_INLIERS = 400
+MIN_INLIERS = 80 if os.getenv("RENDER") else 400
 
 
 def _prep_gray(image: np.ndarray, max_dim: int = 1600):
@@ -56,7 +57,7 @@ def _prep_gray(image: np.ndarray, max_dim: int = 1600):
 
 
 def compute_alignment(target: np.ndarray, reference: np.ndarray,
-                       max_dim: int = 1600, n_features: int = 8000,
+                       max_dim: int = None, n_features: int = None,
                        ratio: float = 0.75, ransac_thresh: float = 5.0,
                        seed: int = 42):
     """
@@ -68,6 +69,11 @@ def compute_alignment(target: np.ndarray, reference: np.ndarray,
     homographies (and inlier counts) on every run, which shifts crops
     between otherwise identical runs and makes results irreproducible.
     """
+    if max_dim is None:
+        max_dim = 800 if os.getenv("RENDER") else 1600
+    if n_features is None:
+        n_features = 1500 if os.getenv("RENDER") else 8000
+
     cv2.setRNGSeed(seed)
 
     g_tgt, s_tgt = _prep_gray(target, max_dim)

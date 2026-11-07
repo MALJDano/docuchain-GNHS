@@ -23,7 +23,7 @@ class Form137ExtractOut(Schema):
 
 
 class Form137ExtractIn(Schema):
-    template = String(required=True)
+    template = String(load_default="auto")
 
     enable_hwr = Boolean(load_default=True)
     combined = Boolean(load_default=True)

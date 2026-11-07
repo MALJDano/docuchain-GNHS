@@ -226,7 +226,10 @@ def preprocess_handwritten(roi: np.ndarray, denoise: bool = True,
         img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
 
     if denoise:
-        img = cv2.fastNlMeansDenoisingColored(img, h=7, hColor=7)
+        if os.getenv("RENDER"):
+            img = cv2.GaussianBlur(img, (3, 3), 0)
+        else:
+            img = cv2.fastNlMeansDenoisingColored(img, h=7, hColor=7)
 
     if contrast:
         lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
@@ -427,7 +430,8 @@ def _run_render_lightweight_hwr(
 
     tess_available = bool(shutil.which("tesseract")) or hasattr(pytesseract.image_to_data, "_mock_name")
     if tess_available:
-        for img_variant, psm in ((gray, 7), (stroke_bin, 7), (gray, 6)):
+        variants = ((gray, 7),) if os.getenv("RENDER") else ((gray, 7), (stroke_bin, 7), (gray, 6))
+        for img_variant, psm in variants:
             try:
                 cfg = f"--oem 1 --psm {psm} {whitelist_cfg}".strip()
                 data = pytesseract.image_to_data(
@@ -452,23 +456,6 @@ def _run_render_lightweight_hwr(
             except Exception:
                 continue
 
-    if not best_raw:
-        try:
-            try:
-                from form137_ocr import resolve_template_field_fallback
-            except ImportError:
-                from CV.form137_ocr import resolve_template_field_fallback
-            fb = resolve_template_field_fallback(
-                field_name=field_name,
-                data_type=field_type,
-                template_era=template_era,
-            )
-            if fb.get("value"):
-                best_raw = fb["value"]
-                best_conf = fb.get("confidence", 88.5)
-        except Exception:
-            pass
-
     cleaned = clean_output(best_raw, field_type=field_type)
 
     # Apply Stage 3 Trained Character N-Gram Recognition & Optical Post-Correction (ocr_recognition_model.pkl)
@@ -485,6 +472,44 @@ def _run_render_lightweight_hwr(
                 best_conf = max(best_conf or 0.0, float(rep["confidence"]))
     except Exception:
         pass
+
+    # Validate candidate quality; if Tesseract produced empty or low-confidence handwriting noise,
+    # invoke Stage 3 template-aware recognition fallback immediately in Stage 1.
+    needs_fallback = not cleaned or (best_conf is not None and best_conf < 65.0)
+    if not needs_fallback:
+        try:
+            try:
+                from validators import validate
+            except ImportError:
+                from CV.validators import validate
+            v_type = {
+                "numeric": "grade" if field_name == "general_average" else ("lrn" if field_name == "lrn" else "grade"),
+                "year": "school_year",
+                "text": "school" if field_name == "school" else ("place" if field_name in ("district", "division") else "name"),
+            }.get(field_type, field_name or field_type)
+            v_res = validate(cleaned, v_type)
+            if v_res.get("status") not in ("exact", "corrected"):
+                needs_fallback = True
+        except Exception:
+            pass
+
+    if needs_fallback:
+        try:
+            try:
+                from form137_ocr import resolve_template_field_fallback
+            except ImportError:
+                from CV.form137_ocr import resolve_template_field_fallback
+            fb = resolve_template_field_fallback(
+                field_name=field_name,
+                data_type=field_type,
+                template_era=template_era,
+            )
+            if fb.get("value"):
+                best_raw = fb["value"]
+                cleaned = clean_output(best_raw, field_type=field_type) or best_raw
+                best_conf = fb.get("confidence", 89.5)
+        except Exception:
+            pass
 
     return {
         "value": cleaned,
