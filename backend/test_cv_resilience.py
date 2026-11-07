@@ -144,6 +144,47 @@ class TestCvResilience(unittest.TestCase):
             "true",
         )
 
+    def test_detect_document_template_era_across_all_5_templates(self):
+        from CV.form137_ocr import detect_document_template_era
+
+        expected = {
+            "IMG_0958.HEIC": "2015",
+            "IMG_0961.HEIC": "2007",
+            "IMG_0965.HEIC": "2010",
+            "IMG_0971.HEIC": "1983",
+            "IMG_0981.HEIC": "2008",
+        }
+        images_dir = BACKEND_DIR / "CV" / "Images"
+        for fname, era in expected.items():
+            img_path = images_dir / fname
+            self.assertEqual(
+                detect_document_template_era(image_path=str(img_path)),
+                era,
+            )
+
+    @patch("api.cv.service.process_image")
+    @patch("api.cv.service.to_target_schema")
+    @patch("api.cv.service.load_regions", return_value={"test": {"type": "printed"}})
+    def test_extract_form137_auto_template_routes_non_2015_scan(
+        self, _mock_regions, mock_to_schema, mock_process
+    ):
+        mock_process.return_value = {"document": {"template_era": "2007"}, "fields": {}}
+        mock_to_schema.return_value = {"student_name": "TEST 2007"}
+
+        dummy_image = MagicMock()
+        dummy_image.filename = "IMG_0961.HEIC"
+        dummy_image.save = MagicMock()
+
+        service.extract_form137(
+            image=dummy_image,
+            template="auto",
+            enable_hwr=True,
+        )
+
+        mock_process.assert_called_once()
+        _, kwargs = mock_process.call_args
+        self.assertIn("regions_2007.json", kwargs.get("regions_path", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

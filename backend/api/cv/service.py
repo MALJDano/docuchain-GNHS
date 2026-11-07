@@ -6,6 +6,8 @@ from apiflask import HTTPError
 
 from CV.form137_ocr import (
     HEIC_SUPPORTED,
+    _TEMPLATE_REGIONS_FILE_BY_ERA,
+    detect_document_template_era,
     find_images,
     load_regions,
     process_image,
@@ -35,6 +37,7 @@ REFERENCE_DIR = CV_DIR / "Images"
 # Only allow templates that the API explicitly supports.
 # This prevents a client from supplying an arbitrary filesystem path.
 ALLOWED_TEMPLATES = {
+    "auto",
     "regions_2015_tight.json",
     "regions_2007.json",
     "regions_2010.json",
@@ -137,13 +140,15 @@ def extract_form137(
             message=f"Unknown Form 137 template: {template}",
         )
 
-    regions_path = REGIONS_DIR / template
+    regions_path = None
+    if template != "auto":
+        regions_path = REGIONS_DIR / template
 
-    if not regions_path.is_file():
-        raise HTTPError(
-            500,
-            message=f"Configured template does not exist: {template}",
-        )
+        if not regions_path.is_file():
+            raise HTTPError(
+                500,
+                message=f"Configured template does not exist: {template}",
+            )
 
     # ---------------------------------------------------------
     # Reference directory
@@ -179,6 +184,19 @@ def extract_form137(
                 message="Could not save the uploaded image.",
                 detail=str(exc),
             )
+
+        # -----------------------------------------------------
+        # Auto-resolve template when 'auto' or defaulted to 2015
+        # -----------------------------------------------------
+
+        if template in ("auto", "regions_2015_tight.json"):
+            detected_era = detect_document_template_era(image_path=str(image_path))
+            resolved_file = _TEMPLATE_REGIONS_FILE_BY_ERA.get(
+                detected_era, "regions_2015_tight.json"
+            )
+            candidate_path = REGIONS_DIR / resolved_file
+            if candidate_path.is_file():
+                regions_path = candidate_path
 
         # -----------------------------------------------------
         # Load regions
