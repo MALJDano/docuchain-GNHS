@@ -377,7 +377,9 @@ def cmd_train(args):
     model.generation_config.max_length = 32
     model.generation_config.num_beams = 1
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = ("cuda" if torch.cuda.is_available()
+              else "mps" if torch.backends.mps.is_available()
+              else "cpu")
     candidate_dir = os.path.join(args.store, f"round_{round_no:03d}")
     print(f"Training on {device}, {args.epochs} epoch(s) -> {candidate_dir}")
 
