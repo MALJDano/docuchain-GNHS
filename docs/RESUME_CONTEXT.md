@@ -385,3 +385,40 @@ record.academic_blocks[]  {block_id, period_count (0/2/3/4/6), grade_level ("Cla
   - a seed Admin (no script);
   - confirmation of the fork and its deploy links.
 - **NEXT:** approval to set up an isolated Mongo, then integration tests + browser smoke test. H4 is still pending the image-storage decision.
+
+## Local isolated integration testing (2026-12-01) - DONE, awaiting review
+- Report: `docs/LOCAL_INTEGRATION_TEST_REPORT.md`.
+- **Configuration:**
+  - The Atlas `.env` was moved by the user to `backend/.env.atlas.disabled` (git-ignored; never read).
+  - New development-only `backend/.env` (git-ignored): local Mongo, generated JWT/receipt secrets, local CORS, external OCR off, HWR off, HF offline.
+  - `mongodb.py` now fails closed: outside production (`RENDER` / `DOCUCHAIN_ENV=production`), any non-local or SRV `MONGO_URI` is refused at import. New `backend/test_mongo_target_guard.py` (4).
+- **Infrastructure:** container `docuchain-dev-mongo` (`mongo:7`, `127.0.0.1:27017`). Synthetic accounts `*@docuchain.test`; passwords in the scratchpad `devtest/dev_accounts.json`.
+- **Results:**
+  - Mongo integration: **5/5 passed** (first live run).
+  - Regression: 239 passed, 2 failed. Both are environment-dependent (default-CORS / HWR assertions) and pass (15/15) with default values.
+  - Frontend: 22/22; build ok.
+  - API smoke: **36/37**. The failure is a real finding: `app.py` `ensure_cors_headers` allows any `*.vercel.app` origin with credentials (pre-existing; NOT changed).
+  - Backend network connections: only 127.0.0.1.
+- **NOT done:** in-browser testing (no browser automation). A manual checklist is in report §6.
+- **NEXT:** the user's manual browser check; a decision on the CORS wildcard fix; H4 is still pending the image-storage decision.
+
+## Hardening stage (2026-12-01) - DONE, awaiting review
+- Report: `docs/HARDENING_REPORT.md`.
+- **CORS:**
+  - `app.ensure_cors_headers` is exact-match only (the `.vercel.app` suffix rule and the hard-coded localhost pair were removed);
+  - `config.parse_cors_origins` accepts only exact origins (wildcard/regex entries would otherwise become flask-cors prefix regexes) and records rejects;
+  - flask-cors `always_send: False`;
+  - `backend/test_cors_policy.py` (10, real responses in a child process); live curl confirms.
+- **Environment-independent tests:** THREE tests fixed (test_auth_login config, test_cv_resilience HWR, test_cv_resilience CORS, the last of which only passed because of the wildcard).
+- **Bootstrap:** `backend/bootstrap_admin.py`:
+  - local CLI; refuses production, non-local Mongo, or an existing Admin;
+  - password via hidden prompt or stdin only;
+  - uses `api.users.service.create_user`;
+  - writes an event to the NEW `security_events` collection;
+  - `backend/test_bootstrap_admin.py` (7).
+- **Results:**
+  - full suite 259 passed / 0 failed / 0 skipped with `.env` PRESENT and with `.env` ABSENT;
+  - frontend 22/22;
+  - Mongo still local.
+- **DEPLOY RISK:** production `CORS_ORIGINS` must list the production frontend exactly; Vercel previews are no longer trusted.
+- **NEXT:** the user's manual browser check; deployment review of `CORS_ORIGINS`; H4 still pending the image-storage decision.

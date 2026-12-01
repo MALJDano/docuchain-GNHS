@@ -84,7 +84,9 @@ class TestCvResilience(unittest.TestCase):
 
         # HWR_MODEL is the DEFAULT model: it must reach process_image as the
         # default, not as an override that would disable per-field routing.
+        # ENABLE_HWR is pinned explicitly so the result does not depend on .env.
         with patch.object(Config, "HWR_MODEL", "microsoft/trocr-small-handwritten"), \
+                patch.object(Config, "ENABLE_HWR", True), \
                 patch.object(Config, "HWR_MODEL_OVERRIDE", None):
             service.extract_form137(
                 image=dummy_image,
@@ -98,9 +100,17 @@ class TestCvResilience(unittest.TestCase):
             self.assertEqual(kwargs.get("hwr_default_model"), "microsoft/trocr-small-handwritten")
             self.assertTrue(kwargs.get("enable_hwr"))
 
+        # ENABLE_HWR=false (deployment switch) wins over the request's enable_hwr=True.
+        mock_process.reset_mock()
+        with patch.object(Config, "ENABLE_HWR", False), patch.object(Config, "HWR_MODEL_OVERRIDE", None):
+            service.extract_form137(image=dummy_image, template="regions_2015_tight.json", enable_hwr=True)
+            _, kwargs = mock_process.call_args
+            self.assertFalse(kwargs.get("enable_hwr"))
+
         # An explicit HWR_MODEL_OVERRIDE is an intentional override.
         mock_process.reset_mock()
         with patch.object(Config, "HWR_MODEL", "microsoft/trocr-small-handwritten"), \
+                patch.object(Config, "ENABLE_HWR", True), \
                 patch.object(Config, "HWR_MODEL_OVERRIDE", "some/override-model"):
             service.extract_form137(image=dummy_image, template="regions_2015_tight.json",
                                     enable_hwr=True)
@@ -148,22 +158,18 @@ class TestCvResilience(unittest.TestCase):
         self.assertIn(res["engine_status"], ("ran", "unavailable"))
 
     def test_ensure_cors_headers_on_vercel_origin_and_errors(self):
-        from app import app
+        # The configured production frontend gets credentialed CORS headers on
+        # normal and error responses; an unlisted Vercel origin does not. The
+        # allowlist is set explicitly (child process) so .env does not matter.
+        from test_cors_policy import probe
 
-        client = app.test_client()
-        resp = client.get(
-            "/api",
-            headers={"Origin": "https://docuchain-revamp.vercel.app"},
-        )
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(
-            resp.headers.get("Access-Control-Allow-Origin"),
-            "https://docuchain-revamp.vercel.app",
-        )
-        self.assertEqual(
-            resp.headers.get("Access-Control-Allow-Credentials"),
-            "true",
-        )
+        prod = "https://docuchain-revamp.vercel.app"
+        res = probe(prod, [["GET", "/api", prod], ["GET", "/api/does-not-exist", prod],
+                           ["GET", "/api", "https://other.vercel.app"]])
+        ok, err, other = res["probes"]
+        self.assertEqual((ok["status"], ok["acao"], ok["acac"]), (200, prod, "true"))
+        self.assertEqual((err["status"], err["acao"], err["acac"]), (404, prod, "true"))
+        self.assertIsNone(other["acao"])
 
     def test_detect_document_template_era_uses_pixels_not_filenames(self):
         """

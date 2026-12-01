@@ -31,8 +31,9 @@ CORS(
     app,
     resources={
         r"/api/*": {
-            "origins": app.config["CORS_ORIGINS"],
+            "origins": app.config["CORS_ORIGINS"],   # exact origins only (config.parse_cors_origins)
             "supports_credentials": True,
+            "always_send": False,                    # no CORS headers without an Origin header
         }
     },
 )
@@ -78,13 +79,13 @@ def list_routes():
 
 @app.after_request
 def ensure_cors_headers(response):
+    # Exact allowlist only (CORS_ORIGINS, validated in config.parse_cors_origins).
+    # Credentials are allowed only for those origins. No suffix or pattern rules
+    # (previously every origin under the Vercel hosting domain was trusted with
+    # credentials).
     origin = request.headers.get("Origin")
     allowed_origins = set(app.config.get("CORS_ORIGINS", []))
-    if origin and (
-        origin in allowed_origins
-        or origin.endswith(".vercel.app")
-        or origin in {"http://localhost:5173", "http://127.0.0.1:5173"}
-    ):
+    if origin and origin.lower() in allowed_origins:
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
         response.headers["Access-Control-Allow-Headers"] = (

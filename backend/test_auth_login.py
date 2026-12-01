@@ -16,15 +16,28 @@ from config import Config
 
 class TestAuthLoginFlow(unittest.TestCase):
     def test_config_loads_env_and_sets_safe_cookie_defaults(self):
+        # Environment-independent: checks the EFFECTIVE configuration against
+        # whatever source supplied it (.env, process env or defaults).
+        from config import DEFAULT_CORS_ORIGINS, parse_cors_origins
         self.assertTrue(len(Config.MONGO_URI) > 10)
         self.assertTrue(len(Config.JWT_SECRET_KEY) > 10)
         self.assertIn("headers", Config.JWT_TOKEN_LOCATION)
         self.assertIn("cookies", Config.JWT_TOKEN_LOCATION)
         if not Config.JWT_COOKIE_SECURE:
             self.assertEqual(Config.JWT_COOKIE_SAMESITE, "Lax")
-        self.assertIn("http://localhost:5173", Config.CORS_ORIGINS)
-        self.assertIn("http://127.0.0.1:5173", Config.CORS_ORIGINS)
-        self.assertIn("https://docuchain-revamp.vercel.app", Config.CORS_ORIGINS)
+        expected, _ = parse_cors_origins(os.environ.get("CORS_ORIGINS", DEFAULT_CORS_ORIGINS))
+        self.assertEqual(Config.CORS_ORIGINS, expected)
+        for o in Config.CORS_ORIGINS:
+            self.assertRegex(o, r"^https?://[^*?$^\\[\]()/]+$", "exact origins only")
+
+    def test_production_default_cors_origins(self):
+        # Production defaults, tested explicitly (not through the local .env)
+        from config import DEFAULT_CORS_ORIGINS, parse_cors_origins
+        allowed, rejected = parse_cors_origins(DEFAULT_CORS_ORIGINS)
+        self.assertEqual(rejected, [])
+        self.assertIn("http://localhost:5173", allowed)
+        self.assertIn("http://127.0.0.1:5173", allowed)
+        self.assertIn("https://docuchain-revamp.vercel.app", allowed)
 
     def test_login_routes_and_schema_expose_access_token(self):
         routes_text = (Path(__file__).resolve().parent / "api" / "auth" / "routes.py").read_text(

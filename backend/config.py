@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -22,6 +23,34 @@ def _load_env_file(filepath: Path) -> None:
 # Load .env first (standard convention), fall back to local uncommitted env.txt if present
 _load_env_file(_BACKEND_DIR / ".env")
 _load_env_file(_BACKEND_DIR / "env.txt")
+
+
+# Production default allowlist (used when CORS_ORIGINS is not set).
+DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,https://docuchain-revamp.vercel.app"
+
+# An origin is exactly scheme://host[:port] - no path, no wildcard, no pattern.
+# flask-cors treats entries containing any of * \ ] ? $ ^ [ ( ) as regular
+# expressions (prefix match) and "*" as "every origin"; such entries are
+# rejected here so the allowlist is always exact.
+_ORIGIN_RE = re.compile(r"^https?://(?:\[[0-9a-f:]+\]|[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::\d{1,5})?$")
+
+
+def parse_cors_origins(raw: str):
+    """Returns (allowed, rejected). Allowed origins are normalized (lower case, no trailing slash)."""
+    allowed, rejected = [], []
+    for item in (raw or "").split(","):
+        o = item.strip()
+        if not o:
+            continue
+        norm = o.rstrip("/").lower()
+        if _ORIGIN_RE.match(norm):
+            if norm not in allowed:
+                allowed.append(norm)
+        else:
+            rejected.append(o)
+    if rejected:
+        print(f"WARNING: CORS_ORIGINS entries ignored (only exact scheme://host[:port] origins are allowed): {rejected}")
+    return allowed, rejected
 
 
 class Config:
@@ -87,14 +116,10 @@ class Config:
     API_VERSION = "v1"
     OPENAPI_VERSION = "3.1.0"
 
-    CORS_ORIGINS = [
-        origin.strip()
-        for origin in os.getenv(
-            "CORS_ORIGINS",
-            "http://localhost:5173,http://127.0.0.1:5173,https://docuchain-revamp.vercel.app",
-        ).split(",")
-        if origin.strip()
-    ]
+    # Exact-match allowlist for credentialed cross-origin requests (see
+    # parse_cors_origins). Wildcards / patterns are never accepted.
+    CORS_ORIGINS, CORS_REJECTED_ORIGINS = parse_cors_origins(
+        os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS))
 
     # Handwriting Recognition (HWR) Configuration:
     # On memory-constrained cloud hosts like Render (512MB RAM), use the lightweight
