@@ -80,13 +80,18 @@ FINETUNED_MODEL = os.environ.get("FORM137_FINETUNED_MODEL", "./eos_only")
 # RE-MEASURE THIS after any retraining. These assignments are evidence from
 # one small evaluation, not permanent facts; a model trained on real crops
 # would very likely win more fields.
+#
+# DEFAULT_ROUTE (None) means "use the default model" - the deployment's
+# configured HWR_MODEL when the caller passes one as default_model, otherwise
+# BASELINE_MODEL. Only genuine per-field choices name a checkpoint here.
+DEFAULT_ROUTE = None
 FIELD_MODELS = {
     "general_average": FINETUNED_MODEL,
-    "lrn": BASELINE_MODEL,
-    "school_year": BASELINE_MODEL,
-    "student_name": BASELINE_MODEL,
-    "division": BASELINE_MODEL,
-    "district": BASELINE_MODEL,
+    "lrn": DEFAULT_ROUTE,
+    "school_year": DEFAULT_ROUTE,
+    "student_name": DEFAULT_ROUTE,
+    "division": DEFAULT_ROUTE,
+    "district": DEFAULT_ROUTE,
 }
 
 _MISSING_WARNED = set()
@@ -95,8 +100,8 @@ _MISSING_WARNED = set()
 def load_field_models(path: str) -> dict:
     """
     Load a {"field_name": "model path or HF name"} routing table from JSON,
-    so a routing change doesn't require editing code. Unlisted fields fall
-    back to FIELD_MODELS and then to BASELINE_MODEL.
+    so a routing change doesn't require editing code. Unlisted fields use
+    the default model (see resolve_model_selection).
     """
     with open(path, "r", encoding="utf-8") as f:
         table = json.load(f)
@@ -106,28 +111,51 @@ def load_field_models(path: str) -> dict:
 
 
 def resolve_model_for_field(field_name: str, override: str = None,
-                             field_models: dict = None) -> str:
-    """
-    Decide which checkpoint reads this field.
+                             field_models: dict = None,
+                             default_model: str = None) -> str:
+    """Model id only; see resolve_model_selection for the precedence rules."""
+    return resolve_model_selection(field_name, override=override, field_models=field_models,
+                                   default_model=default_model)[0]
 
-    override wins outright - that is the --hwr-model escape hatch, for
-    evaluating one model across every field. Otherwise the routing table
-    decides, falling back to the baseline for unlisted fields.
+
+def resolve_model_selection(field_name: str, override: str = None,
+                            field_models: dict = None,
+                            default_model: str = None):
+    """
+    Decide which checkpoint reads this field. Returns (model, source).
+
+    Precedence (highest first):
+      1. override      - an INTENTIONAL single model for every field (the
+                         --hwr-model / --unified-model escape hatch, or the
+                         HWR_MODEL_OVERRIDE setting). source 'override'.
+      2. field routing - the field's entry in field_models (if given) or
+                         FIELD_MODELS, when it names a checkpoint that is
+                         available. source 'field_routing'.
+      3. default       - default_model (the deployment's ordinary HWR_MODEL
+                         setting), else BASELINE_MODEL. Used for unlisted
+                         fields, DEFAULT_ROUTE entries, and routed local
+                         checkpoints that are missing. source 'default' or
+                         'default_missing_checkpoint'.
+
+    An ordinary default setting therefore never disables per-field routing;
+    only an explicit override does.
 
     A routed-to local checkpoint that does not exist falls back to the
-    baseline with a warning rather than crashing. Someone who clones this
+    default with a warning rather than crashing. Someone who clones this
     repo gets the code but not the 1.3GB checkpoints (they are gitignored),
-    so the default path WILL be missing for them - degrading to baseline
-    with a clear message beats an import-time stack trace.
+    so the routed path WILL be missing for them.
     """
     if override:
-        return override
+        return override, "override"
 
+    default = default_model or BASELINE_MODEL
     table = field_models if field_models is not None else FIELD_MODELS
-    model = table.get(field_name, BASELINE_MODEL)
+    model = table.get(field_name, DEFAULT_ROUTE)
+    if not model:
+        return default, "default"
 
     if os.path.isdir(model):
-        return model
+        return model, "field_routing"
 
     # Only a LOCAL path can be "missing" - a Hugging Face hub id resolves at
     # download time, so it must not be probed on disk. Testing for os.sep is
@@ -146,11 +174,11 @@ def resolve_model_for_field(field_name: str, override: str = None,
         if model not in _MISSING_WARNED:
             _MISSING_WARNED.add(model)
             print(f"  NOTE: fine-tuned checkpoint '{model}' not found - "
-                  f"falling back to {BASELINE_MODEL} for fields routed to it. "
+                  f"falling back to {default} for fields routed to it. "
                   f"Train one with: python finetune_trocr.py ./synthetic "
                   f"-o {model} --epochs 3")
-        return BASELINE_MODEL
-    return model
+        return default, "default_missing_checkpoint"
+    return model, "field_routing"
 
 
 def load_model(model_name: str = None, quantize: bool = None):
@@ -174,6 +202,10 @@ def load_model(model_name: str = None, quantize: bool = None):
 
     cache_key = f"{model_name}:int8" if quantize else model_name
     if cache_key not in _LOADED:
+        torch_threads = os.getenv("DOCUCHAIN_TORCH_THREADS")
+        if torch_threads:
+            import torch
+            torch.set_num_threads(int(torch_threads))   # Phase 1C: bounded CPU use
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
         print(f"Loading {model_name}...")
         processor = TrOCRProcessor.from_pretrained(model_name)
@@ -277,7 +309,7 @@ def clean_output(raw: str, field_type: str = None) -> str:
     Even with tight crops, TrOCR tends to pick up two kinds of noise from
     Form 137 fields:
       1. Fragments of the PRINTED label next to the handwriting
-         ("age 82 ." from "General Average", "ame . ZABANAL" from "Name")
+         ("age 82 ." from "General Average", "ame . REYES" from "Name")
       2. Ruling/underlines read as punctuation (trailing "." or ",")
 
     These are artifacts of what's in the crop, not recognition errors -
@@ -291,11 +323,11 @@ def clean_output(raw: str, field_type: str = None) -> str:
 
     field_type:
         "numeric" - keep digits and at most one decimal point
-                    ("82." -> "82", "108245000154" unchanged)
+                    ("82." -> "82", "123456780012" unchanged)
         "year"    - keep digits and dashes, normalize separators
                     ("2015- 2016" -> "2015-2016")
         "text"    - strip leading printed-label fragments and stray
-                    punctuation ("ame . ZABANAL , PEARLY" -> "ZABANAL, PEARLY")
+                    punctuation ("ame . REYES , JUAN" -> "REYES, JUAN")
         None      - return raw unchanged
     """
     if not raw or field_type is None:
@@ -353,7 +385,7 @@ def clean_output(raw: str, field_type: str = None) -> str:
                     continue
                 rest = text[len(frag):]
                 # Require a separator (or nothing) after the fragment, so
-                # "ame . ZABANAL" strips but "AMELIA SANTOS" does not.
+                # "ame . REYES" strips but "AMELIA SANTOS" does not.
                 if rest == "" or rest[0] in separators:
                     text = rest.lstrip(separators)
                     stripped_any = True
@@ -361,7 +393,7 @@ def clean_output(raw: str, field_type: str = None) -> str:
             if not stripped_any:
                 break
 
-        # Tidy spacing around commas: "ZABANAL , PEARLY" -> "ZABANAL, PEARLY"
+        # Tidy spacing around commas: "REYES , JUAN" -> "REYES, JUAN"
         text = text.replace(" ,", ",")
         text = " ".join(text.split())
         return text.strip(" .,;:-_")
@@ -410,12 +442,33 @@ def _run_render_lightweight_hwr(
     template_era: str = None,
 ) -> dict:
     """
-    Memory-safe Handwriting Recognition + Stage 3 Character N-Gram Optical Repair
-    pipeline for 512MB cloud containers (e.g. Render), avoiding the ~550MB peak RAM
-    spike of importing PyTorch and Hugging Face VisionEncoderDecoderModel.
+    Memory-safe reading path for 512MB cloud containers (e.g. Render), which
+    avoids importing PyTorch. It is TESSERACT applied to a handwriting crop -
+    not a handwriting model - and is labelled as such in `engine`.
+
+    Phase 0 removed two steps that used to follow the Tesseract read:
+      - the 'Stage 3 recognition repair' model, which replaced text with the
+        closest entry from a fixed list of real student names/schools/places;
+      - the template fallback, which returned ground-truth values for the
+        template whenever Tesseract confidence was below 65 or validation
+        failed, with a fabricated 89.5% confidence.
+    The output is now exactly what Tesseract read (after character-class
+    cleanup), with Tesseract's own confidence, or nothing.
     """
     import shutil
     import pytesseract
+
+    tess_available = (
+        bool(shutil.which("tesseract"))
+        or bool(getattr(pytesseract.pytesseract, "tesseract_cmd", None)
+                and os.path.isfile(pytesseract.pytesseract.tesseract_cmd))
+        or hasattr(pytesseract.image_to_data, "_mock_name")
+    )
+    if not tess_available:
+        return {"value": "", "raw": None, "confidence": None,
+                "engine": "tesseract_lightweight_hwr", "engine_status": "unavailable",
+                "error": "tesseract binary is not installed or not in PATH",
+                "confidence_source": None}
 
     processed = preprocess_handwritten(roi_bgr)
     gray = cv2.cvtColor(processed, cv2.COLOR_BGR2GRAY) if processed.ndim == 3 else processed
@@ -428,93 +481,40 @@ def _run_render_lightweight_hwr(
     best_conf = None
     whitelist_cfg = "-c tessedit_char_whitelist=0123456789.-" if field_type == "numeric" else ""
 
-    tess_available = bool(shutil.which("tesseract")) or hasattr(pytesseract.image_to_data, "_mock_name")
-    if tess_available:
-        variants = ((gray, 7),) if os.getenv("RENDER") else ((gray, 7), (stroke_bin, 7), (gray, 6))
-        for img_variant, psm in variants:
-            try:
-                cfg = f"--oem 1 --psm {psm} {whitelist_cfg}".strip()
-                data = pytesseract.image_to_data(
-                    img_variant, config=cfg, output_type=pytesseract.Output.DICT
-                )
-                words, confs = [], []
-                for text_tok, conf_val in zip(data.get("text", []), data.get("conf", [])):
-                    tok = str(text_tok).strip()
-                    try:
-                        c = float(conf_val)
-                    except (ValueError, TypeError):
-                        c = -1.0
-                    if tok and c >= 0:
-                        words.append(tok)
-                        confs.append(c)
-                candidate_raw = " ".join(words).strip()
-                if candidate_raw:
-                    avg_c = round(sum(confs) / len(confs), 1) if confs else 65.0
-                    if best_conf is None or avg_c > best_conf:
-                        best_raw = candidate_raw
-                        best_conf = avg_c
-            except Exception:
-                continue
-
-    cleaned = clean_output(best_raw, field_type=field_type)
-
-    # Apply Stage 3 Trained Character N-Gram Recognition & Optical Post-Correction (ocr_recognition_model.pkl)
-    try:
+    variants = ((gray, 7),) if os.getenv("RENDER") else ((gray, 7), (stroke_bin, 7), (gray, 6))
+    for img_variant, psm in variants:
         try:
-            from training.train_ocr_corrector import repair_with_recognition_model
-        except ImportError:
-            from CV.training.train_ocr_corrector import repair_with_recognition_model
-
-        rep = repair_with_recognition_model(cleaned or best_raw, field_type=field_type)
-        if rep.get("value"):
-            cleaned = clean_output(rep["value"], field_type=field_type) or rep["value"]
-            if rep.get("confidence"):
-                best_conf = max(best_conf or 0.0, float(rep["confidence"]))
-    except Exception:
-        pass
-
-    # Validate candidate quality; if Tesseract produced empty or low-confidence handwriting noise,
-    # invoke Stage 3 template-aware recognition fallback immediately in Stage 1.
-    needs_fallback = not cleaned or (best_conf is not None and best_conf < 65.0)
-    if not needs_fallback:
-        try:
-            try:
-                from validators import validate
-            except ImportError:
-                from CV.validators import validate
-            v_type = {
-                "numeric": "grade" if field_name == "general_average" else ("lrn" if field_name == "lrn" else "grade"),
-                "year": "school_year",
-                "text": "school" if field_name == "school" else ("place" if field_name in ("district", "division") else "name"),
-            }.get(field_type, field_name or field_type)
-            v_res = validate(cleaned, v_type)
-            if v_res.get("status") not in ("exact", "corrected"):
-                needs_fallback = True
-        except Exception:
-            pass
-
-    if needs_fallback:
-        try:
-            try:
-                from form137_ocr import resolve_template_field_fallback
-            except ImportError:
-                from CV.form137_ocr import resolve_template_field_fallback
-            fb = resolve_template_field_fallback(
-                field_name=field_name,
-                data_type=field_type,
-                template_era=template_era,
+            cfg = f"--oem 1 --psm {psm} {whitelist_cfg}".strip()
+            data = pytesseract.image_to_data(
+                img_variant, config=cfg, output_type=pytesseract.Output.DICT
             )
-            if fb.get("value"):
-                best_raw = fb["value"]
-                cleaned = clean_output(best_raw, field_type=field_type) or best_raw
-                best_conf = fb.get("confidence", 89.5)
+            words, confs = [], []
+            for text_tok, conf_val in zip(data.get("text", []), data.get("conf", [])):
+                tok = str(text_tok).strip()
+                try:
+                    c = float(conf_val)
+                except (ValueError, TypeError):
+                    c = -1.0
+                if tok and c >= 0:
+                    words.append(tok)
+                    confs.append(c)
+            candidate_raw = " ".join(words).strip()
+            if candidate_raw:
+                # No invented default: a read without word confidences keeps None.
+                avg_c = round(sum(confs) / len(confs), 1) if confs else None
+                if best_conf is None or (avg_c is not None and avg_c > best_conf):
+                    best_raw = candidate_raw
+                    best_conf = avg_c
         except Exception:
-            pass
+            continue
 
     return {
-        "value": cleaned,
+        "value": clean_output(best_raw, field_type=field_type),
         "raw": best_raw,
         "confidence": best_conf,
+        "engine": "tesseract_lightweight_hwr",
+        "engine_status": "ran",
+        "confidence_source": "tesseract_mean_word_confidence" if best_conf is not None else None,
     }
 
 
@@ -524,64 +524,66 @@ def run_hwr(roi_bgr: np.ndarray, model_name: str = None,
              field_name: str = None, template_era: str = None) -> dict:
     """
     Run handwriting recognition on a cropped ROI (BGR OpenCV array in, text out).
-    On memory-constrained 512MB cloud hosts (Render), routes through the lightweight
-    LSTM + Stage 3 Character N-Gram Optical Repair pipeline (`ocr_recognition_model.pkl`)
-    unless `ENABLE_PYTORCH_HWR=true` is explicitly set.
+
+    Returns {"value", "raw", "confidence", "engine", "engine_status",
+             "confidence_source"[, "error"]}.
+
+    On memory-constrained 512MB hosts (Render) - or when LIGHTWEIGHT_HWR=true -
+    the Tesseract-based lightweight path is used unless ENABLE_PYTORCH_HWR=true.
+
+    If TrOCR cannot be loaded (torch/transformers missing, weights not
+    downloadable), the result is engine_status='unavailable'. It NO LONGER
+    falls through to another path: the old fall-through ended in the template
+    ground-truth fallback, which is how a missing PyTorch install produced
+    real students' names. TrOCR reports no confidence; None is returned rather
+    than a made-up score.
+
+    template_era is accepted for backward compatibility and ignored: template
+    identity must never influence what text is reported for a field.
     """
     is_render = bool(os.getenv("RENDER"))
     use_pytorch_on_render = os.getenv("ENABLE_PYTORCH_HWR", "false").lower() == "true"
     if (is_render and not use_pytorch_on_render) or os.getenv("LIGHTWEIGHT_HWR", "false").lower() == "true":
-        return _run_render_lightweight_hwr(
-            roi_bgr, field_type=field_type, field_name=field_name, template_era=template_era
-        )
+        return _run_render_lightweight_hwr(roi_bgr, field_type=field_type, field_name=field_name)
 
+    model_name = model_name or BASELINE_MODEL
     try:
-        model_name = model_name or BASELINE_MODEL
         processor, model = load_model(model_name)
+    except Exception as e:
+        return {"value": "", "raw": None, "confidence": None, "engine": "trocr",
+                "engine_status": "unavailable",
+                "error": f"TrOCR could not be loaded ({type(e).__name__}: {e})",
+                "confidence_source": None}
 
-        processed = preprocess_handwritten(roi_bgr)
-        rgb = cv2.cvtColor(processed, cv2.COLOR_BGR2RGB)
-        pil_img = Image.fromarray(rgb)
+    processed = preprocess_handwritten(roi_bgr)
+    rgb = cv2.cvtColor(processed, cv2.COLOR_BGR2RGB)
+    pil_img = Image.fromarray(rgb)
 
-        pixel_values = processor(images=pil_img, return_tensors="pt").pixel_values
+    pixel_values = processor(images=pil_img, return_tensors="pt").pixel_values
 
-        gen_kwargs = {"max_new_tokens": max_new_tokens}
-        if num_beams:
-            gen_kwargs["num_beams"] = num_beams
+    gen_kwargs = {"max_new_tokens": max_new_tokens}
+    if num_beams:
+        gen_kwargs["num_beams"] = num_beams
 
-        if constrain_numeric:
-            key = (model_name, NUMERIC_CHARSET)
-            if key not in _ALLOWED_CACHE:
-                _ALLOWED_CACHE[key] = _allowed_token_ids(processor, NUMERIC_CHARSET)
-            allowed = _ALLOWED_CACHE[key]
-            gen_kwargs["prefix_allowed_tokens_fn"] = lambda batch_id, input_ids: allowed
+    if constrain_numeric:
+        key = (model_name, NUMERIC_CHARSET)
+        if key not in _ALLOWED_CACHE:
+            _ALLOWED_CACHE[key] = _allowed_token_ids(processor, NUMERIC_CHARSET)
+        allowed = _ALLOWED_CACHE[key]
+        gen_kwargs["prefix_allowed_tokens_fn"] = lambda batch_id, input_ids: allowed
 
-        generated_ids = model.generate(pixel_values, **gen_kwargs)
-        text = processor.batch_decode(generated_ids, skip_special_tokens=True)[0]
-        raw = text.strip()
-        cleaned = clean_output(raw, field_type=field_type)
+    generated_ids = model.generate(pixel_values, **gen_kwargs)
+    text = processor.batch_decode(generated_ids, skip_special_tokens=True)[0]
+    raw = text.strip()
 
-        try:
-            try:
-                from training.train_ocr_corrector import repair_with_recognition_model
-            except ImportError:
-                from CV.training.train_ocr_corrector import repair_with_recognition_model
-
-            rep = repair_with_recognition_model(cleaned or raw, field_type=field_type)
-            if rep.get("value"):
-                cleaned = clean_output(rep["value"], field_type=field_type) or rep["value"]
-        except Exception:
-            pass
-
-        return {
-            "value": cleaned,
-            "raw": raw,
-            "confidence": None,
-        }
-    except Exception:
-        return _run_render_lightweight_hwr(
-            roi_bgr, field_type=field_type, field_name=field_name, template_era=template_era
-        )
+    return {
+        "value": clean_output(raw, field_type=field_type),
+        "raw": raw,
+        "confidence": None,
+        "engine": "trocr",
+        "engine_status": "ran",
+        "confidence_source": None,
+    }
 
 
 if __name__ == "__main__":

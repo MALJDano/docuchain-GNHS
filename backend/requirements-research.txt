@@ -1,0 +1,37 @@
+# =============================================================================
+# DocuChain - LOCAL RESEARCH profile (Phase 1A)
+# =============================================================================
+# Production runtime + engines and tools for local experiments and benchmarks.
+# Never deploy this profile. Use only with synthetic data or data the
+# institution has authorized for local evaluation.
+#
+#   python -m venv backend/.venv-research
+#   backend/.venv-research/Scripts/python -m pip install -r backend/requirements-research.txt
+#
+# PyTorch: the default PyPI wheel on Windows is CPU-only. For a CUDA build use
+# the index URL from https://pytorch.org (not required for Phase 1).
+
+-r requirements-prod.txt
+
+# Handwriting recognition (TrOCR). transformers<5 is required: v5 removed the
+# tokenizer path TrOCR uses (see backend/CV/README.md).
+torch==2.14.0
+transformers==4.57.6
+tokenizers==0.22.2
+sentencepiece==0.2.2
+safetensors==0.8.0
+huggingface_hub==0.36.2
+protobuf==7.36.2
+
+# Measurement and testing
+psutil>=5.9
+pytest>=8
+jsonschema>=4   # template registry schema validation (tests)
+
+# Model Lab / legacy research scripts (not used by production inference)
+scikit-learn>=1.4.0
+scipy>=1.12.0
+
+# Optional engines for Experiments E/F (install explicitly when needed):
+#   easyocr
+#   onnx onnxruntime

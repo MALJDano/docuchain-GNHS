@@ -1,5 +1,12 @@
 # Thesis Custom Model Training & Evaluation Report: Form 137 Detection & Extraction
 
+> **Phase 0 evaluation notice (2026-12-01) - figures in this report are NOT valid evidence of performance on real Form 137 documents and require re-evaluation.**
+> - Detector: trained and validated on generated pages (synthetic canvases/augmentations of the five template layouts); train and validation samples come from the same generator.
+> - Candidate arbitrator: trained and cross-validated on hand-written candidate scenarios whose "winners" were chosen by the author, so CV accuracy measures agreement with that heuristic, not correctness on real candidates.
+> - Recognition/repair model: validated on perturbations of its own canonical labels (which include real student names); it can only output those labels.
+> - The figures quoted here also differ from the stored `backend/CV/weights/*_metrics.json` (e.g. detector F1 92.86% here vs 88.59% stored).
+> None of these models is used by production extraction after Phase 0. The original text is kept unchanged below for the record. Details: `docs/PHASE_0_IMPLEMENTATION_REPORT.md`, section 8.
+
 ## 1. Executive Summary
 
 To satisfy the thesis requirement of training custom machine learning / computer vision models capable of automating the Form 137 field localization, multi-engine OCR candidate arbitration, and optical character repair performed by DocuChain, we designed, trained, and integrated a **Three-Stage Custom Model Architecture** controlled from the dedicated **AI Model Lab (`/model-lab`)** page and bridged directly into the main digitization pipeline (`/requests/:id/upload`):

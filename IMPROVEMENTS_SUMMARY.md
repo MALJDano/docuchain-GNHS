@@ -1,5 +1,8 @@
 # DocuChain Form 137 Digitization: Comprehensive Record of Architecture, CV, & UI Improvements
 
+> **Phase 0 evaluation notice (2026-12-01) - the per-template results and the "100% ground-truth recovery" benchmark in this document are not valid and require re-evaluation.**
+> They were measured on the five reference photographs used for calibration, while the pipeline contained a fallback that returned those photographs' ground-truth values when OCR failed, and validators that silently "corrected" values toward reference lists. Those mechanisms were removed in Phase 0. The original text is kept unchanged below for the record. Details: `docs/PHASE_0_IMPLEMENTATION_REPORT.md`, section 8.
+
 **Project:** DocuChain (Philippine Department of Education Form 137 Digitization & Verification)  
 **Author / Contributor:** Cyril Justin (Cj22500) & Pair Programming Team  
 **Scope:** Complete technical, algorithmic, architectural, and frontend improvements from initial baseline to current release.  

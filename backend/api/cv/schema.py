@@ -16,10 +16,21 @@ class Form137ExtractOut(Schema):
     district = String(allow_none=True)
     subjects = List(Dict(), allow_none=True)
 
+    # Phase 0: whether the page was processed at all (processed /
+    # blank_document / unknown_template / ambiguous_template /
+    # template_mismatch / unregistered / extraction_failed), and which
+    # template was used and why.
+    document_status = String(allow_none=True)
+    template = Dict(allow_none=True)
+
     verification_required = List(String(), allow_none=True)
     restored_fields = List(String(), allow_none=True)
     field_metadata = Dict(allow_none=True)
     details = Dict(allow_none=True)
+
+    # H1: server-signed receipt (api/records/receipt.py); required to create
+    # a verified-record draft from this extraction.
+    extraction_receipt = Dict(allow_none=True)
 
 
 class Form137ExtractIn(Schema):

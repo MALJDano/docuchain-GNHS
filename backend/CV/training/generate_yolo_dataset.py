@@ -22,8 +22,12 @@ import numpy as np
 
 CV_DIR = Path(__file__).resolve().parent.parent
 TRAINING_DIR = Path(__file__).resolve().parent
-DATASET_DIR = TRAINING_DIR / "dataset_yolo"
-WEIGHTS_DIR = CV_DIR / "weights"
+# Both directories can be redirected (e.g. to a temporary directory in tests)
+# so that dataset generation and training never overwrite the production
+# weights in backend/CV/weights/ or the tracked dataset manifest.
+DATASET_DIR = Path(os.environ.get("DOCUCHAIN_DATASET_DIR", str(TRAINING_DIR / "dataset_yolo")))
+WEIGHTS_DIR = Path(os.environ.get("DOCUCHAIN_WEIGHTS_DIR", str(CV_DIR / "weights")))
+PRODUCTION_WEIGHTS_DIR = CV_DIR / "weights"
 
 TEMPLATE_CONFIGS = {
     "1983": {

@@ -1,0 +1,706 @@
+[
+  {
+    "page": "synthetic_000",
+    "config": "local",
+    "status": "processed",
+    "legacy_alignment_ok": true,
+    "crops": {
+      "student_name": {
+        "legacy_wh": [
+          2040,
+          169
+        ],
+        "dual_wh": [
+          2099,
+          169
+        ]
+      },
+      "lrn": {
+        "legacy_wh": [
+          1200,
+          169
+        ],
+        "dual_wh": [
+          1188,
+          166
+        ]
+      },
+      "school": {
+        "legacy_wh": [
+          2040,
+          168
+        ],
+        "dual_wh": [
+          2102,
+          167
+        ]
+      },
+      "school_year": {
+        "legacy_wh": [
+          1200,
+          168
+        ],
+        "dual_wh": [
+          1189,
+          164
+        ]
+      },
+      "general_average": {
+        "legacy_wh": [
+          600,
+          167
+        ],
+        "dual_wh": [
+          598,
+          164
+        ]
+      },
+      "rating_q1": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          319,
+          143
+        ]
+      },
+      "rating_q2": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          318,
+          142
+        ]
+      },
+      "final_rating": {
+        "legacy_wh": [
+          336,
+          144
+        ],
+        "dual_wh": [
+          336,
+          141
+        ]
+      }
+    }
+  },
+  {
+    "page": "synthetic_001",
+    "config": "local",
+    "status": "processed",
+    "legacy_alignment_ok": true,
+    "crops": {
+      "student_name": {
+        "legacy_wh": [
+          2040,
+          169
+        ],
+        "dual_wh": [
+          1987,
+          161
+        ]
+      },
+      "lrn": {
+        "legacy_wh": [
+          1200,
+          169
+        ],
+        "dual_wh": [
+          1203,
+          163
+        ]
+      },
+      "school": {
+        "legacy_wh": [
+          2040,
+          168
+        ],
+        "dual_wh": [
+          1995,
+          160
+        ]
+      },
+      "school_year": {
+        "legacy_wh": [
+          1200,
+          168
+        ],
+        "dual_wh": [
+          1208,
+          162
+        ]
+      },
+      "general_average": {
+        "legacy_wh": [
+          600,
+          167
+        ],
+        "dual_wh": [
+          631,
+          173
+        ]
+      },
+      "rating_q1": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          312,
+          141
+        ]
+      },
+      "rating_q2": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          313,
+          141
+        ]
+      },
+      "final_rating": {
+        "legacy_wh": [
+          336,
+          144
+        ],
+        "dual_wh": [
+          341,
+          142
+        ]
+      }
+    }
+  },
+  {
+    "page": "synthetic_002",
+    "config": "local",
+    "status": "processed",
+    "legacy_alignment_ok": false,
+    "crops": {
+      "student_name": {
+        "legacy_wh": [
+          1578,
+          130
+        ],
+        "dual_wh": [
+          1420,
+          116
+        ]
+      },
+      "lrn": {
+        "legacy_wh": [
+          928,
+          130
+        ],
+        "dual_wh": [
+          827,
+          115
+        ]
+      },
+      "school": {
+        "legacy_wh": [
+          1578,
+          130
+        ],
+        "dual_wh": [
+          1413,
+          113
+        ]
+      },
+      "school_year": {
+        "legacy_wh": [
+          928,
+          130
+        ],
+        "dual_wh": [
+          823,
+          112
+        ]
+      },
+      "general_average": {
+        "legacy_wh": [
+          464,
+          130
+        ],
+        "dual_wh": [
+          394,
+          101
+        ]
+      },
+      "rating_q1": {
+        "legacy_wh": [
+          241,
+          111
+        ],
+        "dual_wh": [
+          212,
+          93
+        ]
+      },
+      "rating_q2": {
+        "legacy_wh": [
+          241,
+          111
+        ],
+        "dual_wh": [
+          212,
+          93
+        ]
+      },
+      "final_rating": {
+        "legacy_wh": [
+          260,
+          111
+        ],
+        "dual_wh": [
+          227,
+          93
+        ]
+      }
+    }
+  },
+  {
+    "page": "synthetic_003",
+    "config": "local",
+    "status": "processed",
+    "legacy_alignment_ok": true,
+    "crops": {
+      "student_name": {
+        "legacy_wh": [
+          2040,
+          169
+        ],
+        "dual_wh": [
+          2441,
+          206
+        ]
+      },
+      "lrn": {
+        "legacy_wh": [
+          1200,
+          169
+        ],
+        "dual_wh": [
+          1483,
+          209
+        ]
+      },
+      "school": {
+        "legacy_wh": [
+          2040,
+          168
+        ],
+        "dual_wh": [
+          2438,
+          203
+        ]
+      },
+      "school_year": {
+        "legacy_wh": [
+          1200,
+          168
+        ],
+        "dual_wh": [
+          1481,
+          206
+        ]
+      },
+      "general_average": {
+        "legacy_wh": [
+          600,
+          167
+        ],
+        "dual_wh": [
+          735,
+          198
+        ]
+      },
+      "rating_q1": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          374,
+          172
+        ]
+      },
+      "rating_q2": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          376,
+          173
+        ]
+      },
+      "final_rating": {
+        "legacy_wh": [
+          336,
+          144
+        ],
+        "dual_wh": [
+          410,
+          174
+        ]
+      }
+    }
+  },
+  {
+    "page": "synthetic_004",
+    "config": "local",
+    "status": "processed",
+    "legacy_alignment_ok": true,
+    "crops": {
+      "student_name": {
+        "legacy_wh": [
+          2040,
+          169
+        ],
+        "dual_wh": [
+          1971,
+          170
+        ]
+      },
+      "lrn": {
+        "legacy_wh": [
+          1200,
+          169
+        ],
+        "dual_wh": [
+          1204,
+          172
+        ]
+      },
+      "school": {
+        "legacy_wh": [
+          2040,
+          168
+        ],
+        "dual_wh": [
+          1977,
+          168
+        ]
+      },
+      "school_year": {
+        "legacy_wh": [
+          1200,
+          168
+        ],
+        "dual_wh": [
+          1207,
+          171
+        ]
+      },
+      "general_average": {
+        "legacy_wh": [
+          600,
+          167
+        ],
+        "dual_wh": [
+          625,
+          179
+        ]
+      },
+      "rating_q1": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          308,
+          147
+        ]
+      },
+      "rating_q2": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          310,
+          147
+        ]
+      },
+      "final_rating": {
+        "legacy_wh": [
+          336,
+          144
+        ],
+        "dual_wh": [
+          339,
+          149
+        ]
+      }
+    }
+  },
+  {
+    "page": "synthetic_005",
+    "config": "local",
+    "status": "processed",
+    "legacy_alignment_ok": true,
+    "crops": {
+      "student_name": {
+        "legacy_wh": [
+          2040,
+          169
+        ],
+        "dual_wh": [
+          2016,
+          167
+        ]
+      },
+      "lrn": {
+        "legacy_wh": [
+          1200,
+          169
+        ],
+        "dual_wh": [
+          1259,
+          171
+        ]
+      },
+      "school": {
+        "legacy_wh": [
+          2040,
+          168
+        ],
+        "dual_wh": [
+          2020,
+          166
+        ]
+      },
+      "school_year": {
+        "legacy_wh": [
+          1200,
+          168
+        ],
+        "dual_wh": [
+          1261,
+          170
+        ]
+      },
+      "general_average": {
+        "legacy_wh": [
+          600,
+          167
+        ],
+        "dual_wh": [
+          648,
+          174
+        ]
+      },
+      "rating_q1": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          316,
+          143
+        ]
+      },
+      "rating_q2": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          318,
+          144
+        ]
+      },
+      "final_rating": {
+        "legacy_wh": [
+          336,
+          144
+        ],
+        "dual_wh": [
+          352,
+          146
+        ]
+      }
+    }
+  },
+  {
+    "page": "synthetic_006",
+    "config": "local",
+    "status": "processed",
+    "legacy_alignment_ok": true,
+    "crops": {
+      "student_name": {
+        "legacy_wh": [
+          2040,
+          169
+        ],
+        "dual_wh": [
+          1339,
+          112
+        ]
+      },
+      "lrn": {
+        "legacy_wh": [
+          1200,
+          169
+        ],
+        "dual_wh": [
+          708,
+          105
+        ]
+      },
+      "school": {
+        "legacy_wh": [
+          2040,
+          168
+        ],
+        "dual_wh": [
+          1345,
+          111
+        ]
+      },
+      "school_year": {
+        "legacy_wh": [
+          1200,
+          168
+        ],
+        "dual_wh": [
+          711,
+          105
+        ]
+      },
+      "general_average": {
+        "legacy_wh": [
+          600,
+          167
+        ],
+        "dual_wh": [
+          366,
+          112
+        ]
+      },
+      "rating_q1": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          203,
+          96
+        ]
+      },
+      "rating_q2": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          200,
+          95
+        ]
+      },
+      "final_rating": {
+        "legacy_wh": [
+          336,
+          144
+        ],
+        "dual_wh": [
+          206,
+          93
+        ]
+      }
+    }
+  },
+  {
+    "page": "synthetic_007",
+    "config": "local",
+    "status": "processed",
+    "legacy_alignment_ok": true,
+    "crops": {
+      "student_name": {
+        "legacy_wh": [
+          2040,
+          169
+        ],
+        "dual_wh": [
+          2384,
+          202
+        ]
+      },
+      "lrn": {
+        "legacy_wh": [
+          1200,
+          169
+        ],
+        "dual_wh": [
+          1376,
+          200
+        ]
+      },
+      "school": {
+        "legacy_wh": [
+          2040,
+          168
+        ],
+        "dual_wh": [
+          2395,
+          201
+        ]
+      },
+      "school_year": {
+        "legacy_wh": [
+          1200,
+          168
+        ],
+        "dual_wh": [
+          1382,
+          199
+        ]
+      },
+      "general_average": {
+        "legacy_wh": [
+          600,
+          167
+        ],
+        "dual_wh": [
+          723,
+          216
+        ]
+      },
+      "rating_q1": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          371,
+          178
+        ]
+      },
+      "rating_q2": {
+        "legacy_wh": [
+          312,
+          144
+        ],
+        "dual_wh": [
+          370,
+          177
+        ]
+      },
+      "final_rating": {
+        "legacy_wh": [
+          336,
+          144
+        ],
+        "dual_wh": [
+          395,
+          177
+        ]
+      }
+    }
+  }
+]

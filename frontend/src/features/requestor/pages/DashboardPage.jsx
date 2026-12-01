@@ -57,9 +57,8 @@ function RequestorDashboard() {
 
   const { data: requests, isLoading } = useRequests();
 
-  const { data: me } = useMe();
+  useMe();
 
-  console.log(me);
 
   // let isLoading = false;
 

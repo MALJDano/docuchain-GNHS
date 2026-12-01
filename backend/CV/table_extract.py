@@ -256,7 +256,35 @@ def clean_subject_name(raw: str) -> str:
 
     return name
 
-def extract_subjects_open_grid(crop, recognize, col_ranges=None, min_row_height=20):
+def strip_subject_noise(raw: str) -> str:
+    """
+    The subject exactly as read, minus leading/trailing bullet and rule
+    noise. No gazetteer substitution: the source wording is preserved, and
+    unfamiliar subjects are kept (there is no fixed subject list).
+    """
+    import re
+    if not raw:
+        return ""
+    name = re.sub(r"^[\*•\-\.\s_~|]+", "", raw.strip())
+    return re.sub(r"[\*•\-\.\s_~|]+$", "", name).strip()
+
+
+def _subject_reading(raw_name):
+    """(name as read, gazetteer suggestion or None). The suggestion is review help only."""
+    name = strip_subject_noise(raw_name)
+    suggestion = clean_subject_name(raw_name) if name else ""
+    if suggestion and suggestion.upper() != name.upper():
+        return name, suggestion
+    return name, None
+
+
+def _keep_subject_row(name):
+    # at least 2 characters with a letter: keeps short subjects such as "PE"
+    return len(name) >= 2 and any(ch.isalpha() for ch in name)
+
+
+def extract_subjects_open_grid(crop, recognize, col_ranges=None, min_row_height=20,
+                               recognize_grade=None):
     """
     Open-grid table extraction for semi-ruled and open-column Form 137 grade tables
     (e.g. 2008 Secondary Permanent Record and 1983 historical forms) where vertical
@@ -279,6 +307,10 @@ def extract_subjects_open_grid(crop, recognize, col_ranges=None, min_row_height=
         gray = rotate(gray, angle)
         binary = rotate(binary, angle)
         h, w = gray.shape[:2]
+    # Cells are cut from the colour crop when there is one, so colour
+    # (e.g. red entries) reaches recognition; structure comes from `gray`.
+    source = rotate(crop, angle) if crop.ndim == 3 else gray
+    recognize_grade = recognize_grade or recognize
 
     # 3. Derive column boundaries
     if col_ranges and len(col_ranges) >= 2:
@@ -310,17 +342,17 @@ def extract_subjects_open_grid(crop, recognize, col_ranges=None, min_row_height=
         row_y1 = max(0, center_y - min_dist // 2)
         row_y2 = min(h, center_y + min_dist // 2)
 
-        subj_cell = gray[row_y1:row_y2, subj_x1:subj_x2]
-        grade_cell = gray[row_y1:row_y2, grade_x1:grade_x2]
+        subj_cell = source[row_y1:row_y2, subj_x1:subj_x2]
+        grade_cell = source[row_y1:row_y2, grade_x1:grade_x2]
 
         subj_res = recognize(subj_cell)
         raw_name = (subj_res.get("value") or "").strip()
-        name = clean_subject_name(raw_name)
+        name, suggestion = _subject_reading(raw_name)
 
-        if len(name) < 3 or not any(ch.isalpha() for ch in name):
+        if not _keep_subject_row(name):
             continue
 
-        grade_res = recognize(grade_cell)
+        grade_res = recognize_grade(grade_cell)
         grade_str = (grade_res.get("value") or "").strip()
         try:
             from validators import validate_grade
@@ -330,7 +362,7 @@ def extract_subjects_open_grid(crop, recognize, col_ranges=None, min_row_height=
             digits = "".join(ch for ch in grade_str if ch.isdigit() or ch == ".")
             grade_val = digits or None
 
-        subjects.append({"name": name, "grade": grade_val})
+        subjects.append(_row(name, grade_val, subj_res, grade_res, suggestion))
 
     return {
         "subjects": subjects,
@@ -342,8 +374,26 @@ def extract_subjects_open_grid(crop, recognize, col_ranges=None, min_row_height=
     }
 
 
+def _row(name, grade, subj_res, grade_res, subject_suggestion=None):
+    """
+    One table row; per-cell evidence is attached when the recognizer supplies
+    it. `name` is the subject as read; a gazetteer match is only offered as
+    `subject_suggestion` for the reviewer and never replaces it.
+    """
+    row = {"name": name, "grade": grade}
+    if subject_suggestion:
+        row["subject_suggestion"] = subject_suggestion
+        row["needs_review"] = True
+    evidence = {k: r.get("evidence") for k, r in (("subject", subj_res), ("grade", grade_res))
+                if isinstance(r, dict) and r.get("evidence") is not None}
+    if evidence:
+        row["evidence"] = evidence
+    return row
+
+
 def extract_subjects(crop, subject_col, grade_col, recognize,
-                      min_row_height=28, debug_dir=None, col_ranges=None):
+                      min_row_height=28, debug_dir=None, col_ranges=None,
+                      recognize_grade=None):
     """
     Extract [{"name", "grade"}] by OCRing two columns of the detected grid.
 
@@ -352,7 +402,10 @@ def extract_subjects(crop, subject_col, grade_col, recognize,
     has, so they must be determined per template by inspecting the grid
     (use --debug to dump the detected cells).
 
-    recognize(image) -> {"value": str, "confidence": float|None}
+    recognize(image) -> {"value": str, "confidence": float|None[, "evidence": dict]}
+    recognize_grade: optional separate recognizer for grade cells (e.g. a
+        handwriting route); defaults to `recognize`. Cells are colour when
+        `crop` is colour.
 
     Rows where the subject cell is empty are skipped. A row with a subject
     but no readable grade is kept with grade None rather than dropped, so
@@ -361,7 +414,9 @@ def extract_subjects(crop, subject_col, grade_col, recognize,
     rows, cols, gray, angle = find_grid(crop, min_row_height=min_row_height)
 
     if len(rows) < 2 or len(cols) < 2 or col_ranges is not None:
-        open_res = extract_subjects_open_grid(crop, recognize, col_ranges=col_ranges, min_row_height=min_row_height)
+        open_res = extract_subjects_open_grid(crop, recognize, col_ranges=col_ranges,
+                                              min_row_height=min_row_height,
+                                              recognize_grade=recognize_grade)
         if open_res.get("subjects") or len(cols) < 2 or len(rows) < 2:
             return open_res
 
@@ -371,7 +426,9 @@ def extract_subjects(crop, subject_col, grade_col, recognize,
                 "error": f"column index out of range (grid has "
                          f"{len(cols) - 1} columns)"}
 
-    cells = extract_cells(gray, rows, cols)
+    recognize_grade = recognize_grade or recognize
+    source = rotate(crop, angle) if crop.ndim == 3 else gray
+    cells = extract_cells(source, rows, cols)
 
     if debug_dir:
         import os
@@ -384,13 +441,15 @@ def extract_subjects(crop, subject_col, grade_col, recognize,
         subject_cell = cells.get((r, subject_col))
         if subject_cell is None:
             continue
-        raw_name = (recognize(subject_cell).get("value") or "").strip()
-        name = clean_subject_name(raw_name)
-        if len(name) < 3 or not any(ch.isalpha() for ch in name):
+        subj_res = recognize(subject_cell)
+        raw_name = (subj_res.get("value") or "").strip()
+        name, suggestion = _subject_reading(raw_name)
+        if not _keep_subject_row(name):
             continue
 
         grade_cell = cells.get((r, grade_col))
-        grade = (recognize(grade_cell).get("value") or "").strip() if grade_cell is not None else ""
+        grade_res = recognize_grade(grade_cell) if grade_cell is not None else {}
+        grade = (grade_res.get("value") or "").strip()
         try:
             from validators import validate_grade
             val_res = validate_grade(grade)
@@ -399,7 +458,7 @@ def extract_subjects(crop, subject_col, grade_col, recognize,
             digits = "".join(ch for ch in grade if ch.isdigit() or ch == ".")
             grade_val = digits or None
 
-        subjects.append({"name": name, "grade": grade_val})
+        subjects.append(_row(name, grade_val, subj_res, grade_res, suggestion))
 
     return {"subjects": subjects, "rows": len(rows), "cols": len(cols),
             "skew": angle, "error": None}

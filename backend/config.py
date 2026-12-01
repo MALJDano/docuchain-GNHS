@@ -63,6 +63,26 @@ class Config:
     JWT_REFRESH_COOKIE_NAME = "refresh_token"
     JWT_REFRESH_COOKIE_PATH = "/api/auth"
 
+    # Phase 1B: the Model Lab (research/training UI and endpoints) is not part of
+    # production inference. Its blueprint is registered only when explicitly
+    # enabled; even then its training stack is imported lazily on first use.
+    ENABLE_MODEL_LAB = os.getenv("DOCUCHAIN_ENABLE_MODEL_LAB", "false").strip().lower() == "true"
+
+    # Phase 1C resource controls. Defaults reproduce the previous behaviour
+    # (no bound, library-default threads); values should be chosen from
+    # measurements on the actual deployment (see the Phase 1A-1C report).
+    #   DOCUCHAIN_MAX_CONCURRENT_EXTRACTIONS  0 = unbounded; N = at most N
+    #       extractions run at once in this process, others wait up to
+    #       DOCUCHAIN_EXTRACTION_QUEUE_TIMEOUT_S seconds, then get HTTP 503.
+    #   DOCUCHAIN_CV_THREADS     OpenCV worker threads (unset = OpenCV default)
+    #   DOCUCHAIN_TORCH_THREADS  PyTorch intra-op threads (unset = default)
+    MAX_CONCURRENT_EXTRACTIONS = int(os.getenv("DOCUCHAIN_MAX_CONCURRENT_EXTRACTIONS", "0"))
+    EXTRACTION_QUEUE_TIMEOUT_S = float(os.getenv("DOCUCHAIN_EXTRACTION_QUEUE_TIMEOUT_S", "60"))
+
+    # Upload size limit (Flask rejects larger requests with 413). Phone HEIC
+    # photos of Form 137 are ~2-4 MB; 25 MB leaves room for PNG/TIFF scans.
+    MAX_CONTENT_LENGTH = int(os.getenv("MAX_UPLOAD_MB", "25")) * 1024 * 1024
+
     API_TITLE = "Docuchain API"
     API_VERSION = "v1"
     OPENAPI_VERSION = "3.1.0"
@@ -93,6 +113,12 @@ class Config:
         if os.getenv("RENDER")
         else "microsoft/trocr-base-handwritten",
     )
+
+    # HWR_MODEL above is the DEFAULT model: fields without a per-field route
+    # (hwr_trocr.FIELD_MODELS) use it, and routed fields keep their route.
+    # HWR_MODEL_OVERRIDE, when set, is an intentional single model for every
+    # field and disables per-field routing. Empty by default.
+    HWR_MODEL_OVERRIDE = os.getenv("HWR_MODEL_OVERRIDE", "").strip() or None
 
     QUANTIZE_HWR = (
         os.getenv(

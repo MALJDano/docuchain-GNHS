@@ -82,6 +82,21 @@ except ImportError:
 
 ACTIVE_CONFIG_PATH = WEIGHTS_DIR / "active_config.json"
 
+# Phase 0 policy: none of the Model Lab models (detector, ML arbitrator,
+# recognition repair) may influence production extraction. They have been
+# evaluated only on synthetic data or on augmentations of the five reference
+# photographs, and the repair model substitutes real students' names. The
+# production pipeline (form137_ocr.py / validators.py) no longer reads this
+# flag at all; it is kept so the Model Lab UI shows the true state.
+PRODUCTION_USE_BLOCKED_REASON = (
+    "Trained Model Lab models are disabled in production until they are validated "
+    "on real, held-out, authorized documents (see docs/PHASE_0_IMPLEMENTATION_REPORT.md)."
+)
+
+
+class ProductionUseBlocked(ValueError):
+    """Raised when a caller tries to enable unvalidated models in production."""
+
 _JOB_LOCK = threading.Lock()
 _JOB_STATE = {
     "status": "idle",  # idle | running | completed | error
@@ -116,10 +131,11 @@ def get_active_config() -> dict:
         except Exception:
             pass
     default_cfg = {
-        "use_trained_models_in_production": True,
-        "detector_enabled": True,
-        "arbitrator_enabled": True,
-        "recognition_repair_enabled": True,
+        "use_trained_models_in_production": False,
+        "detector_enabled": False,
+        "arbitrator_enabled": False,
+        "recognition_repair_enabled": False,
+        "production_use_blocked_reason": PRODUCTION_USE_BLOCKED_REASON,
         "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     with open(ACTIVE_CONFIG_PATH, "w", encoding="utf-8") as f:
@@ -128,6 +144,8 @@ def get_active_config() -> dict:
 
 
 def set_production_mode(use_trained: bool) -> dict:
+    if use_trained:
+        raise ProductionUseBlocked(PRODUCTION_USE_BLOCKED_REASON)
     cfg = get_active_config()
     cfg["use_trained_models_in_production"] = bool(use_trained)
     cfg["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -143,18 +161,16 @@ def set_production_mode(use_trained: bool) -> dict:
 
 
 def ensure_weights_initialized() -> None:
-    """Ensures all 3 model weight files and metrics JSONs exist out-of-the-box."""
-    WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
-    det_path = WEIGHTS_DIR / "detector_metrics.json"
-    arb_path = WEIGHTS_DIR / "arbitrator_metrics.json"
-    rec_path = WEIGHTS_DIR / "trocr_metrics.json"
-
-    if not det_path.exists() or not (WEIGHTS_DIR / "form137_detector.pkl").exists():
-        train_detector_model(samples_per_template=30, epochs=20)
-    if not arb_path.exists() or not (WEIGHTS_DIR / "ensemble_arbitrator.pkl").exists():
-        train_arbitrator_model(n_pools=220)
-    if not rec_path.exists() or not (WEIGHTS_DIR / "ocr_recognition_model.pkl").exists():
-        train_recognition_model(samples_per_entry=24)
+    """
+    Checks that the detector and arbitrator weights exist. It no longer
+    TRAINS missing models as a side effect: a prediction request must never
+    create or overwrite weights. Training is an explicit Model Lab action.
+    """
+    missing = [name for name in ("form137_detector.pkl", "ensemble_arbitrator.pkl")
+               if not (WEIGHTS_DIR / name).exists()]
+    if missing:
+        raise FileNotFoundError(
+            f"Model Lab weights missing in {WEIGHTS_DIR}: {missing}. Train them explicitly.")
     get_active_config()
 
 
@@ -170,7 +186,11 @@ def _read_json_safe(path: Path) -> Optional[dict]:
 
 def get_lab_status() -> dict:
     """Returns the complete status of datasets, trained models, metrics, and active jobs."""
-    ensure_weights_initialized()
+    try:
+        ensure_weights_initialized()
+        weights_missing = None
+    except FileNotFoundError as e:
+        weights_missing = str(e)
 
     detector_metrics = _read_json_safe(WEIGHTS_DIR / "detector_metrics.json") or {}
     arbitrator_metrics = _read_json_safe(WEIGHTS_DIR / "arbitrator_metrics.json") or {}
@@ -184,21 +204,33 @@ def get_lab_status() -> dict:
 
     return {
         "active_config": active_cfg,
+        "production_use_blocked_reason": PRODUCTION_USE_BLOCKED_REASON,
+        "weights_missing": weights_missing,
         "job": job_copy,
+        # No invented defaults: missing manifest values are reported as None.
         "dataset": {
-            "total_samples": manifest.get("total_samples", 150),
-            "train_samples": manifest.get("train_samples", 120),
-            "val_samples": manifest.get("val_samples", 30),
-            "total_bounding_boxes": manifest.get("total_bounding_boxes", 870),
+            "total_samples": manifest.get("total_samples"),
+            "train_samples": manifest.get("train_samples"),
+            "val_samples": manifest.get("val_samples"),
+            "total_bounding_boxes": manifest.get("total_bounding_boxes"),
             "templates": list(TEMPLATE_CONFIGS.keys()),
             "classes": DETECTION_CLASSES,
-            "include_perspective": manifest.get("include_perspective", True),
-            "include_aging": manifest.get("include_aging", True),
+            "include_perspective": manifest.get("include_perspective"),
+            "include_aging": manifest.get("include_aging"),
         },
         "models": {
             "detector": detector_metrics,
             "arbitrator": arbitrator_metrics,
             "recognition": trocr_metrics,
+        },
+        # These metrics were measured on synthetic data or on augmentations of
+        # the five reference photographs; they say nothing about accuracy on
+        # real, unseen Form 137 documents (Phase 0 evaluation validity report).
+        "metrics_validity": {
+            "valid_for_real_documents": False,
+            "reason": ("measured on synthetic/self-referential data with train-test overlap; "
+                       "requires re-evaluation on a held-out, authorized real-document set"),
+            "report": "docs/PHASE_0_IMPLEMENTATION_REPORT.md",
         },
     }
 
@@ -247,12 +279,17 @@ def train_all_models_sync(
                 stage="training_trocr",
                 progress=82,
             )
-            train_recognition_model(
-                samples_per_entry=24,
-                progress_callback=lambda stage, progress, message: _append_log(
-                    message, stage=stage, progress=82 + int(progress * 0.18)
-                ),
-            )
+            try:
+                train_recognition_model(
+                    samples_per_entry=24,
+                    progress_callback=lambda stage, progress, message: _append_log(
+                        message, stage=stage, progress=82 + int(progress * 0.18)
+                    ),
+                )
+            except PermissionError as perm:
+                _append_log(f"Skipped Stage 3 recognition training: {perm}", progress=95)
+                if target in ("recognition", "trocr"):
+                    raise
 
         _append_log(
             "All selected models trained, evaluated, and hot-reloaded into backend/CV/weights/.",
@@ -367,14 +404,28 @@ def predict_with_trained_models(
 
     raw_img = load_image_as_cv2(image_path)
 
-    # First detect template era robustly (handling rotated HEIC scans like IMG_0961 / IMG_0971)
+    # Pixel-only template classification; an explicit hint is respected. No
+    # silent default: an unidentified page is reported, not forced into 2015.
     active_era = detect_document_template_era(
         image_path=image_path,
         image_bgr=raw_img,
         template_hint=template_hint,
     )
+    if active_era is None or active_era not in TEMPLATE_CONFIGS:
+        return {
+            "status": "unknown_template",
+            "message": ("No supported template could be identified from the image. "
+                        "Select a template explicitly to run the playground."),
+            "predicted_template": None,
+            "active_template": None,
+            "template_confidence": None,
+            "template_probabilities": {},
+            "annotated_image": None,
+            "detected_fields_count": 0,
+            "fields": [],
+        }
 
-    reg_cfg = TEMPLATE_CONFIGS.get(active_era, TEMPLATE_CONFIGS["2015"])
+    reg_cfg = TEMPLATE_CONFIGS[active_era]
     regions_path = str(CV_DIR / reg_cfg["regions_file"])
     oriented_img = orient_image(raw_img, regions_path=regions_path)
 
@@ -413,26 +464,35 @@ def predict_with_trained_models(
                 else (subj_field if isinstance(subj_field, list) else [])
             )
             val_str = f"{len(subj_list)} rows detected" if isinstance(subj_list, list) else str(subj_list)
+            # No invented scores: the table path produces no OCR confidence and
+            # the arbitrator is not applied to tables.
             fields_out.append(
                 {
                     "field_name": fname,
                     "value": val_str,
                     "bbox": det_meta["coordinates"],
                     "detector_confidence": det_meta["confidence"],
-                    "ocr_confidence": 92.0,
-                    "ml_arbitrator_score": 94.5,
+                    "ocr_confidence": None,
+                    "ml_arbitrator_score": None,
                     "method": "table_grid_detector",
-                    "validation_status": "exact",
+                    "validation_status": (subj_field.get("validation_status") if isinstance(subj_field, dict)
+                                          else "unvalidated"),
+                    "extraction_status": (subj_field.get("extraction_status") if isinstance(subj_field, dict)
+                                          else None),
                 }
             )
             continue
 
         f_res = extracted_doc.get("fields", {}).get(fname, {})
         if not isinstance(f_res, dict):
-            f_res = {"value": str(f_res), "validation_status": "exact", "confidence": 90.0}
+            f_res = {"value": str(f_res), "validation_status": "unvalidated", "confidence": None}
 
-        arb_probs = score_candidates_with_arbitrator([f_res])
-        arb_score = round(arb_probs[0] * 100.0, 1) if arb_probs else 91.0
+        # Experimental score shown in the Lab only; it does not affect production.
+        try:
+            arb_probs = score_candidates_with_arbitrator([f_res])
+            arb_score = round(arb_probs[0] * 100.0, 1) if arb_probs else None
+        except Exception:
+            arb_score = None
 
         fields_out.append(
             {
@@ -444,7 +504,8 @@ def predict_with_trained_models(
                 "ocr_confidence": f_res.get("confidence"),
                 "ml_arbitrator_score": arb_score,
                 "method": f_res.get("method", "ensemble"),
-                "validation_status": f_res.get("validation_status", "exact"),
+                "validation_status": f_res.get("validation_status", "unvalidated"),
+                "extraction_status": f_res.get("extraction_status"),
             }
         )
 

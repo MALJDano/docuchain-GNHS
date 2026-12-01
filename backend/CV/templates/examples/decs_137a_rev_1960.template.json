@@ -1,0 +1,34 @@
+{
+  "template_id": "decs_137a_rev_1960",
+  "version": "0.0.1",
+  "status": "requires_blank_form",
+  "printing": {
+    "form_name": "Form 137-A, Secondary School Permanent Cumulative Record",
+    "revision_label": "Revised March 1960",
+    "issuer": "DECS (printing identified from archive photographs; to be confirmed)",
+    "known_variants": ["BPS-headed printing (reference photo of the 1983-era record) differs in typesetting"],
+    "verified_by": null
+  },
+  "frame": {"width": 2000, "height": 1500, "units": "pixels_at_reference_resolution", "orientation": "landscape"},
+  "reference": {
+    "kind": "blank_form_scan",
+    "image": null,
+    "image_sha256": null,
+    "contains_student_data": false,
+    "features": null
+  },
+  "anchors": [],
+  "sections": [],
+  "academic_blocks": [],
+  "fields": [],
+  "validation": {
+    "min_inlier_ratio": null,
+    "min_spatial_coverage": null,
+    "max_anchor_reprojection_px": null,
+    "min_anchor_count": null,
+    "calibrated_on": null
+  },
+  "provenance": {
+    "note": "Placeholder only. No geometry is recorded because no clean blank form of this printing is available. Filled student records must not be used as the reference. If the institution cannot supply a blank form, a manually reconstructed structure may be created for EVALUATION ONLY with status 'reconstructed_for_evaluation'; it must not be described as an authentic official blank form."
+  }
+}

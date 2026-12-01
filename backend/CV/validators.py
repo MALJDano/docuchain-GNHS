@@ -8,36 +8,54 @@ nonsense.
 
 The problem this exists to solve: TrOCR does not degrade gracefully. When
 uncertain it produces fluent, well-formed text unrelated to the image -
-'Alcabaza Celia Alaira' came back as 'Attendance 400 000 in.000 Illinois'.
+'SANTOS MARIA LUZ' came back as 'Attendance 400 000 in.000 Illinois'.
 A pipeline that trusts raw OCR output publishes that as a student's name.
 
-Design rules, in priority order:
+Design rules, in priority order (agents.md sections 3, 6 and 7):
 
 1. NEVER fabricate. A validator may reject or normalize, never invent.
    If OCR drops a digit from a 12-digit LRN, the result is flagged - we do
    not guess the missing digit.
-2. Normalize only when unambiguous. '1981' -> '81' on a grade field is
-   allowed because a 4-digit value is impossible for a grade and the
-   trailing 2 digits are a valid one. '1983-30' -> nothing, because which
-   digits form the grade is genuinely unclear.
+2. Separate FORMATTING from MEANING. Only meaning-preserving formatting is
+   applied to the value itself (whitespace, separators, 'F' -> 'FEMALE').
+   Anything that could change what the document says - removing a
+   year-like prefix from a grade, letter->digit confusion repair, snapping
+   a school name to a gazetteer entry - is returned as a SUGGESTION in a
+   separate key. The value is then None and the result requires review.
 3. Prefer null over garbage. An empty value plus a review flag is more
    useful than a fabricated one, especially for historical records.
 
+Result shape (every validator):
+    {"value": normalized value or None,
+     "status": one of the statuses below,
+     "reason": why (or None),
+     "raw": the text that was validated, unchanged,
+     "suggestion": a proposed semantic correction or None}
+
 Status values returned:
     exact        - passed validation with no changes
-    corrected    - normalized via an unambiguous rule (raw kept for audit)
+    normalized   - passed validation after meaning-preserving formatting only
+    corrected    - a semantic correction is SUGGESTED; value is None and the
+                   field requires human review (never auto-accepted)
     suspicious   - plausible shape but questionable (e.g. wrong digit count)
     invalid      - cannot be a valid value for this field type
     empty        - OCR returned nothing
+    unvalidated  - no validator exists for this data_type; requires review
 """
 
 import re
 
 VALID = "exact"
+NORMALIZED = "normalized"
 CORRECTED = "corrected"
 SUSPICIOUS = "suspicious"
 INVALID = "invalid"
 EMPTY = "empty"
+UNVALIDATED = "unvalidated"
+
+# Characters whose removal never changes the meaning of a value: whitespace
+# and edge punctuation that ruling lines and label colons decode as.
+_FORMATTING_CHARS = set(" \t\r\n.,;:-_|'\"`~")
 
 
 # PreP-OCR (arXiv:2505.20429) Systematic Confusion Map for Digits
@@ -84,8 +102,26 @@ def _levenshtein_distance(s1: str, s2: str) -> int:
     return prev[-1]
 
 
-def _result(value, status, reason=None, raw=None):
-    return {"value": value, "status": status, "reason": reason, "raw": raw}
+def _result(value, status, reason=None, raw=None, suggestion=None):
+    return {"value": value, "status": status, "reason": reason, "raw": raw,
+            "suggestion": suggestion}
+
+
+def _suggest(candidate, reason, raw):
+    """A semantic correction: never applied, only proposed for review."""
+    return _result(None, CORRECTED, f"suggested correction (requires review): {reason}",
+                   raw, suggestion=candidate)
+
+
+def _only_formatting_removed(original: str, kept: str) -> bool:
+    """
+    True when `kept` is `original` with only formatting characters removed
+    from its EDGES. Characters removed from between kept characters (e.g. the
+    space in '8 2') or any removed letter/digit can change meaning, so they
+    do not count as formatting.
+    """
+    core = original.strip("".join(_FORMATTING_CHARS))
+    return core == kept
 
 
 # ---------------------------------------------------------------------------
@@ -106,23 +142,30 @@ def validate_lrn(raw: str) -> dict:
 
     digits = re.sub(r"\D", "", raw)
     if not digits:
-        # Attempt PreP-OCR substitution
+        # Letter->digit confusion repair is a semantic change: suggest only.
         repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in raw.strip())
         rep_digits = re.sub(r"\D", "", repaired)
         if len(rep_digits) == 12:
-            return _result(rep_digits, CORRECTED, "repaired OCR letter-digit substitutions (PreP-OCR)", raw)
+            return _suggest(rep_digits, "letter-digit confusion repair (PreP-OCR map)", raw)
         return _result(None, INVALID, "no digits found", raw)
 
     if len(digits) == 12:
-        status = VALID if digits == raw.strip() else CORRECTED
-        reason = None if status == VALID else "stripped non-digit characters"
-        return _result(digits, status, reason, raw)
+        stripped = raw.strip()
+        if digits == stripped:
+            return _result(digits, VALID, None, raw)
+        removed = [c for c in stripped if not c.isdigit()]
+        if all(c in _FORMATTING_CHARS or c.isspace() or c == "/" for c in removed):
+            return _result(digits, NORMALIZED,
+                           "removed spacing/separators between digits", raw)
+        # Removed letters may be misread digits, so the digit count could
+        # really be 13+; do not assert this is the LRN.
+        return _suggest(digits, f"removed non-digit characters {''.join(removed)!r}", raw)
 
-    # Attempt PreP-OCR substitution for dropped/confused digits (e.g. 'O' interpreted as letter)
+    # Letter->digit confusion repair for dropped/confused digits: suggest only.
     repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in raw.strip())
     rep_digits = re.sub(r"\D", "", repaired)
     if len(rep_digits) == 12:
-        return _result(rep_digits, CORRECTED, "repaired OCR letter-digit substitutions (PreP-OCR)", raw)
+        return _suggest(rep_digits, "letter-digit confusion repair (PreP-OCR map)", raw)
 
     return _result(
         None, SUSPICIOUS,
@@ -174,12 +217,15 @@ def validate_school_year(raw: str) -> dict:
         normalized = f"{start}-{end}"
 
     if repaired_confusion:
-        status = CORRECTED
-        reason = "repaired OCR letter-digit substitutions (PreP-OCR)"
-    else:
-        status = VALID if normalized == text else CORRECTED
-        reason = None if status == VALID else "normalized separators/whitespace"
-    return _result(normalized, status, reason, raw)
+        return _suggest(normalized, "letter-digit confusion repair (PreP-OCR map)", raw)
+    if normalized == text:
+        return _result(normalized, VALID, None, raw)
+    # Digits outside the matched span (e.g. '12015-2016') mean the match may
+    # have silently dropped part of the value.
+    outside = text[:m.start()] + text[m.end():]
+    if any(c.isdigit() for c in outside):
+        return _suggest(normalized, f"digits outside the year pattern ignored ({outside.strip()!r})", raw)
+    return _result(normalized, NORMALIZED, "normalized separators/whitespace", raw)
 
 
 # ---------------------------------------------------------------------------
@@ -207,9 +253,11 @@ def validate_grade(raw: str, lo: float = 50.0, hi: float = 100.0) -> dict:
         return _result(None, INVALID, f"no numeric content in {text!r}", raw)
 
     # Collapse accidental extra dots, keeping the first
+    dots_collapsed = False
     if kept.count(".") > 1:
         first = kept.find(".")
         kept = kept[: first + 1] + kept[first + 1:].replace(".", "")
+        dots_collapsed = True
 
     try:
         value = float(kept)
@@ -217,23 +265,26 @@ def validate_grade(raw: str, lo: float = 50.0, hi: float = 100.0) -> dict:
         value = None
 
     if value is not None and lo <= value <= hi:
-        status = VALID if kept == text else CORRECTED
-        reason = None if status == VALID else "stripped non-numeric characters"
-        return _result(kept, status, reason, raw)
+        if kept == text:
+            return _result(kept, VALID, None, raw)
+        if not dots_collapsed and _only_formatting_removed(text, kept):
+            return _result(kept, NORMALIZED, "removed surrounding punctuation/whitespace", raw)
+        # Letters or interior characters were dropped ('8a2', '8 2', '7.8.2'):
+        # the remaining digits may not be what the document says.
+        return _suggest(kept, f"non-numeric characters removed from {text!r}", raw)
 
-    # Year-prefix repair, only for clean 4-digit integers
+    # Year-prefix repair ('1981' -> '81'): a semantic change, suggest only.
     if "." not in kept and len(kept) == 4 and kept[:2] in ("19", "20"):
         tail = kept[2:]
         try:
             tail_val = float(tail)
             if lo <= tail_val <= hi:
-                return _result(tail, CORRECTED,
-                                f"removed year-like prefix from {kept!r} "
-                                f"(4-digit value impossible for a grade)", raw)
+                return _suggest(tail, f"removed year-like prefix from {kept!r} "
+                                      f"(4-digit value impossible for a grade)", raw)
         except ValueError:
             pass
 
-    # PreP-OCR optical character confusion repair (e.g. '78.2O' -> '78.20', '8Z' -> '82')
+    # Letter->digit confusion repair (e.g. '78.2O' -> '78.20'): suggest only.
     repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in text)
     rep_kept = re.sub(r"[^\d.]", "", repaired).strip(".")
     if rep_kept.count(".") > 1:
@@ -243,11 +294,11 @@ def validate_grade(raw: str, lo: float = 50.0, hi: float = 100.0) -> dict:
         try:
             r_val = float(rep_kept)
             if lo <= r_val <= hi:
-                return _result(rep_kept, CORRECTED, "PreP-OCR confusion repair: normalized optical digit misreads", raw)
+                return _suggest(rep_kept, "letter-digit confusion repair (PreP-OCR map)", raw)
             if "." not in rep_kept and len(rep_kept) == 4 and rep_kept[:2] in ("19", "20"):
                 rtail = rep_kept[2:]
                 if lo <= float(rtail) <= hi:
-                    return _result(rtail, CORRECTED, "PreP-OCR repair + removed year prefix", raw)
+                    return _suggest(rtail, "letter-digit confusion repair + removed year prefix", raw)
         except ValueError:
             pass
 
@@ -313,8 +364,8 @@ def validate_name(raw: str, min_alpha_ratio: float = 0.55) -> dict:
     # test above proved far too permissive: '3 1 1 Development' has 11 letters
     # to 3 digits and a 79% alphabetic ratio, and 'development' is not a prose
     # marker - so it passed as a VALID name with needs_review=false, off an
-    # image that had already failed alignment. '2ADDANAL, PEARLY' (true value
-    # ZABANAL, PEARLY) passed the same way.
+    # image that had already failed alignment. '5ANTOS, MARIA' (true value
+    # SANTOS, MARIA) passed the same way.
     #
     # Any digit means the model hallucinated or the crop caught a neighbouring
     # numeric field; both deserve a human look. This flags rather than rejects,
@@ -350,7 +401,9 @@ def validate_name(raw: str, min_alpha_ratio: float = 0.55) -> dict:
     if len(text) < 3:
         return _result(None, SUSPICIOUS, "too short to be a name", raw)
 
-    return _result(text, VALID, None, raw)
+    if text == raw.strip():
+        return _result(text, VALID, None, raw)
+    return _result(text, NORMALIZED, "collapsed whitespace", raw)
 
 
 # ---------------------------------------------------------------------------
@@ -379,12 +432,15 @@ def validate_school(raw: str, require_keyword: bool = True) -> dict:
     text = " ".join(raw.split())
     # Tesseract commonly prefixes ruling lines as dashes and stray digits
     # ('——— AGUA Year', '— 4 CABUYAO'). Strip leading noise tokens that are
-    # entirely punctuation or digits, then trim edge punctuation.
+    # entirely punctuation or digits, then trim edge punctuation. Removing a
+    # token that contains DIGITS is recorded, because a digit may be content.
     tokens = text.split()
+    dropped = []
     while tokens and not any(c.isalpha() for c in tokens[0]):
-        tokens.pop(0)
+        dropped.append(tokens.pop(0))
     while tokens and not any(c.isalpha() for c in tokens[-1]):
-        tokens.pop()
+        dropped.append(tokens.pop())
+    dropped_digits = any(c.isdigit() for tok in dropped for c in tok)
     text = " ".join(tokens).strip(" ~`\"'*_|,.;:-—–")
 
     if not text:
@@ -441,7 +497,9 @@ def validate_school(raw: str, require_keyword: bool = True) -> dict:
                             "academy/college) - cannot confirm this is a school "
                             "name rather than a misread", raw)
 
-    # Check local gazetteer for typo recovery
+    # Gazetteer lookup produces a SUGGESTION only. Snapping a recognised name
+    # onto a reference list would silently overwrite what the document says
+    # (agents.md section 6); a near-match is shown to the reviewer instead.
     up_text = text.upper()
     best_match = None
     min_dist = 999
@@ -453,11 +511,13 @@ def validate_school(raw: str, require_keyword: bool = True) -> dict:
             min_dist = dist
             best_match = entry
     if best_match is not None and min_dist > 0:
-        return _result(best_match, CORRECTED, f"fuzzy-matched local gazetteer entry (edit dist {min_dist})", raw)
+        return _suggest(best_match, f"near-match to local gazetteer entry (edit distance {min_dist})", raw)
 
-    status = VALID if text == raw.strip() else CORRECTED
-    reason = None if status == VALID else "trimmed surrounding OCR noise"
-    return _result(text, status, reason, raw)
+    if dropped_digits:
+        return _suggest(text, f"dropped token(s) containing digits {dropped!r}", raw)
+    if text == raw.strip():
+        return _result(text, VALID, None, raw)
+    return _result(text, NORMALIZED, "trimmed surrounding punctuation/whitespace", raw)
 
 
 # ---------------------------------------------------------------------------
@@ -469,12 +529,13 @@ def validate_sex(raw: str) -> dict:
     if not raw or not raw.strip():
         return _result(None, EMPTY, "no OCR output", raw)
     text = re.sub(r"[^\w]", "", raw).upper()
+    # Case and the F/M abbreviation are formatting: the meaning is unchanged.
     if text in ("FEMALE", "F"):
-        status = VALID if raw.strip() == "FEMALE" else CORRECTED
+        status = VALID if raw.strip() == "FEMALE" else NORMALIZED
         reason = None if status == VALID else "normalized sex to FEMALE"
         return _result("FEMALE", status, reason, raw)
     if text in ("MALE", "M"):
-        status = VALID if raw.strip() == "MALE" else CORRECTED
+        status = VALID if raw.strip() == "MALE" else NORMALIZED
         reason = None if status == VALID else "normalized sex to MALE"
         return _result("MALE", status, reason, raw)
     return _result(None, SUSPICIOUS, f"unrecognized sex value: {raw!r}", raw)
@@ -502,22 +563,39 @@ def validate_date(raw: str) -> dict:
         m_match = re.search(r"([A-Z]{3,})\s+([0-9OIlSszZBb]{1,2})[,\s]+([0-9OIlSszZBb]{4})", up)
         if m_match:
             month_token = m_match.group(1)
-            day_str = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in m_match.group(2))
-            year_str = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in m_match.group(3))
+            raw_day, raw_year = m_match.group(2), m_match.group(3)
+            day_str = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in raw_day)
+            year_str = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in raw_year)
             if day_str.isdigit() and year_str.isdigit():
                 d_val, y_val = int(day_str), int(year_str)
                 if 1 <= d_val <= 31 and 1900 <= y_val <= 2025:
-                    matched_month = next((m for m in months if m.startswith(month_token[:3])), month_token)
-                    norm = f"{matched_month} {d_val}, {y_val}"
-                    status = VALID if norm == text.upper() else CORRECTED
-                    return _result(norm, status, None if status == VALID else "normalized date format", raw)
+                    exact_month = next((m for m in months if m.startswith(month_token)), None)
+                    guessed_month = next((m for m in months if m.startswith(month_token[:3])), None)
+                    month = exact_month or guessed_month or month_token
+                    norm = f"{month} {d_val}, {y_val}"
+                    outside = up[:m_match.start()] + up[m_match.end():]
+                    semantic = (
+                        exact_month is None                      # 'JUNK' -> JUNE is a guess
+                        or day_str != raw_day or year_str != raw_year  # letter->digit repair
+                        or any(c.isdigit() for c in outside)     # digits ignored
+                    )
+                    if semantic:
+                        return _suggest(norm, f"date reconstructed from {text!r}", raw)
+                    if norm == text.upper():
+                        return _result(norm, VALID, None, raw)
+                    return _result(norm, NORMALIZED, "normalized date format", raw)
     digits_only = re.sub(r"[^\d/\-]", "", text)
     if digits_only:
         m_iso = re.search(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})", digits_only)
         if m_iso:
             y, m, d = int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))
             if 1900 <= y <= 2025 and 1 <= m <= 12 and 1 <= d <= 31:
-                return _result(f"{y:04d}-{m:02d}-{d:02d}", VALID, None, raw)
+                iso = f"{y:04d}-{m:02d}-{d:02d}"
+                if iso == text:
+                    return _result(iso, VALID, None, raw)
+                if digits_only == m_iso.group(0) and not any(c.isalpha() for c in text):
+                    return _result(iso, NORMALIZED, "normalized to ISO date", raw)
+                return _suggest(iso, f"date reconstructed from {text!r}", raw)
     return _result(None, SUSPICIOUS, f"unrecognized date pattern in {raw!r}", raw)
 
 
@@ -538,10 +616,21 @@ def validate_grade_level(raw: str) -> dict:
         "GRADE 7": "Grade 7", "GRADE 8": "Grade 8", "GRADE 9": "Grade 9", "GRADE 10": "Grade 10",
         "GRADE 11": "Grade 11", "GRADE 12": "Grade 12",
     }
+    cleaned = text.strip(" .,;:-_")
+    # Whole-value match: formatting only (case, '1ST YEAR' -> 'First Year').
+    if cleaned in levels:
+        v = levels[cleaned]
+        if v.upper() == text:
+            return _result(v, VALID, None, raw)
+        return _result(v, NORMALIZED, f"normalized grade level from {raw!r}", raw)
+    # Partial match: the value contains other text, so the level is a guess.
+    # Short roman numerals are never matched inside longer text - a stray
+    # 'I' occurs in almost any word.
     for k, v in levels.items():
-        if k in text:
-            status = VALID if v.upper() == text else CORRECTED
-            return _result(v, status, None if status == VALID else f"normalized grade level from {raw!r}", raw)
+        if len(k) <= 3:
+            continue
+        if re.search(rf"\b{re.escape(k)}\b", cleaned):
+            return _suggest(v, f"grade level found inside {raw!r}", raw)
     return _result(None, SUSPICIOUS, f"unrecognized grade level {raw!r}", raw)
 
 
@@ -574,18 +663,21 @@ VALIDATORS = {
 def validate(raw: str, data_type: str) -> dict:
     """
     Validate raw OCR output against the field's declared data_type.
-    Unknown data_types pass through untouched rather than being rejected -
-    an unvalidated field should not become a failed field.
+    Unknown data_types pass the text through but are marked 'unvalidated',
+    which requires review: nothing has checked that the value is plausible.
     """
     fn = VALIDATORS.get(data_type)
     if fn is None:
         value = raw.strip() if raw else None
-        return _result(value or None, VALID if value else EMPTY,
+        return _result(value or None, UNVALIDATED if value else EMPTY,
                         f"no validator for data_type {data_type!r}", raw)
     return fn(raw)
 
 
-ACCEPTED = {VALID, CORRECTED}
+# Only values that passed validation unchanged or with meaning-preserving
+# formatting are accepted without review. 'corrected' is deliberately NOT
+# accepted: a suggested correction always needs a human decision.
+ACCEPTED = {VALID, NORMALIZED}
 
 
 def needs_review(status: str) -> bool:
@@ -596,46 +688,46 @@ def rank_and_arbitrate_candidates(candidates: list) -> dict:
     """
     Ranks multi-candidate outputs and arbitrates consensus across preprocessing filters.
     Scores candidates based on:
-    1. Validation status rank: exact (5) > corrected (4) > suspicious (2) > low_confidence (1) > invalid (0) > empty (-1) > error (-1)
+    1. Validation status rank: exact/normalized (5) > corrected (4) > suspicious (2) >
+       low_confidence (1) > invalid (0) > empty/error/skipped/unavailable (-1)
     2. Multi-engine/multi-candidate consensus bonus (matching clean values get boosted)
     3. Engine confidence
+
+    Ranking only ORDERS candidates that engines actually produced; it never
+    creates a value. Two further integrity rules apply to the winner:
+      - If another candidate passed validation with a DIFFERENT value, the
+        engines disagree and the winner is flagged for review.
+      - Every candidate is summarised in `candidates` so the reviewer can see
+        the alternatives rather than only the winner.
+
+    The trained ML arbitrator (weights/ensemble_arbitrator.pkl) is NOT used
+    here. It was trained and validated only on a generated candidate corpus
+    (train_arbitrator._generate_arbitrator_training_corpus) and has no
+    evaluation on real candidates, so it must not influence production
+    selection until it is validated (see docs/PHASE_0_IMPLEMENTATION_REPORT.md).
     """
     if not candidates:
         return {
             "value": "", "raw": None, "confidence": None,
             "validation_status": "empty", "needs_review": True,
             "reason": "no candidates evaluated", "method": None,
+            "candidates": [],
         }
 
     status_rank = {
-        "exact": 5, "corrected": 4, "suspicious": 2,
-        "low_confidence": 1, "invalid": 0, "empty": -1, "error": -1, "skipped": -1
+        "exact": 5, "normalized": 5, "corrected": 4, "suspicious": 2,
+        "low_confidence": 1, "unvalidated": 1, "invalid": 0,
+        "empty": -1, "error": -1, "skipped": -1, "engine_unavailable": -1,
     }
 
     val_counts = {}
     for c in candidates:
         v = c.get("value")
         st = c.get("validation_status")
-        if v and st in ("exact", "corrected", "suspicious"):
+        if v and st in ("exact", "normalized", "suspicious"):
             val_counts[v] = val_counts.get(v, 0) + 1
 
-    # Optional Trained ML Arbitrator scoring (hot-reloaded from backend/CV/weights/)
-    ml_probs = None
-    try:
-        try:
-            from training.model_lab_engine import get_active_config
-            from training.train_arbitrator import score_candidates_with_arbitrator
-        except ImportError:
-            from CV.training.model_lab_engine import get_active_config
-            from CV.training.train_arbitrator import score_candidates_with_arbitrator
-
-        if get_active_config().get("use_trained_models_in_production", True):
-            ml_probs = score_candidates_with_arbitrator(candidates)
-    except Exception:
-        ml_probs = None
-
-    def score_candidate(idx_and_cand):
-        idx, cand = idx_and_cand
+    def score_candidate(cand):
         st = cand.get("validation_status", "empty")
         s = status_rank.get(st, -1) * 10.0
         conf = cand.get("confidence") or 0.0
@@ -643,13 +735,30 @@ def rank_and_arbitrate_candidates(candidates: list) -> dict:
         v = cand.get("value")
         if v and val_counts.get(v, 0) > 1:
             s += 3.0 * val_counts[v]
-        if ml_probs is not None and idx < len(ml_probs):
-            s += float(ml_probs[idx]) * 4.5
         return s
 
-    best_idx, best_cand = max(enumerate(candidates), key=score_candidate)
-    if ml_probs is not None and best_idx < len(ml_probs):
-        best_cand = dict(best_cand)
-        best_cand["ml_arbitrator_score"] = round(float(ml_probs[best_idx]) * 100.0, 1)
-    return best_cand
+    best = dict(max(candidates, key=score_candidate))
+    best["candidates"] = [
+        {
+            "method": c.get("method"),
+            "value": c.get("value"),
+            "raw": c.get("raw"),
+            "suggested_value": c.get("suggested_value"),
+            "confidence": c.get("confidence"),
+            "validation_status": c.get("validation_status"),
+        }
+        for c in candidates
+    ]
+
+    accepted_values = {
+        c.get("value") for c in candidates
+        if c.get("value") and c.get("validation_status") in ACCEPTED
+    }
+    if best.get("value") and len(accepted_values) > 1:
+        others = sorted(v for v in accepted_values if v != best.get("value"))
+        detail = f"recognition candidates disagree (alternatives: {others})"
+        best["needs_review"] = True
+        best["disagreement"] = True
+        best["reason"] = f"{best['reason']}; {detail}" if best.get("reason") else detail
+    return best
 

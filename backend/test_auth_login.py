@@ -49,10 +49,13 @@ class TestAuthLoginFlow(unittest.TestCase):
             self.assertIn(pattern, backend_gitignore)
 
     def test_frontend_api_client_defaults_to_production_render_backend(self):
-        client_js = (Path(__file__).resolve().parent.parent / "frontend" / "src" / "shared" / "lib" / "axios" / "api.client.js").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("https://docuchain-backend-v2.onrender.com", client_js)
+        # H3: the production default lives in apiBaseUrl.js (production builds
+        # only); development must name a local backend explicitly.
+        axios_dir = Path(__file__).resolve().parent.parent / "frontend" / "src" / "shared" / "lib" / "axios"
+        client_js = (axios_dir / "api.client.js").read_text(encoding="utf-8")
+        resolver_js = (axios_dir / "apiBaseUrl.js").read_text(encoding="utf-8")
+        self.assertIn("https://docuchain-backend-v2.onrender.com", resolver_js)
+        self.assertIn("resolveApiBaseUrl(import.meta.env)", client_js)
 
     def test_env_examples_contain_placeholders_and_no_real_secrets(self):
         backend_example = (Path(__file__).resolve().parent / ".env.example").read_text(

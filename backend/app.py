@@ -12,8 +12,8 @@ from api.requestor.routes import bp as requestor_bp
 from api.users.routes import bp as users_bp
 from api.cv.routes import bp as cv_bp
 from api.cv_external.routes import bp as cv_external_bp
-from api.model_lab.routes import bp as model_lab_bp
 from api.landing.routes import bp as landing_bp
+from api.records.routes import bp as records_bp
 from config import Config
 
 
@@ -43,7 +43,13 @@ app.register_blueprint(requestor_bp)
 app.register_blueprint(auth_bp)
 app.register_blueprint(cv_bp)
 app.register_blueprint(cv_external_bp)
-app.register_blueprint(model_lab_bp)
+app.register_blueprint(records_bp)
+if app.config.get("ENABLE_MODEL_LAB"):
+    # Research/training endpoints (Admin only, Phase 0 policies apply). Off in
+    # production by default so that scikit-learn and the CV.training stack
+    # are not part of the inference process (Phase 1B).
+    from api.model_lab.routes import bp as model_lab_bp
+    app.register_blueprint(model_lab_bp)
 app.register_blueprint(landing_bp)
 
 app.security_schemes = {
@@ -103,8 +109,10 @@ def handle_http_exception(e):
 
 @app.errorhandler(Exception)
 def handle_unexpected_exception(e):
+    # The exception text is logged server-side only: it can contain document
+    # content, file paths or query details and must not reach the client.
     app.logger.exception("Unhandled exception occurred")
-    return {"message": "Internal server error", "error": str(e)}, 500
+    return {"message": "Internal server error"}, 500
 
 
 if __name__ == "__main__":

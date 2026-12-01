@@ -199,6 +199,35 @@ def best_alignment(target: np.ndarray, reference: np.ndarray):
     return best
 
 
+def estimate_alignment(target: np.ndarray, reference: np.ndarray,
+                       min_inliers: int = None) -> dict:
+    """
+    Same algorithm and SAME acceptance rule as align_to_reference(), but
+    returns the geometry instead of a warped image (Phase 1C dual-resolution
+    processing). Nothing is warped here.
+
+        {"ok": bool, "inliers": int, "H": 3x3 target(rotated)->reference or None,
+         "quarter_turns": k (np.rot90 turns applied to target before H),
+         "detail": str}
+
+    The transform from the UNROTATED target to the reference is
+        H @ geometry.rot90_matrix(k, target_w, target_h).
+    """
+    if min_inliers is None:
+        min_inliers = MIN_INLIERS
+    best = best_alignment(target, reference)
+    if best is None:
+        _H, inliers = compute_alignment(target, reference)
+        return {"ok": False, "inliers": int(inliers or 0), "H": None, "quarter_turns": 0,
+                "detail": "no plausible transform at any orientation"}
+    _cand, H, inliers, why, turns = best
+    if inliers < min_inliers:
+        return {"ok": False, "inliers": int(inliers), "H": H, "quarter_turns": int(turns),
+                "detail": f"{inliers} inliers < {min_inliers}"}
+    detail = why + (f", rotated {turns * 90}deg to match" if turns else "")
+    return {"ok": True, "inliers": int(inliers), "H": H, "quarter_turns": int(turns), "detail": detail}
+
+
 def align_to_reference(target: np.ndarray, reference: np.ndarray,
                         min_inliers: int = MIN_INLIERS, return_detail: bool = False,
                         return_mask: bool = False):

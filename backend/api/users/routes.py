@@ -1,6 +1,7 @@
 from apiflask import APIBlueprint
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
+from api.authz import ADMIN_ROLES, roles_required
 from api.users import service
 from api.users.schema import CreateUserIn, EditUserIn, GetUserOut
 
@@ -21,7 +22,8 @@ def get_all_users():
 
 
 @bp.post("/create")
-@jwt_required()
+@bp.doc(security="bearerAuth")
+@roles_required(ADMIN_ROLES)
 @bp.input(CreateUserIn)
 @bp.output(GetUserOut, status_code=201)
 def create_user(json_data):
@@ -34,6 +36,8 @@ def create_user(json_data):
 
 
 @bp.patch("/edit")
+@bp.doc(security="bearerAuth")
+@roles_required(ADMIN_ROLES)
 @bp.input(EditUserIn)
 @bp.output(GetUserOut)
 def edit_user(json_data):

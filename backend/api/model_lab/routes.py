@@ -1,6 +1,7 @@
 from apiflask import APIBlueprint
 from flask import request
 
+from api.authz import ADMIN_ROLES, roles_required
 from api.model_lab import service
 
 bp = APIBlueprint(
@@ -11,18 +12,24 @@ bp = APIBlueprint(
 
 
 @bp.get("/status")
+@bp.doc(security="bearerAuth")
+@roles_required(ADMIN_ROLES)
 def get_model_lab_status():
     return service.get_status_service()
 
 
 @bp.post("/toggle-production")
+@bp.doc(security="bearerAuth")
+@roles_required(ADMIN_ROLES)
 def toggle_production_pipeline():
     payload = request.get_json(silent=True) or {}
-    use_trained = bool(payload.get("use_trained_models_in_production", True))
+    use_trained = bool(payload.get("use_trained_models_in_production", False))
     return service.toggle_production_service(use_trained_models=use_trained)
 
 
 @bp.post("/generate-dataset")
+@bp.doc(security="bearerAuth")
+@roles_required(ADMIN_ROLES)
 def generate_dataset():
     payload = request.get_json(silent=True) or {}
     return service.generate_dataset_service(
@@ -33,6 +40,8 @@ def generate_dataset():
 
 
 @bp.post("/train")
+@bp.doc(security="bearerAuth")
+@roles_required(ADMIN_ROLES)
 def train_models():
     payload = request.get_json(silent=True) or {}
     return service.train_models_service(
@@ -44,6 +53,8 @@ def train_models():
 
 
 @bp.post("/predict")
+@bp.doc(security="bearerAuth")
+@roles_required(ADMIN_ROLES)
 def predict_playground():
     image = request.files.get("image")
     template_hint = request.form.get("template")

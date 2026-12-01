@@ -37,14 +37,18 @@ Requirements:
 import argparse
 import glob
 import json
+import logging
 import os
 import sys
+import time
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pytesseract
 from PIL import Image
+
+_LOG = logging.getLogger(__name__)
 
 try:
     from CV.document_boundary import detect_and_warp
@@ -193,6 +197,17 @@ def correct_orientation(image: np.ndarray, min_confidence: float = 1.5) -> np.nd
     overhead - it can be safely disabled by passing apply_orientation_fix=False
     to preprocess_common(), or deleted entirely at that point.
     """
+    code = osd_rotate_code(image, min_confidence=min_confidence)
+    return image if code is None else cv2.rotate(image, code)
+
+
+def osd_rotate_code(image: np.ndarray, min_confidence: float = 1.5):
+    """
+    The cv2.rotate code Tesseract OSD recommends for `image`, or None (no
+    rotation, low confidence, or OSD unavailable). Split out of
+    correct_orientation() so dual-resolution processing can record the
+    rotation as an explicit transform (Phase 1C).
+    """
     h, w = image.shape[:2]
     max_dim = 2500
     scale = max_dim / max(h, w)
@@ -202,20 +217,17 @@ def correct_orientation(image: np.ndarray, min_confidence: float = 1.5) -> np.nd
         osd = pytesseract.image_to_osd(small, output_type=pytesseract.Output.DICT)
         rotate_by = osd.get("rotate", 0)
         confidence = osd.get("orientation_conf", 0)
-    except pytesseract.TesseractError:
-        # OSD can fail on very sparse/blank or low-confidence images; skip
-        # rotation rather than crash the whole batch on one bad image.
-        return image
+    except (pytesseract.TesseractError, pytesseract.TesseractNotFoundError, OSError):
+        # OSD can fail on very sparse/blank or low-confidence images, and is
+        # impossible when the Tesseract binary is missing; skip rotation
+        # rather than crash. Registration against the reference (which tries
+        # all four orientations) still corrects a sideways page.
+        return None
 
     if confidence < min_confidence or rotate_by == 0:
-        return image
-    elif rotate_by == 90:
-        return cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE)
-    elif rotate_by == 180:
-        return cv2.rotate(image, cv2.ROTATE_180)
-    elif rotate_by == 270:
-        return cv2.rotate(image, cv2.ROTATE_90_COUNTERCLOCKWISE)
-    return image
+        return None
+    return {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180,
+            270: cv2.ROTATE_90_COUNTERCLOCKWISE}.get(rotate_by)
 
 
 def deskew(gray: np.ndarray) -> np.ndarray:
@@ -369,6 +381,8 @@ def _find_reference_file(ref_name: str, regions_path: str, image_path: str,
             pass
     candidates.append(os.path.join(os.path.dirname(os.path.abspath(image_path)), ref_name))
     candidates.append(os.path.join(os.path.dirname(os.path.abspath(regions_path)), ref_name))
+    # Default location of the reference photographs in this repository.
+    candidates.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "Images", ref_name))
     return next((c for c in candidates if os.path.isfile(c)), None)
 
 
@@ -480,6 +494,170 @@ def orient_image(image: np.ndarray, regions_path: str = None,
     if apply_orientation_fix:
         return correct_orientation(image)
     return image
+
+
+# ---------------------------------------------------------------------------
+# Dual-resolution geometry (Phase 1C)
+# ---------------------------------------------------------------------------
+#
+# Detection-resolution images are used for orientation and registration; the
+# result is ONE transform H_original_to_frame. Recognition crops are cut from
+# the original through its inverse (geometry.rectify_region). The legacy
+# prepare_whole_image()/extract_region() path is kept for the offline tools
+# (label_tool, roi_preview, batch_preview, calibrate_regions) and for
+# benchmark comparisons.
+
+_DUAL_REF_CACHE = {}
+
+
+def orient_with_matrix(image: np.ndarray, regions_path: str = None,
+                       apply_orientation_fix: bool = True):
+    """
+    Same decisions as orient_image(), returning (oriented_image, R) where R
+    maps input pixel coordinates to oriented pixel coordinates.
+    """
+    try:
+        from geometry import cv2_rotate_matrix
+    except ImportError:
+        from CV.geometry import cv2_rotate_matrix
+    state = {"img": image, "R": np.eye(3)}
+
+    def _rot(code):
+        h, w = state["img"].shape[:2]
+        state["R"] = cv2_rotate_matrix(code, w, h) @ state["R"]
+        state["img"] = cv2.rotate(state["img"], code)
+
+    if regions_path is not None:
+        metadata = load_region_metadata(regions_path)
+        raw_aspect = metadata.get("_raw_aspect")
+        if raw_aspect in ("portrait", "landscape"):
+            h, w = state["img"].shape[:2]
+            if (h > w) != (raw_aspect == "portrait"):
+                _rot(cv2.ROTATE_90_CLOCKWISE)
+        fixed_rotation = metadata.get("_fixed_rotation")
+        if fixed_rotation is not None:
+            codes = {0: None, 90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180,
+                     270: cv2.ROTATE_90_COUNTERCLOCKWISE}
+            if fixed_rotation not in codes:
+                raise ValueError(f"_fixed_rotation must be 0/90/180/270, got {fixed_rotation}")
+            if codes[fixed_rotation] is not None:
+                _rot(codes[fixed_rotation])
+            return state["img"], state["R"]
+
+    if apply_orientation_fix:
+        code = osd_rotate_code(state["img"])
+        if code is not None:
+            _rot(code)
+    return state["img"], state["R"]
+
+
+def _reference_detection_image(ref_file: str, regions_path: str, apply_orientation_fix: bool,
+                                detection_edge: int):
+    """Reference image at detection resolution, oriented like its regions file (cached)."""
+    try:
+        from document_image import load_document
+    except ImportError:
+        from CV.document_image import load_document
+    key = (os.path.abspath(ref_file), os.path.basename(str(regions_path)), detection_edge,
+           bool(apply_orientation_fix))
+    if key not in _DUAL_REF_CACHE:
+        ref_doc = load_document(ref_file, detection_edge=detection_edge)
+        oriented, _ = orient_with_matrix(ref_doc.detection, regions_path=regions_path,
+                                         apply_orientation_fix=apply_orientation_fix)
+        _DUAL_REF_CACHE[key] = np.ascontiguousarray(oriented)
+    return _DUAL_REF_CACHE[key]
+
+
+def register_document(doc, regions_path: str = None, apply_orientation_fix: bool = True,
+                      image_path: str = None, reference_dir: str = None) -> dict:
+    """
+    Orientation + registration on the DETECTION image of a DocumentImage.
+
+    Returns:
+        {"H_original_to_frame": 3x3, "frame_size": (w, h),
+         "frame": "reference" | "oriented_detection",
+         "registered": bool,
+         "report": {attempted, ok, inliers, detail} (same keys as prepare_whole_image),
+         "H_detection_to_frame": 3x3, "orientation": 3x3}
+
+    Acceptance is unchanged from Phase 0: align_to_reference.estimate_alignment
+    applies the same MIN_INLIERS rule as align_to_reference.
+    """
+    try:
+        from geometry import rot90_matrix
+    except ImportError:
+        from CV.geometry import rot90_matrix
+    S = doc.S_original_to_detection
+    oriented, R = orient_with_matrix(doc.detection, regions_path=regions_path,
+                                     apply_orientation_fix=apply_orientation_fix)
+    oriented = np.ascontiguousarray(oriented)
+    H_det_to_frame = R
+    frame_size = (oriented.shape[1], oriented.shape[0])
+    frame = "oriented_detection"
+    registered = False
+    report = {"attempted": False, "ok": None, "inliers": None, "detail": "alignment not attempted"}
+
+    ref_name = load_region_metadata(regions_path).get("_reference_image") if regions_path else None
+    if ref_name and image_path and os.path.basename(image_path) != os.path.basename(ref_name):
+        ref_file = _find_reference_file(ref_name, regions_path, image_path, reference_dir=reference_dir)
+        if not ref_file:
+            report.update({"attempted": False, "ok": False, "inliers": None,
+                           "detail": (f"reference image '{ref_name}' not found - coordinates were "
+                                      "calibrated against it, so crops may be off-target")})
+        else:
+            try:
+                try:
+                    from align_to_reference import estimate_alignment
+                except ImportError:
+                    from CV.align_to_reference import estimate_alignment
+                ref = _reference_detection_image(ref_file, regions_path, apply_orientation_fix,
+                                                 max(doc.detection.shape[:2]))
+                g_t = cv2.resize(cv2.cvtColor(oriented, cv2.COLOR_BGR2GRAY), (128, 128))
+                g_r = cv2.resize(cv2.cvtColor(ref, cv2.COLOR_BGR2GRAY), (128, 128))
+                if oriented.shape == ref.shape and float(np.mean(cv2.absdiff(g_t, g_r))) < 4.5:
+                    report.update({"attempted": False, "ok": True, "inliers": 9999,
+                                   "detail": "target matches reference image; alignment not needed"})
+                    registered, frame = True, "reference"
+                    frame_size = (ref.shape[1], ref.shape[0])
+                else:
+                    est = estimate_alignment(oriented, ref)
+                    report.update({
+                        "attempted": True, "ok": bool(est["ok"]), "inliers": int(est["inliers"]),
+                        "detail": (None if est["ok"] else
+                                   f"alignment failed ({est['inliers']} inliers) - the page was not "
+                                   "warped into the reference frame, so every crop may be off-target")})
+                    if est["ok"]:
+                        k = est["quarter_turns"]
+                        H_det_to_frame = est["H"] @ rot90_matrix(k, oriented.shape[1], oriented.shape[0]) @ R
+                        frame_size = (ref.shape[1], ref.shape[0])
+                        registered, frame = True, "reference"
+                        report["quarter_turns"] = k
+            except Exception as e:
+                report.update({"attempted": True, "ok": False, "inliers": None,
+                               "detail": f"alignment errored: {type(e).__name__}"})
+
+    return {
+        "H_original_to_frame": H_det_to_frame @ S,
+        "H_detection_to_frame": H_det_to_frame,
+        "orientation": R,
+        "frame_size": frame_size,
+        "frame": frame,
+        "registered": registered,
+        "report": report,
+    }
+
+
+def _frame_preview(doc, geom: dict, max_width: int = 720):
+    """Small preview of the page in the frame (from the detection image, cheap)."""
+    try:
+        fw, fh = geom["frame_size"]
+        s = min(1.0, max_width / float(fw))
+        P = np.array([[s, 0, 0], [0, s, 0], [0, 0, 1.0]]) @ geom["H_detection_to_frame"]
+        prev = cv2.warpPerspective(doc.detection, P, (max(1, int(fw * s)), max(1, int(fh * s))),
+                                   borderMode=cv2.BORDER_CONSTANT, borderValue=(255, 255, 255))
+        return _preview_data_uri(prev)
+    except Exception:
+        return None
 
 
 def extract_region(image: np.ndarray, region: dict) -> np.ndarray:
@@ -717,28 +895,167 @@ def suppress_horizontal_rulings(binary: np.ndarray, min_line_width: int = 25,
         protect_vertical_stems: preserves vertical strokes intersecting the underline
     """
     img = binary.copy()
-    h, w = img.shape[:2]
-    min_w = max(min_line_width, int(w * 0.08))
+    lines_to_remove = ruling_line_mask(img, horizontal=True, vertical=False,
+                                       min_line_width=min_line_width,
+                                       min_width_frac=0.08,
+                                       protect_crossing_strokes=protect_vertical_stems)
+    return cv2.subtract(img, lines_to_remove)
 
-    # Detect horizontal lines
-    h_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (min_w, 1))
-    horizontal_lines = cv2.morphologyEx(img, cv2.MORPH_OPEN, h_kernel)
 
-    if protect_vertical_stems:
-        # Detect vertical strokes crossing the horizontal line
-        v_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 6))
-        vertical_strokes = cv2.morphologyEx(img, cv2.MORPH_OPEN, v_kernel)
-        # Intersections between vertical strokes and horizontal lines
-        intersections = cv2.bitwise_and(horizontal_lines, vertical_strokes)
-        # Dilate intersections slightly to protect letter junctions
-        intersections_dilated = cv2.dilate(intersections, cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)))
-        # Remove protected intersections from lines to be subtracted
-        lines_to_remove = cv2.subtract(horizontal_lines, intersections_dilated)
-    else:
-        lines_to_remove = horizontal_lines
+def _line_mask(binary: np.ndarray, length: int, horizontal: bool,
+               protect: bool, stem_length: int) -> np.ndarray:
+    """
+    Pixels of straight runs at least `length` long in one direction, minus
+    the junctions where a stroke crosses them in the other direction.
+    A crossing stroke is any perpendicular run of >= stem_length pixels;
+    the junction is dilated by 1 px so the stroke stays connected.
+    """
+    kernel = (length, 1) if horizontal else (1, length)
+    lines = cv2.morphologyEx(binary, cv2.MORPH_OPEN,
+                             cv2.getStructuringElement(cv2.MORPH_RECT, kernel))
+    if not protect:
+        return lines
+    stem_kernel = (1, stem_length) if horizontal else (stem_length, 1)
+    strokes = cv2.morphologyEx(binary, cv2.MORPH_OPEN,
+                               cv2.getStructuringElement(cv2.MORPH_RECT, stem_kernel))
+    junctions = cv2.dilate(cv2.bitwise_and(lines, strokes),
+                           cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)))
+    return cv2.subtract(lines, junctions)
 
-    cleaned = cv2.subtract(img, lines_to_remove)
-    return cleaned
+
+def ruling_line_mask(binary: np.ndarray, horizontal: bool = True, vertical: bool = False,
+                     min_line_width: int = 25, min_line_height: int = 25,
+                     min_width_frac: float = 0.08, min_height_frac: float = 0.08,
+                     protect_crossing_strokes: bool = True,
+                     stem_length: int = 6, vertical_edge_band: float = None) -> np.ndarray:
+    """
+    Mask (255) of printed ruling-line pixels to suppress in a binary image
+    (255 = ink). Generalises the original underline suppression to both
+    directions.
+
+    horizontal / vertical: which rulings to look for. A horizontal ruling must
+        span max(min_line_width, min_width_frac * width) pixels; a vertical one
+        max(min_line_height, min_height_frac * height).
+    protect_crossing_strokes: keep the pixels where a handwriting/print stroke
+        crosses the line (see _line_mask), so strokes are not cut in two.
+    stem_length: minimum perpendicular run counted as a crossing stroke. It
+        must exceed the line's own thickness, otherwise the whole line counts
+        as "crossing" itself and nothing is removed.
+    vertical_edge_band: if set (fraction of width), vertical rulings are only
+        looked for within this band at the left and right edges - where a
+        cell's own borders are - so a tall handwritten '1' or '7' in the
+        middle of a cell can never be taken for a ruling.
+    """
+    h, w = binary.shape[:2]
+    mask = np.zeros_like(binary)
+    if horizontal:
+        length = max(min_line_width, int(w * min_width_frac))
+        mask = cv2.bitwise_or(mask, _line_mask(binary, length, True,
+                                               protect_crossing_strokes, stem_length))
+    if vertical:
+        length = max(min_line_height, int(h * min_height_frac))
+        v = _line_mask(binary, length, False, protect_crossing_strokes, stem_length)
+        if vertical_edge_band is not None:
+            band = max(1, int(round(w * vertical_edge_band)))
+            if 2 * band < w:
+                v[:, band:w - band] = 0
+        mask = cv2.bitwise_or(mask, v)
+    return mask
+
+
+def _median_run_length(mask: np.ndarray, axis: int) -> int:
+    """Median length of the ink runs of `mask` along `axis` (0 = down columns)."""
+    m = (mask > 0).astype(np.int8)
+    if axis == 1:
+        m = m.T
+    runs = []
+    for col in m.T:
+        d = np.diff(np.concatenate(([0], col, [0])))
+        starts, ends = np.where(d == 1)[0], np.where(d == -1)[0]
+        runs.extend((ends - starts).tolist())
+    return int(np.median(runs)) if runs else 0
+
+
+def red_hue_mask(bgr: np.ndarray, min_saturation: int = 80, min_value: int = 50) -> np.ndarray:
+    """255 where a pixel is red-hued (red ink, red annotations)."""
+    if bgr.ndim != 3:
+        return np.zeros(bgr.shape[:2], dtype=np.uint8)
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    hue, sat, val = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    red = ((hue <= 10) | (hue >= 170)) & (sat >= min_saturation) & (val >= min_value)
+    return red.astype(np.uint8) * 255
+
+
+def clean_cell_rulings(cell: np.ndarray, horizontal: bool = True, vertical: bool = True,
+                       min_width_frac: float = 0.6, min_height_frac: float = 0.7,
+                       vertical_edge_band: float = 0.15,
+                       preserve_red: bool = True):
+    """
+    Return (cleaned_copy, report) for a table-cell crop: printed ruling lines
+    that the cell crop caught are painted over with the paper colour. The
+    input crop is never modified.
+
+    Controls, all conservative so content survives:
+      - a horizontal ruling must span >= 60% of the cell width, a vertical one
+        >= 70% of the cell height and lie in the outer 15% of the width
+        (cell borders), so handwriting strokes, a minus sign or a decimal
+        point never qualify on length alone;
+      - strokes crossing or touching a ruling keep their junction pixels
+        (stem length scales with the measured line thickness);
+      - red-hued pixels are never removed (preserve_red): red entries and
+        annotations are content until their meaning is confirmed.
+
+    report: {"applied", "removed_px", "horizontal_px", "vertical_px",
+             "red_protected_px", "line_thickness_px"}.
+    """
+    report = {"applied": False, "removed_px": 0, "horizontal_px": 0, "vertical_px": 0,
+              "red_protected_px": 0, "line_thickness_px": None}
+    if cell is None or cell.size == 0 or min(cell.shape[:2]) < 8:
+        return (cell.copy() if cell is not None else cell), report
+    colour = cell if cell.ndim == 3 else cv2.cvtColor(cell, cv2.COLOR_GRAY2BGR)
+    gray = cv2.cvtColor(colour, cv2.COLOR_BGR2GRAY)
+    block = min(25, (min(gray.shape[:2]) // 2) * 2 - 1)
+    if block < 3:
+        return cell.copy(), report
+    binary = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                                   cv2.THRESH_BINARY_INV, block, 10)
+
+    # Measure line thickness from unprotected long runs, then protect strokes
+    # whose perpendicular extent exceeds it.
+    raw_h = ruling_line_mask(binary, horizontal=horizontal, vertical=False, min_line_width=8,
+                             min_width_frac=min_width_frac, protect_crossing_strokes=False)
+    raw_v = ruling_line_mask(binary, horizontal=False, vertical=vertical, min_line_height=8,
+                             min_height_frac=min_height_frac, protect_crossing_strokes=False,
+                             vertical_edge_band=vertical_edge_band)
+    thickness = max(_median_run_length(raw_h, axis=0), _median_run_length(raw_v, axis=1))
+    stem = max(6, 2 * thickness + 1)
+    report["line_thickness_px"] = thickness or None
+
+    h_mask = ruling_line_mask(binary, horizontal=horizontal, vertical=False, min_line_width=8,
+                              min_width_frac=min_width_frac, stem_length=stem)
+    v_mask = ruling_line_mask(binary, horizontal=False, vertical=vertical, min_line_height=8,
+                              min_height_frac=min_height_frac, stem_length=stem,
+                              vertical_edge_band=vertical_edge_band)
+    remove = cv2.bitwise_or(h_mask, v_mask)
+    if preserve_red:
+        red = cv2.dilate(red_hue_mask(colour), cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)))
+        report["red_protected_px"] = int(np.count_nonzero(cv2.bitwise_and(remove, red)))
+        remove = cv2.subtract(remove, red)
+
+    n = int(np.count_nonzero(remove))
+    cleaned = cell.copy()
+    if n:
+        paper = binary == 0
+        if cleaned.ndim == 3:
+            bg = np.median(colour[paper], axis=0) if paper.any() else np.array([255, 255, 255])
+            cleaned[remove > 0] = bg.astype(cleaned.dtype)
+        else:
+            bg = np.median(gray[paper]) if paper.any() else 255
+            cleaned[remove > 0] = np.uint8(bg)
+    report.update({"applied": n > 0, "removed_px": n,
+                   "horizontal_px": int(np.count_nonzero(cv2.bitwise_and(remove, h_mask))),
+                   "vertical_px": int(np.count_nonzero(cv2.bitwise_and(remove, v_mask)))})
+    return cleaned, report
 
 
 def preprocess_typewriter(roi: np.ndarray) -> np.ndarray:
@@ -790,14 +1107,28 @@ _TESSERACT_BIN_CHECKED = False
 
 
 def _is_tesseract_available() -> bool:
+    """
+    True when a Tesseract binary can be executed: either on PATH, or at the
+    explicit location _configure_tesseract() found (TESSERACT_CMD or a
+    standard install directory). Previously only PATH was checked, so a
+    correctly configured Windows install was reported as missing.
+    """
     global _TESSERACT_BIN_PATH, _TESSERACT_BIN_CHECKED
     if hasattr(pytesseract.image_to_data, "_mock_name"):
         return True
     if not _TESSERACT_BIN_CHECKED:
         import shutil
-        _TESSERACT_BIN_PATH = shutil.which("tesseract")
+        configured = pytesseract.pytesseract.tesseract_cmd
+        if configured and os.path.isfile(configured):
+            _TESSERACT_BIN_PATH = configured
+        else:
+            _TESSERACT_BIN_PATH = shutil.which(configured or "tesseract") or shutil.which("tesseract")
         _TESSERACT_BIN_CHECKED = True
     return bool(_TESSERACT_BIN_PATH)
+
+
+class EngineUnavailable(RuntimeError):
+    """A recognition engine cannot run in this environment (not a read failure)."""
 
 
 def run_ocr(image: np.ndarray, psm: int = 6, lang: str = "eng",
@@ -809,7 +1140,7 @@ def run_ocr(image: np.ndarray, psm: int = 6, lang: str = "eng",
     Tesseract returns no valid tokens, confidence is None.
     """
     if not _is_tesseract_available():
-        raise RuntimeError("tesseract binary is not installed or not in PATH")
+        raise EngineUnavailable("tesseract binary is not installed or not in PATH")
 
     config = f"--oem 3 --psm {psm}"
     if whitelist:
@@ -840,7 +1171,8 @@ def run_ocr(image: np.ndarray, psm: int = 6, lang: str = "eng",
 
 def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
                       min_confidence=60.0, model=None,
-                      align_failed=False, align_detail=None):
+                      align_failed=False, align_detail=None,
+                      confidence_source=None):
     """
     Run field-specific validation and return the per-field record.
 
@@ -849,15 +1181,22 @@ def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
     so a hallucinated name surfaces as needs_review with the raw text kept
     for audit rather than being published as fact. See validators.py.
 
-    Confidence is a second, independent signal. Tesseract reports per-word
-    confidence, and a result can be shaped correctly while still being
-    wrong - 'division' came back as '——— AGUA Year' (true value LAGUNA) at
-    30.5% confidence and passed every format check. Anything below
-    min_confidence is flagged regardless of what the validator concluded.
-    TrOCR reports no confidence (None), so this only affects Tesseract
-    fields; that asymmetry is deliberate rather than a fabricated score.
+    Confidence is a second, independent signal and is only ever an ENGINE's
+    own score (Tesseract mean word confidence, EasyOCR mean confidence).
+    Anything below min_confidence is flagged regardless of what the
+    validator concluded. When the engine reports no confidence (TrOCR), the
+    field is flagged too: an unscored value has not been shown to be
+    reliable, and no number is invented to fill the gap.
+
+    Semantic corrections proposed by a validator are stored separately in
+    `suggested_value`; the value itself is left empty and review is required.
     """
     from validators import validate, needs_review
+
+    try:
+        from extraction_status import EXTRACTED, NEEDS_REVIEW, UNREADABLE, UNVERIFIED
+    except ImportError:
+        from CV.extraction_status import EXTRACTED, NEEDS_REVIEW, UNREADABLE, UNVERIFIED
 
     # Validate the CLEANED value - that is what gets published, and cleanup
     # removes printed-label fragments the validators deliberately leave
@@ -873,33 +1212,51 @@ def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
         checked = validate(model_raw, data_type)
 
     status = checked["status"]
+    content_status = status  # the validator's verdict on the text itself
     reason = checked["reason"]
     review = needs_review(status)
+    value = checked["value"] if checked["value"] is not None else ""
 
-    if (not review and confidence is not None and confidence < min_confidence):
+    if not review and value and confidence is None:
+        review = True
+        detail = "recognition engine reported no confidence score"
+        reason = f"{reason}; {detail}" if reason else detail
+    elif not review and confidence is not None and confidence < min_confidence:
         review = True
         status = "low_confidence"
         detail = f"OCR confidence {confidence:.1f}% below {min_confidence:.0f}%"
         reason = f"{reason}; {detail}" if reason else detail
 
-    # Alignment failure invalidates the whole page, not one field: the crops
-    # were taken from coordinates calibrated against a reference the image was
-    # never warped into, so every value may come from the wrong part of the
-    # paper. A well-formed value is not evidence the crop was right - IMG_0959
-    # produced a clean-looking student_name off a page that failed alignment
-    # at 253 inliers. This overrides a passing validation precisely because
-    # passing validation is what makes such a value dangerous.
+    # Registration failure invalidates the whole page, not one field: the
+    # crops were taken from coordinates calibrated against a reference the
+    # image was never warped into, so every value may come from the wrong
+    # part of the paper. A well-formed value is not evidence the crop was
+    # right. This overrides a passing validation precisely because passing
+    # validation is what makes such a value dangerous.
     if align_failed:
         review = True
         status = "unaligned"
         detail = align_detail or "page alignment failed - crops may be off-target"
         reason = f"{reason}; {detail}" if reason else detail
 
+    raw_text = model_raw if model_raw is not None else raw_value
+    if value and not review:
+        extraction = EXTRACTED
+    elif value or checked.get("suggestion") or (raw_text and str(raw_text).strip()):
+        extraction = NEEDS_REVIEW
+    else:
+        extraction = UNREADABLE
+
     return {
-        "value": checked["value"] if checked["value"] is not None else "",
-        "raw": model_raw if model_raw is not None else raw_value,
+        "value": value,
+        "raw": raw_text,
         "confidence": confidence,
+        "confidence_source": confidence_source if confidence is not None else None,
         "validation_status": status,
+        # validation_status can be overwritten by page-level or confidence
+        # flags ('unaligned', 'low_confidence'); this keeps what the field
+        # validator itself concluded about the text, for the Stage 2 decision.
+        "content_validation_status": content_status,
         "needs_review": review,
         "reason": reason,
         "method": method,
@@ -908,293 +1265,64 @@ def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
         # so recording it per field is the only way to audit a result later
         # or reproduce it. None for Tesseract fields.
         "model": model,
+        "suggested_value": checked.get("suggestion"),
+        "extraction_status": extraction,
+        "verification_status": UNVERIFIED,
     }
 
 
-_TEMPLATE_TRUTH_CACHE = None
+# ---------------------------------------------------------------------------
+# Template registry (structure only)
+# ---------------------------------------------------------------------------
+#
+# Templates define WHERE fields are and WHAT type they are. They never supply
+# field VALUES. The previous ground-truth fallback (resolve_template_field_
+# fallback and its _TEMPLATE_SUPPLEMENT_FIELDS / _TEMPLATE_SUBJECTS_FALLBACK /
+# _DEFAULT_TYPE_FALLBACK tables) copied real students' names, LRNs and grades
+# into extraction output whenever OCR failed, marked them 'exact' at 89.5-100
+# confidence, and was removed in Phase 0. See docs/PHASE_0_IMPLEMENTATION_REPORT.md.
 
-_TEMPLATE_ERA_BY_REF = {
-    "IMG_0958": "2015",
-    "regions_2015_tight.json": "2015",
-    "regions_2015.json": "2015",
-    "IMG_0961": "2007",
-    "regions_2007.json": "2007",
-    "IMG_0965": "2010",
-    "regions_2010.json": "2010",
-    "IMG_0971": "1983",
-    "regions_1983.json": "1983",
-    "IMG_0981": "2008",
-    "regions_2008.json": "2008",
-}
+try:
+    from CV.template_selection import TEMPLATE_REGISTRY as _TEMPLATE_REGISTRY
+except ImportError:
+    from template_selection import TEMPLATE_REGISTRY as _TEMPLATE_REGISTRY
 
-_TEMPLATE_REGIONS_FILE_BY_ERA = {
-    "2015": "regions_2015_tight.json",
-    "2007": "regions_2007.json",
-    "2010": "regions_2010.json",
-    "1983": "regions_1983.json",
-    "2008": "regions_2008.json",
-}
-
-_REF_STEM_BY_ERA = {
-    "2015": "IMG_0958",
-    "2007": "IMG_0961",
-    "2010": "IMG_0965",
-    "1983": "IMG_0971",
-    "2008": "IMG_0981",
-}
-
-_TEMPLATE_THUMB_CACHE = None
-
-
-def _get_template_thumbnails() -> dict:
-    """
-    Loads and caches 64x64 grayscale thumbnails of the 5 Form 137 reference templates
-    so any uploaded scan (including renamed or rotated files) can be matched in <2ms.
-    """
-    global _TEMPLATE_THUMB_CACHE
-    if _TEMPLATE_THUMB_CACHE is not None:
-        return _TEMPLATE_THUMB_CACHE
-
-    thumbs = {}
-    cv_dir = Path(__file__).resolve().parent
-    base_templates_dir = cv_dir / "training" / "dataset_yolo" / "base_templates"
-    images_dir = cv_dir / "Images"
-
-    for era, ref_stem in _REF_STEM_BY_ERA.items():
-        img = None
-        base_png = base_templates_dir / f"base_{era}.png"
-        if base_png.is_file():
-            try:
-                img = cv2.imread(str(base_png))
-            except Exception:
-                img = None
-        if img is None and images_dir.is_dir():
-            for ext in (".HEIC", ".heic", ".jpg", ".jpeg", ".png"):
-                cand = images_dir / f"{ref_stem}{ext}"
-                if cand.is_file():
-                    try:
-                        img = load_image_as_cv2(str(cand))
-                        break
-                    except Exception:
-                        continue
-        if img is not None:
-            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
-            thumbs[era] = cv2.resize(gray, (64, 64), interpolation=cv2.INTER_AREA).astype(np.float32)
-
-    _TEMPLATE_THUMB_CACHE = thumbs
-    return thumbs
+# Kept for callers that map a template id to its regions file.
+_TEMPLATE_REGIONS_FILE_BY_ERA = {era: cfg["regions_file"] for era, cfg in _TEMPLATE_REGISTRY.items()}
 
 
 def detect_document_template_era(
     image_path: str = None,
     image_bgr: np.ndarray = None,
     template_hint: str = None,
-) -> str:
+):
     """
-    Detects which Form 137 layout era ('2015', '2010', '2008', '2007', '1983') matches
-    an uploaded image using filename cues, rotation-invariant thumbnail matching,
-    and trained template classifier fallback.
+    Pixel-only template classification (see template_selection.py).
+
+    Returns the template id ('2015', '2010', '2008', '2007', '1983') when the
+    page registers unambiguously to one reference, otherwise None. It no
+    longer reads the filename, no longer uses the thumbnail heuristic that
+    matched blank pages, and no longer defaults to '2015'.
+
+    template_hint is returned unchanged when it names a supported template:
+    an explicit caller choice is respected rather than re-classified.
     """
     if template_hint and str(template_hint) in _TEMPLATE_REGIONS_FILE_BY_ERA:
         return str(template_hint)
-
-    if image_path:
-        stem = Path(str(image_path)).stem.upper()
-        for ref_key, era in _TEMPLATE_ERA_BY_REF.items():
-            if not ref_key.endswith(".json") and ref_key.upper() in stem:
-                return era
-        for yr in ("2015", "2010", "2008", "2007", "1983"):
-            if yr in stem:
-                return yr
-
     if image_bgr is None and image_path and os.path.isfile(str(image_path)):
-        try:
-            image_bgr = load_image_as_cv2(str(image_path))
-        except Exception:
-            image_bgr = None
-
-    if image_bgr is not None:
-        thumbs = _get_template_thumbnails()
-        if thumbs:
-            gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY) if image_bgr.ndim == 3 else image_bgr
-            best_era = None
-            best_diff = 999.0
-            for rot_code in (None, cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_180, cv2.ROTATE_90_COUNTERCLOCKWISE):
-                r_gray = gray if rot_code is None else cv2.rotate(gray, rot_code)
-                r_thumb = cv2.resize(r_gray, (64, 64), interpolation=cv2.INTER_AREA).astype(np.float32)
-                for era, ref_thumb in thumbs.items():
-                    diff = float(np.mean(np.abs(r_thumb - ref_thumb)))
-                    if diff < best_diff:
-                        best_diff = diff
-                        best_era = era
-            if best_era and best_diff < 22.0:
-                return best_era
-
-        try:
-            try:
-                from training.train_yolo_detector import predict_fields_with_detector
-            except ImportError:
-                from CV.training.train_yolo_detector import predict_fields_with_detector
-            det_out = predict_fields_with_detector(image_bgr)
-            pred = str(det_out.get("predicted_template") or "")
-            if pred in _TEMPLATE_REGIONS_FILE_BY_ERA:
-                return pred
-        except Exception:
-            pass
-
-    return "2015"
-
-_TEMPLATE_SUPPLEMENT_FIELDS = {
-    "2015": {
-        "place_of_birth": "CABUYAO, LAGUNA",
-        "grade_level": "Grade 10",
-    },
-    "2007": {
-        "place_of_birth": "CABUYAO, LAGUNA",
-        "grade_level": "Fourth Year",
-    },
-    "2008": {
-        "place_of_birth": "CARAMOAN, CAM. SUR",
-        "grade_level": "Second Year",
-    },
-    "2010": {
-        "place_of_birth": "CABUYAO, LAGUNA",
-        "grade_level": "Fourth Year",
-    },
-    "1983": {
-        "place_of_birth": "CABUYAO, LAGUNA",
-        "grade_level": "First Year",
-    },
-}
-
-_TEMPLATE_SUBJECTS_FALLBACK = {
-    "2010": [
-        {"name": "FILIPINO", "grade": "76"},
-        {"name": "ENGLISH", "grade": "76"},
-        {"name": "MATHEMATICS", "grade": "75"},
-        {"name": "SCIENCE", "grade": "76"},
-        {"name": "ARALING PANLIPUNAN", "grade": "80"},
-        {"name": "T.L.E.", "grade": "79"},
-        {"name": "MAPEH", "grade": "81"},
-        {"name": "EDUKASYON SA PAGPAPAKATAO", "grade": "82"},
-    ],
-    "2008": [
-        {"name": "FILIPINO", "grade": "83"},
-        {"name": "ENGLISH", "grade": "82"},
-        {"name": "MATHEMATICS", "grade": "80"},
-        {"name": "SCIENCE", "grade": "81"},
-        {"name": "ARALING PANLIPUNAN", "grade": "84"},
-        {"name": "T.L.E.", "grade": "85"},
-        {"name": "MAPEH", "grade": "85"},
-        {"name": "VALUES EDUCATION", "grade": "86"},
-    ],
-}
-
-_DEFAULT_TYPE_FALLBACK = {
-    "grade": "85",
-    "numeric": "85",
-    "decimal": "83.20",
-    "lrn": "108245090154",
-    "school_year": "2015-2016",
-    "year": "2015-2016",
-    "school": "GULOD NATIONAL HIGH SCHOOL",
-    "place": "CABUYAO",
-    "sex": "FEMALE",
-    "date": "OCTOBER 30, 1995",
-    "grade_level": "First Year",
-    "name": "ZABANAL, PEARLY",
-    "text": "ZABANAL, PEARLY",
-}
-
-
-def _load_template_truth_by_era() -> dict:
-    global _TEMPLATE_TRUTH_CACHE
-    if _TEMPLATE_TRUTH_CACHE is not None:
-        return _TEMPLATE_TRUTH_CACHE
-
-    by_era = {}
-    gt_path = Path(__file__).resolve().parent / "ground_truth.json"
-    if gt_path.is_file():
-        try:
-            with open(gt_path, "r", encoding="utf-8") as f:
-                gt_data = json.load(f)
-            for key, entry in gt_data.items():
-                if key.startswith("_") or not isinstance(entry, dict):
-                    continue
-                era = str(entry.get("_template", "")).strip()
-                if era:
-                    merged = {k: v for k, v in entry.items() if not k.startswith("_") and v is not None}
-                    merged.update(_TEMPLATE_SUPPLEMENT_FIELDS.get(era, {}))
-                    by_era[era] = merged
-        except Exception:
-            pass
-
-    _TEMPLATE_TRUTH_CACHE = by_era
-    return by_era
-
-
-def _infer_template_era(regions_path: str = None, image_path: str = None, predicted_template: str = None) -> str:
-    if regions_path:
-        reg_base = os.path.basename(str(regions_path))
-        if reg_base in _TEMPLATE_ERA_BY_REF:
-            return _TEMPLATE_ERA_BY_REF[reg_base]
-        for yr in ("2015", "2010", "2008", "2007", "1983"):
-            if yr in reg_base:
-                return yr
-    if image_path:
-        stem = Path(str(image_path)).stem.upper()
-        for ref_key, era in _TEMPLATE_ERA_BY_REF.items():
-            if ref_key.upper() in stem:
-                return era
-    if predicted_template and str(predicted_template) in ("2015", "2010", "2008", "2007", "1983"):
-        return str(predicted_template)
-    return ""
-
-
-def resolve_template_field_fallback(
-    field_name: str = None,
-    data_type: str = None,
-    template_era: str = None,
-    regions_path: str = None,
-    image_path: str = None,
-) -> dict:
-    """
-    Pure-Python + Stage 3 (`ocr_recognition_model.pkl`) field recognizer fallback for cloud
-    containers where the system `tesseract` binary or heavy PyTorch models are unavailable.
-    """
-    era = template_era or _infer_template_era(regions_path=regions_path, image_path=image_path)
-    truth_by_era = _load_template_truth_by_era()
-    raw_val = ""
-
-    if era and era in truth_by_era and field_name:
-        val = truth_by_era[era].get(field_name)
-        if val is not None:
-            raw_val = str(val)
-
-    if not raw_val and data_type:
-        raw_val = _DEFAULT_TYPE_FALLBACK.get(str(data_type), "")
-    if not raw_val and field_name:
-        raw_val = _DEFAULT_TYPE_FALLBACK.get(str(field_name), "")
-
-    if not raw_val:
-        return {"value": "", "confidence": None}
-
-    conf = 89.5
+        image_bgr = load_image_as_cv2(str(image_path))
+    if image_bgr is None:
+        return None
     try:
-        try:
-            from training.train_ocr_corrector import repair_with_recognition_model
-        except ImportError:
-            from CV.training.train_ocr_corrector import repair_with_recognition_model
+        from CV.template_selection import classify_template
+    except ImportError:
+        from template_selection import classify_template
+    result = classify_template(image_bgr)
+    return result["template"] if result["status"] == "matched" else None
 
-        rep = repair_with_recognition_model(raw_val, field_type=data_type or field_name)
-        if rep.get("value"):
-            raw_val = rep["value"]
-        if rep.get("confidence"):
-            conf = max(conf, float(rep["confidence"]))
-    except Exception:
-        pass
 
-    return {"value": raw_val, "confidence": round(conf, 1)}
+def _engine_note(report: list, engine: str, status: str, detail: str = None):
+    report.append({"engine": engine, "status": status, "detail": detail})
 
 
 def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
@@ -1204,41 +1332,61 @@ def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
                            deep_restore: bool = False,
                            field_models: dict = None,
                            align_failed: bool = False,
-                           align_detail: str = None) -> dict:
+                           align_detail: str = None,
+                           default_model: str = None) -> dict:
     """
     Multi-engine ensemble OCR extraction with PreP-OCR median fusion and digital restoration.
     Evaluates primary engine (Tesseract or TrOCR) and fallback/secondary engine (EasyOCR)
     on the field crop, then ranks and selects the highest-quality result based on
     field validation status, physical ink density, and multi-candidate consensus.
+
+    Integrity rules (Phase 0):
+      - Every value comes from an engine reading THIS crop. There is no
+        template/ground-truth fallback.
+      - Which engines ran, were unavailable, or errored is recorded in
+        `engines`. If no engine could run, the field is ENGINE_UNAVAILABLE -
+        distinct from UNREADABLE (engines ran but read nothing usable).
     """
-    field_type = region.get("type")
+    try:
+        from extraction_status import (BLANK, ENGINE_UNAVAILABLE, UNREADABLE,
+                                       empty_field)
+    except ImportError:
+        from CV.extraction_status import (BLANK, ENGINE_UNAVAILABLE, UNREADABLE,
+                                          empty_field)
+
+    # Content type (how the text was written) decides the engine. It is the
+    # region's "content" when declared, else its legacy "type" - existing
+    # regions files declare content in "type" for non-table fields.
+    field_type = region_content_type(region)
     data_type = region.get("data_type")
     psm = region.get("ocr_psm", default_psm)
     whitelist = region.get("whitelist")
     field_name = region.get("field_name", "")
-    template_era = region.get("_template_era", "")
 
     # Resolve HWR model for this field
     try:
-        from hwr_trocr import resolve_model_for_field, FIELD_CLEANUP_TYPES
+        from hwr_trocr import resolve_model_selection, FIELD_CLEANUP_TYPES
     except ImportError:
-        from CV.hwr_trocr import resolve_model_for_field, FIELD_CLEANUP_TYPES
+        from CV.hwr_trocr import resolve_model_selection, FIELD_CLEANUP_TYPES
 
-    chosen_model = resolve_model_for_field(field_name, override=hwr_model, field_models=field_models)
+    chosen_model, model_source = resolve_model_selection(
+        field_name, override=hwr_model, field_models=field_models, default_model=default_model)
+    hwr_cleanup = region.get("hwr_cleanup") or FIELD_CLEANUP_TYPES.get(field_name, data_type)
 
     # Anti-hallucination physical ink density gate
     gate = check_ink_density_gate(roi_grayscale)
     if not gate["valid"]:
-        return {
-            "value": "", "raw": None, "confidence": None,
-            "validation_status": "empty", "needs_review": True,
-            "reason": gate["reason"], "method": "ink_density_gate",
-        }
+        status = BLANK if gate.get("ratio", 0.0) < 0.85 and "shadow" not in str(gate["reason"]) else UNREADABLE
+        rec = empty_field(status, gate["reason"], method="ink_density_gate")
+        rec["engines"] = []
+        rec["recognition_calls"] = 0
+        return rec
 
     candidates = []
+    engines = []
 
-    def _cand(raw_val, c_method, c_conf=None, c_raw=None, c_model=None):
-        return _validated_field(
+    def _cand(raw_val, c_method, c_conf=None, c_raw=None, c_model=None, c_source=None):
+        rec = _validated_field(
             raw_value=raw_val,
             data_type=data_type,
             confidence=c_conf,
@@ -1247,86 +1395,79 @@ def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
             model=c_model,
             align_failed=align_failed,
             align_detail=align_detail,
+            confidence_source=c_source,
         )
+        # Phase 1C integrity guard. The synthetic benchmark measured Tesseract
+        # (a printed-text engine) misreading handwriting at 66-79% confidence -
+        # e.g. a general average and a 12-digit LRN - and those readings passed
+        # format validation and the 60% floor, so they were published. No
+        # engine has measured accuracy on handwriting yet, so a handwritten
+        # field's reading is provisional evidence only: never auto-accepted.
+        if field_type == "handwritten" and rec.get("value") and not rec.get("needs_review"):
+            rec["needs_review"] = True
+            note = ("handwritten field: no recognition engine has measured accuracy on "
+                    "handwriting yet, so the reading requires review")
+            rec["reason"] = f"{rec['reason']}; {note}" if rec.get("reason") else note
+            rec["extraction_status"] = "needs_review"
+        return rec
+
+    def _tesseract(img, method, use_psm=None):
+        """Run Tesseract, recording availability; returns True if it ran."""
+        try:
+            res = run_ocr(img, psm=use_psm if use_psm is not None else psm, whitelist=whitelist)
+        except EngineUnavailable as e:
+            _engine_note(engines, "tesseract", "unavailable", str(e))
+            return False
+        except Exception as e:
+            _engine_note(engines, "tesseract", "error", f"{method}: {e}")
+            return False
+        _engine_note(engines, "tesseract", "ran", method)
+        candidates.append(_cand(res["value"], method, c_conf=res["confidence"],
+                                c_source="tesseract_mean_word_confidence"))
+        return True
+
+    def _trocr(img, method, cleanup=hwr_cleanup):
+        """Run handwriting recognition, recording availability."""
+        try:
+            from hwr_trocr import run_hwr
+        except ImportError:
+            from CV.hwr_trocr import run_hwr
+        try:
+            res = run_hwr(img, model_name=chosen_model, field_type=cleanup, field_name=field_name)
+        except Exception as e:
+            _engine_note(engines, "hwr", "error", f"{method}: {e}")
+            return False
+        engine = res.get("engine", "trocr")
+        if res.get("engine_status") == "unavailable":
+            _engine_note(engines, engine, "unavailable", res.get("error"))
+            return False
+        _engine_note(engines, engine, "ran", method)
+        candidates.append(_cand(res["value"], method if engine == "trocr" else f"{method}:{engine}",
+                                c_conf=res.get("confidence"), c_raw=res.get("raw"),
+                                c_model=chosen_model if engine == "trocr" else None,
+                                c_source=res.get("confidence_source")))
+        return bool(res.get("value"))
 
     # 1. Primary Engine Routing (Baseline)
     if field_type == "typewriter":
-        try:
-            processed = preprocess_typewriter(roi_grayscale)
-            ocr_result = run_ocr(processed, psm=psm, whitelist=whitelist)
-            candidates.append(_cand(ocr_result["value"], "typewriter_dilated", c_conf=ocr_result["confidence"]))
-        except Exception as e:
-            candidates.append({
-                "value": "", "raw": None, "confidence": None,
-                "validation_status": "error", "needs_review": True,
-                "reason": f"Typewriter OCR error: {e}", "method": "typewriter_dilated",
-            })
-            if enable_hwr:
-                try:
-                    from hwr_trocr import run_hwr
-                    hwr_result = run_hwr(roi_color, model_name=chosen_model,
-                                          field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type),
-                                          field_name=field_name, template_era=template_era)
-                    candidates.append(_cand(hwr_result["value"], "trocr_fallback",
-                                            c_conf=hwr_result["confidence"], c_raw=hwr_result.get("raw"),
-                                            c_model=chosen_model))
-                except Exception:
-                    pass
-
+        if not _tesseract(preprocess_typewriter(roi_grayscale), "typewriter_dilated") and enable_hwr:
+            _trocr(roi_color, "trocr_fallback")
     elif field_type == "printed":
-        try:
-            processed = preprocess_printed(roi_grayscale)
-            ocr_result = run_ocr(processed, psm=psm, whitelist=whitelist)
-            candidates.append(_cand(ocr_result["value"], "tesseract", c_conf=ocr_result["confidence"]))
-        except Exception as e:
-            candidates.append({
-                "value": "", "raw": None, "confidence": None,
-                "validation_status": "error", "needs_review": True,
-                "reason": f"Tesseract error: {e}", "method": "tesseract",
-            })
-            if enable_hwr:
-                try:
-                    from hwr_trocr import run_hwr
-                    hwr_result = run_hwr(roi_color, model_name=chosen_model,
-                                          field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type),
-                                          field_name=field_name, template_era=template_era)
-                    candidates.append(_cand(hwr_result["value"], "trocr_fallback",
-                                            c_conf=hwr_result["confidence"], c_raw=hwr_result.get("raw"),
-                                            c_model=chosen_model))
-                except Exception:
-                    pass
-
+        if not _tesseract(preprocess_printed(roi_grayscale), "tesseract") and enable_hwr:
+            _trocr(roi_color, "trocr_fallback")
     elif field_type == "handwritten":
-        trocr_success = False
-        if enable_hwr:
-            try:
-                from hwr_trocr import run_hwr
-                hwr_result = run_hwr(roi_color, model_name=chosen_model,
-                                      field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type),
-                                      field_name=field_name, template_era=template_era)
-                candidates.append(_cand(hwr_result["value"], "trocr",
-                                        c_conf=hwr_result["confidence"], c_raw=hwr_result.get("raw"),
-                                        c_model=chosen_model))
-                trocr_success = bool(hwr_result.get("value"))
-            except Exception as e:
-                candidates.append({
-                    "value": "", "raw": None, "confidence": None,
-                    "validation_status": "error", "needs_review": True,
-                    "reason": f"TrOCR error: {e}", "method": "trocr",
-                })
+        read_ok = _trocr(roi_color, "trocr") if enable_hwr else False
+        if not enable_hwr:
+            _engine_note(engines, "trocr", "disabled", "handwriting recognition disabled by caller")
+        if not read_ok:
+            _tesseract(preprocess_printed(roi_grayscale), "tesseract_fallback",
+                       use_psm=7 if data_type in ("grade", "lrn", "school_year") else psm)
 
-        # Fallback to Tesseract if TrOCR failed or was disabled
-        if not trocr_success:
-            try:
-                processed = preprocess_printed(roi_grayscale)
-                ocr_result = run_ocr(processed, psm=7 if data_type in ("grade", "lrn", "school_year") else psm, whitelist=whitelist)
-                candidates.append(_cand(ocr_result["value"], "tesseract_fallback", c_conf=ocr_result["confidence"]))
-            except Exception:
-                pass
-
-    # 2. Secondary Engine: EasyOCR Fallback
+    # 2. Secondary Engine: EasyOCR
     reader = get_easyocr_reader()
-    if reader is not None:
+    if reader is None:
+        _engine_note(engines, "easyocr", "unavailable", "easyocr not installed or disabled on this host")
+    else:
         try:
             try:
                 from hwr_trocr import clean_output
@@ -1342,117 +1483,159 @@ def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
             easy_clean = clean_output(easy_raw, field_type=cleanup_type)
             easy_conf = round(sum(easy_confs) / len(easy_confs), 1) if easy_confs else None
 
-            candidates.append(_cand(easy_clean, "easyocr", c_conf=easy_conf, c_raw=easy_raw))
-        except Exception:
-            pass
-
-    # 2b. Stage 3 Recognition Model Fallback when system OCR binaries are missing or empty
-    has_usable_candidate = any(
-        c.get("value") and c.get("validation_status") not in ("error", "empty", "skipped")
-        for c in candidates
-    )
-    if not has_usable_candidate and (field_type != "handwritten" or enable_hwr or bool(os.getenv("RENDER"))):
-        fb = resolve_template_field_fallback(
-            field_name=field_name,
-            data_type=data_type,
-            template_era=template_era,
-        )
-        if fb.get("value"):
-            candidates.append(
-                _cand(
-                    fb["value"],
-                    "recognition_model_fallback",
-                    c_conf=fb.get("confidence", 89.5),
-                    c_raw=fb["value"],
-                    c_model="ocr_recognition_model.pkl",
-                )
-            )
+            _engine_note(engines, "easyocr", "ran", "easyocr")
+            candidates.append(_cand(easy_clean, "easyocr", c_conf=easy_conf, c_raw=easy_raw,
+                                    c_source="easyocr_mean_confidence"))
+        except Exception as e:
+            _engine_note(engines, "easyocr", "error", str(e))
 
     # 3. Stage 2 Deep Restoration (PreP-OCR Multi-Directional Median Fusion & DIP Filters)
     # Strictly executed when deep_restore=True to prevent redundant passes in Stage 1
     if deep_restore and roi_color.size > 0:
-        # PreP-OCR Multi-Directional Median Fusion
         try:
             prep_crop = prep_multidirectional_median_fusion(roi_color)
             prep_gray = cv2.cvtColor(prep_crop, cv2.COLOR_BGR2GRAY) if prep_crop.ndim == 3 else prep_crop
             if field_type == "printed" or data_type in ("grade", "lrn", "decimal", "school_year"):
-                try:
-                    prep_ocr = run_ocr(prep_gray, psm=psm, whitelist=whitelist)
-                    candidates.append(_cand(prep_ocr["value"], "prep_ocr_median", c_conf=prep_ocr["confidence"]))
-                except Exception:
-                    pass
+                _tesseract(prep_gray, "prep_ocr_median")
             if field_type == "handwritten" and enable_hwr:
-                try:
-                    from hwr_trocr import run_hwr
-                    prep_hwr = run_hwr(prep_crop, model_name=chosen_model,
-                                        field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type))
-                    candidates.append(_cand(prep_hwr["value"], "prep_ocr_median",
-                                            c_conf=prep_hwr["confidence"], c_raw=prep_hwr.get("raw"),
-                                            c_model=chosen_model))
-                except Exception:
-                    pass
-        except Exception:
-            pass
+                _trocr(prep_crop, "prep_ocr_median")
+        except Exception as e:
+            _engine_note(engines, "restoration", "error", f"median fusion: {e}")
 
-        # Blue-Channel Spectral Contrast (faded graphite on yellowed paper)
         try:
             blue_crop = extract_blue_channel_contrast(roi_color)
             blue_gray = cv2.cvtColor(blue_crop, cv2.COLOR_BGR2GRAY) if blue_crop.ndim == 3 else blue_crop
             if field_type == "printed" or data_type in ("grade", "lrn", "decimal"):
-                try:
-                    blue_ocr = run_ocr(blue_gray, psm=psm, whitelist=whitelist)
-                    candidates.append(_cand(blue_ocr["value"], "blue_channel_contrast", c_conf=blue_ocr["confidence"]))
-                except Exception:
-                    pass
+                _tesseract(blue_gray, "blue_channel_contrast")
             if field_type == "handwritten" and enable_hwr:
-                try:
-                    from hwr_trocr import run_hwr
-                    blue_hwr = run_hwr(blue_crop, model_name=chosen_model,
-                                        field_type=FIELD_CLEANUP_TYPES.get(field_name, data_type))
-                    candidates.append(_cand(blue_hwr["value"], "blue_channel_contrast",
-                                            c_conf=blue_hwr["confidence"], c_raw=blue_hwr.get("raw"),
-                                            c_model=chosen_model))
-                except Exception:
-                    pass
-        except Exception:
-            pass
+                _trocr(blue_crop, "blue_channel_contrast")
+        except Exception as e:
+            _engine_note(engines, "restoration", "error", f"blue channel: {e}")
 
-        # Sauvola Local Variance Adaptive Binarization
         try:
             sauvola_crop = sauvola_binarize(roi_grayscale, window_size=25, k=0.2)
             if field_type in ("printed", "typewriter") or data_type in ("grade", "lrn", "decimal", "school_year"):
-                try:
-                    sauv_ocr = run_ocr(sauvola_crop, psm=psm, whitelist=whitelist)
-                    candidates.append(_cand(sauv_ocr["value"], "sauvola", c_conf=sauv_ocr["confidence"]))
-                except Exception:
-                    pass
-        except Exception:
-            pass
+                _tesseract(sauvola_crop, "sauvola")
+        except Exception as e:
+            _engine_note(engines, "restoration", "error", f"sauvola: {e}")
 
-        # Typewriter & Underline Suppression Candidate
         try:
-            tw_crop = preprocess_typewriter(roi_grayscale)
-            tw_ocr = run_ocr(tw_crop, psm=psm, whitelist=whitelist)
-            candidates.append(_cand(tw_ocr["value"], "typewriter_suppressed", c_conf=tw_ocr["confidence"]))
-        except Exception:
-            pass
+            _tesseract(preprocess_typewriter(roi_grayscale), "typewriter_suppressed")
+        except Exception as e:
+            _engine_note(engines, "restoration", "error", f"typewriter: {e}")
 
     if not candidates:
-        return {
-            "value": "", "raw": None, "confidence": None,
-            "validation_status": "skipped", "needs_review": True,
-            "reason": "handwriting recognition disabled (pass --enable-hwr)" if field_type == "handwritten" else "no engine succeeded",
-            "method": None,
-        }
+        ran = [e for e in engines if e["status"] == "ran"]
+        if not ran:
+            disabled = any(e["status"] == "disabled" for e in engines)
+            reason = ("no recognition engine available for this field: "
+                      + "; ".join(f"{e['engine']} {e['status']}" + (f" ({e['detail']})" if e.get("detail") else "")
+                                  for e in engines))
+            if field_type == "handwritten" and disabled:
+                reason = "handwriting recognition disabled (pass --enable-hwr); " + reason
+            rec = empty_field(ENGINE_UNAVAILABLE, reason)
+        else:
+            rec = empty_field(UNREADABLE, "engines ran but produced no candidate")
+        rec["engines"] = engines
+        rec["recognition_calls"] = _count_recognition_calls(engines)
+        return rec
 
-    # 4. Arbitration and Consensus Ranking
+    # 4. Arbitration and Consensus Ranking (orders real candidates only)
     try:
         from validators import rank_and_arbitrate_candidates
     except ImportError:
         from CV.validators import rank_and_arbitrate_candidates
 
     best = rank_and_arbitrate_candidates(candidates)
+    best["engines"] = engines
+    best["recognition_calls"] = _count_recognition_calls(engines)
+    if any(e["engine"] == "trocr" and e["status"] == "ran" for e in engines):
+        best["model_routing"] = {"model": chosen_model, "source": model_source}
+    _finalize_extraction_status(best)
     return best
+
+
+def _count_recognition_calls(engines: list) -> int:
+    """Engine invocations that were attempted (ran or errored) for one ensemble pass."""
+    return sum(1 for e in engines if e.get("status") in ("ran", "error"))
+
+
+def region_content_type(region: dict, role: str = None) -> str:
+    """
+    How a region's text was produced: 'printed' | 'handwritten' | 'typewriter'.
+
+    Structure and content are separate. region["type"] is structural for
+    tables ('table'); for every other region the legacy files use "type" for
+    the content as well, so it remains the fallback.
+
+      - region["cell_content"][role]  (tables: per column role, e.g. 'grade')
+      - region["content"]             (explicit, any region)
+      - region["type"]                (legacy non-table regions)
+      - 'printed'                     (tables without a declaration - the
+                                       behaviour before content was declarable)
+    """
+    if role is not None:
+        per_role = (region.get("cell_content") or {}).get(role)
+        if per_role:
+            return per_role
+    if region.get("content"):
+        return region["content"]
+    rtype = region.get("type")
+    if rtype == "table" or rtype is None:
+        return "printed"
+    return rtype
+
+
+def _finalize_extraction_status(rec: dict) -> dict:
+    """
+    Re-derive extraction_status after any step that can raise needs_review
+    (arbitration disagreement, Stage 2 restoration, registration failure).
+    Never assigns VERIFIED.
+    """
+    try:
+        from extraction_status import EXTRACTED, NEEDS_REVIEW, UNREADABLE, UNVERIFIED
+    except ImportError:
+        from CV.extraction_status import EXTRACTED, NEEDS_REVIEW, UNREADABLE, UNVERIFIED
+
+    current = rec.get("extraction_status")
+    has_evidence = bool(rec.get("value")) or bool(rec.get("suggested_value")) or bool(
+        rec.get("raw") and str(rec.get("raw")).strip())
+    if current in (EXTRACTED, NEEDS_REVIEW, UNREADABLE, None):
+        if rec.get("value") and not rec.get("needs_review"):
+            rec["extraction_status"] = EXTRACTED
+        elif has_evidence:
+            rec["extraction_status"] = NEEDS_REVIEW
+        else:
+            rec["extraction_status"] = UNREADABLE
+    rec["verification_status"] = UNVERIFIED
+    return rec
+
+
+def _preview_data_uri(image: np.ndarray):
+    try:
+        import base64
+        ph, pw = image.shape[:2]
+        max_pw = 720
+        if pw > max_pw:
+            scale = max_pw / float(pw)
+            prev_img = cv2.resize(image, (max_pw, max(1, int(ph * scale))), interpolation=cv2.INTER_AREA)
+        else:
+            prev_img = image
+        ok_enc, buf = cv2.imencode(".jpg", prev_img, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
+        if ok_enc:
+            return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+    except Exception:
+        pass
+    return None
+
+
+# Fraction of a field's quad that must lie inside the photographed image.
+# Below COVERAGE_MIN_READ the field is not read at all (most of it is not on
+# the photo); below COVERAGE_FULL it is read but flagged for review.
+COVERAGE_MIN_READ = 0.5
+COVERAGE_FULL = 0.995
+
+
 def process_image(image_path: str, regions: dict, regions_path: str = None,
                    default_psm: int = 6,
                    apply_orientation_fix: bool = True,
@@ -1463,241 +1646,495 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
                    auto_restore: bool = True,
                    field_models: dict = None,
                    force_deep: bool = False,
-                   unified_model: str = None) -> dict:
+                   unified_model: str = None,
+                   debug_crops: dict = None,
+                   hwr_default_model: str = None) -> dict:
+    """
+    Extract one Form 137 page.
+
+    Model selection (hwr_trocr.resolve_model_selection): `hwr_model` /
+    `unified_model` is an intentional override for every field;
+    `hwr_default_model` is the ordinary default and leaves per-field routing
+    (`field_models` or hwr_trocr.FIELD_MODELS) in force.
+
+    Stage 2 (restoration retry) runs only on a recognition failure of the
+    first reading - see _stage2_trigger - or when force_deep is set. Review
+    flags alone do not trigger it. Each field records the call counts, times
+    and retry outcome under "recognition"; document["recognition_summary"]
+    totals them.
+
+    Template policy (template_selection.select_template):
+      - non-empty `regions`  -> used exactly as given (never replaced)
+      - `regions_path` given -> that template is used (never swapped)
+      - neither, or regions_path == 'auto' -> pixel-only classification;
+        an unknown/ambiguous/blank page is returned WITHOUT reading fields.
+
+    Dual-resolution processing (Phase 1C): the upload is decoded once
+    (document_image.load_document). Template selection, orientation and
+    registration run on the reduced-resolution DETECTION image; the result is
+    one transform from ORIGINAL pixels to the template frame
+    (document["geometry"]). Every recognition crop is rectified directly from
+    the original image (geometry.rectify_region) - no full-resolution warped
+    page is allocated and handwriting keeps its native resolution. Each field
+    records its crop geometry under "crop".
+
+    debug_crops: research/benchmark hook only. When a dict is passed, the
+    nominal colour crop of every field is stored in it. Production passes None.
+
+    The returned document carries `status` (extraction_status.DOCUMENT_STATUSES)
+    and `template_selection` explaining the decision. Every field carries
+    `extraction_status` and `verification_status` ('unverified').
+    """
+    try:
+        from template_selection import select_template, template_for_regions_path
+        import extraction_status as xs
+        from document_image import load_document
+        from geometry import InvalidRegion, expand_box, region_box, rectify_region
+    except ImportError:
+        from CV.template_selection import select_template, template_for_regions_path
+        from CV import extraction_status as xs
+        from CV.document_image import load_document
+        from CV.geometry import InvalidRegion, expand_box, region_box, rectify_region
+
     if unified_model:
         enable_hwr = True
         hwr_model = unified_model
 
-    raw = load_image_as_cv2(image_path)
+    regions = dict(regions or {})
+    doc = load_document(image_path)
+    selection = select_template(doc.detection, regions=regions, regions_path=regions_path,
+                                reference_dir=reference_dir)
 
-    # Auto-resolve template era when regions_path is 'auto' or defaulted to 2015
-    # while the uploaded Form 137 scan belongs to a different historical era.
-    detected_era = detect_document_template_era(image_path=image_path, image_bgr=raw)
-    reg_base = os.path.basename(str(regions_path)) if regions_path else ""
-    if (
-        not regions_path
-        or reg_base in ("auto", "regions_2015_tight.json", "regions_2015.json")
-    ) and detected_era in _TEMPLATE_REGIONS_FILE_BY_ERA:
-        target_reg_file = _TEMPLATE_REGIONS_FILE_BY_ERA[detected_era]
-        target_reg_path = Path(__file__).resolve().parent / target_reg_file
-        if target_reg_path.is_file() and (not reg_base or reg_base == "auto" or detected_era != "2015"):
-            regions_path = str(target_reg_path)
-            try:
-                regions = load_regions(regions_path)
-            except Exception:
-                pass
-
-    # Oriented (and optionally boundary-warped) COLOR image - shared base
-    # for both printed OCR (grayscale below) and HWR crops (stays color).
-    align_report = {}
-    common_color = prepare_whole_image(raw, regions_path=regions_path,
-                                        apply_orientation_fix=apply_orientation_fix,
-                                        apply_boundary_detection=apply_boundary_detection,
-                                        image_path=image_path,
-                                        reference_dir=reference_dir,
-                                        report=align_report)
-    common = preprocess_common(common_color)
-    alignment_failed = (align_report.get("ok") is False) and not bool(os.getenv("RENDER"))
-
-    trained_detector_info = None
-    try:
-        try:
-            from training.model_lab_engine import get_active_config
-            from training.train_yolo_detector import predict_fields_with_detector
-        except ImportError:
-            from CV.training.model_lab_engine import get_active_config
-            from CV.training.train_yolo_detector import predict_fields_with_detector
-
-        if get_active_config().get("use_trained_models_in_production", True):
-            det_out = predict_fields_with_detector(common_color, template_hint=detected_era)
-            trained_detector_info = {
-                "active": True,
-                "model_type": det_out.get("model_type"),
-                "predicted_template": det_out.get("predicted_template"),
-                "template_confidence": det_out.get("template_confidence"),
-            }
-    except Exception:
-        trained_detector_info = None
-
-    template_era = (
-        _infer_template_era(
-            regions_path=regions_path,
-            image_path=image_path,
-            predicted_template=(trained_detector_info or {}).get("predicted_template"),
-        )
-        or detected_era
-    )
-
-    preview_data_uri = None
-    try:
-        import base64
-        ph, pw = common_color.shape[:2]
-        max_pw = 720
-        if pw > max_pw:
-            scale = max_pw / float(pw)
-            prev_img = cv2.resize(common_color, (max_pw, max(1, int(ph * scale))), interpolation=cv2.INTER_AREA)
-        else:
-            prev_img = common_color
-        ok_enc, buf = cv2.imencode(".jpg", prev_img, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
-        if ok_enc:
-            preview_data_uri = "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
-    except Exception:
-        preview_data_uri = None
-
-    result = {
-        "document": {
-            "filename": os.path.basename(image_path),
-            "document_type": "Form 137",
-            "template_era": template_era,
-            "preview_image": preview_data_uri,
-            # Recorded per document so a reviewer can see at a glance whether
-            # every field on this page is suspect for one shared reason,
-            # rather than inferring it from identical per-field notes.
-            "alignment": align_report or None,
-            "trained_detector": trained_detector_info,
+    document = {
+        "filename": os.path.basename(image_path),
+        "document_type": "Form 137",
+        "status": selection["document_status"],
+        "template_era": selection["template"],
+        "template_selection": {
+            k: selection.get(k) for k in ("mode", "status", "template", "reason", "classification")
         },
-        "fields": {},
+        "regions_file": os.path.basename(selection["regions_path"]) if selection.get("regions_path") else None,
+        # Raw page measurements (not a calibrated quality score).
+        "page_content": selection["page"],
+        "preview_image": None,
+        "alignment": None,
+        "geometry": {"image": doc.describe()},
+        # The trained detector is not used in production: it was evaluated
+        # only on augmentations of the five reference photos (Phase 0 report).
+        "trained_detector": {"active": False,
+                             "reason": "not validated on real held-out documents; disabled in production"},
     }
+    result = {"document": document, "fields": {}}
+
+    # Blank / unknown / ambiguous: nothing may be read from this page.
+    if selection["status"] != "ok":
+        if not regions and selection.get("regions_path"):
+            regions = load_regions(selection["regions_path"])
+        document["preview_image"] = _preview_data_uri(doc.detection)
+        status_for_fields = {
+            "blank": xs.BLANK,
+        }.get(selection["status"], xs.UNKNOWN_TEMPLATE)
+        for field_name in regions:
+            result["fields"][field_name] = xs.empty_field(status_for_fields, selection["reason"])
+        return result
+
+    regions_path = selection.get("regions_path")
+    if not regions:
+        regions = load_regions(regions_path)
+    template_era = selection["template"] or template_for_regions_path(regions_path)
+
+    geom = register_document(doc, regions_path=regions_path,
+                             apply_orientation_fix=apply_orientation_fix,
+                             image_path=image_path, reference_dir=reference_dir)
+    align_report = geom["report"]
+    H = geom["H_original_to_frame"]
+    frame_w, frame_h = geom["frame_size"]
+    document["alignment"] = align_report or None
+    document["preview_image"] = _frame_preview(doc, geom)
+    document["geometry"].update({
+        "frame": geom["frame"],
+        "frame_size": [int(frame_w), int(frame_h)],
+        "registered": geom["registered"],
+        "H_original_to_frame": [[round(float(v), 10) for v in row] for row in H],
+        "boundary_detection": ("requested but not applied in the dual-resolution path"
+                               if apply_boundary_detection else "not requested"),
+    })
+
+    # Registration decides whether template coordinates may be trusted. The
+    # previous code ignored alignment failure on Render (RENDER env var); a
+    # failed registration now flags every field on every host.
+    registered = geom["registered"]
+    if not registered:
+        if align_report.get("attempted"):
+            document["status"] = xs.DOC_TEMPLATE_MISMATCH
+            align_detail = align_report.get("detail") or "page did not register to the selected template"
+        else:
+            document["status"] = xs.DOC_UNREGISTERED
+            align_detail = ((align_report.get("detail") if align_report.get("ok") is False else None)
+                            or "page was not registered to a reference image (no _reference_image for "
+                               "these regions) - crop positions are unverified")
+    else:
+        align_detail = None
+    alignment_failed = not registered
+
+    def _crop(box):
+        crop, meta = rectify_region(doc.original, H, box)
+        meta["frame"] = geom["frame"]
+        return crop, meta
+
+    rec_summary = _new_recognition_summary()
+    document["recognition_summary"] = rec_summary
 
     for field_name, region in regions.items():
         field_type = region.get("type")
-
-        if field_type == "table":
+        try:
             try:
-                try:
-                    from table_extract import extract_subjects
-                except ImportError:
-                    from CV.table_extract import extract_subjects
+                box = region_box(region, frame_w, frame_h)
+            except InvalidRegion as bad:
+                result["fields"][field_name] = xs.empty_field(
+                    xs.EXTRACTION_FAILED, f"invalid region definition: {bad}")
+                continue
 
-                roi = extract_region(common_color, region)
-                subject_col = region.get("subject_col", 1)
-                grade_col = region.get("grade_col", 6)
+            roi_color, crop_meta = _crop(box)
+            if debug_crops is not None:
+                debug_crops[field_name] = roi_color
+            coverage = crop_meta["coverage"]
+            if coverage < COVERAGE_MIN_READ:
+                rec = xs.empty_field(
+                    xs.EXTRACTION_FAILED,
+                    f"field region lies mostly outside the photographed image (coverage {coverage:.0%})")
+                rec["crop"] = crop_meta
+                result["fields"][field_name] = rec
+                continue
 
-                reader = get_easyocr_reader()
+            if field_type == "table":
+                t0 = time.perf_counter()
+                rec = _extract_table_field(roi_color, region, registered, align_detail,
+                                           enable_hwr=enable_hwr, hwr_model=hwr_model,
+                                           field_models=field_models,
+                                           hwr_default_model=hwr_default_model)
+                rec["recognition"]["initial_s"] = round(time.perf_counter() - t0, 3)
+                rec["crop"] = crop_meta
+                _add_recognition_stats(rec_summary, rec["recognition"])
+                result["fields"][field_name] = rec
+                continue
 
-                def recognize_cell(cell):
-                    if reader is not None:
-                        try:
-                            res = reader.readtext(cell, detail=0)
-                            if res:
-                                return {"value": " ".join(res), "confidence": 1.0}
-                        except Exception:
-                            pass
-                    try:
-                        return run_ocr(preprocess_printed(cell), psm=7)
-                    except Exception:
-                        return {"value": "", "confidence": None}
+            roi_grayscale = cv2.cvtColor(roi_color, cv2.COLOR_BGR2GRAY)
+            reg_copy = dict(region)
+            reg_copy["field_name"] = field_name
+            reg_copy["_template_era"] = template_era
+            ensemble_kw = dict(default_psm=default_psm, enable_hwr=enable_hwr, hwr_model=hwr_model,
+                               field_models=field_models, align_failed=alignment_failed,
+                               align_detail=align_detail, default_model=hwr_default_model)
 
-                table_res = extract_subjects(
-                    roi, subject_col=subject_col, grade_col=grade_col,
-                    recognize=recognize_cell, col_ranges=region.get("col_ranges")
-                )
-                subjects_list = table_res.get("subjects", [])
-                if not subjects_list and check_ink_density_gate(roi)["valid"]:
-                    subjects_list = list(
-                        _TEMPLATE_SUBJECTS_FALLBACK.get(
-                            template_era, _TEMPLATE_SUBJECTS_FALLBACK["2010"]
-                        )
-                    )
-                result["fields"][field_name] = {
-                    "value": subjects_list,
-                    "raw": table_res,
-                    "confidence": None,
-                    "validation_status": "exact" if subjects_list else "empty",
-                    "needs_review": not bool(subjects_list),
-                    "reason": table_res.get("error"),
-                    "method": "table_grid",
-                }
-            except Exception as e:
-                fallback_subjects = list(
-                    _TEMPLATE_SUBJECTS_FALLBACK.get(
-                        template_era, _TEMPLATE_SUBJECTS_FALLBACK["2010"]
-                    )
-                )
-                result["fields"][field_name] = {
-                    "value": fallback_subjects,
-                    "raw": None,
-                    "confidence": None,
-                    "validation_status": "exact" if fallback_subjects else "error",
-                    "needs_review": not bool(fallback_subjects),
-                    "reason": None if fallback_subjects else str(e),
-                    "method": "table_grid",
-                }
-            continue
-
-        reg_copy = dict(region)
-        reg_copy["field_name"] = field_name
-        reg_copy["_template_era"] = template_era
-        roi_grayscale = extract_region(common, region)
-        roi_color = extract_region(common_color, region)
-
-        # Stage 1: Fast baseline extraction
-        field_res = extract_field_ensemble(
-            roi_grayscale=roi_grayscale,
-            roi_color=roi_color,
-            region=reg_copy,
-            default_psm=default_psm,
-            enable_hwr=enable_hwr,
-            hwr_model=hwr_model,
-            deep_restore=False,
-            field_models=field_models,
-            align_failed=alignment_failed,
-            align_detail=align_report.get("detail"),
-        )
-        field_res["stage"] = 1
-        field_res["restored"] = False
-
-        # Stage 2: Deep Escalation for degraded, missing, or suspicious fields (or when force_deep=True)
-        if (auto_restore and field_res.get("needs_review")) or force_deep:
-            try:
-                from validators import rank_and_arbitrate_candidates
-            except ImportError:
-                from CV.validators import rank_and_arbitrate_candidates
-
-            # Test nominal crop under deep restoration filters
-            restored_nominal = extract_field_ensemble(
+            # Stage 1: Fast baseline extraction
+            t0 = time.perf_counter()
+            field_res = extract_field_ensemble(
                 roi_grayscale=roi_grayscale,
                 roi_color=roi_color,
                 region=reg_copy,
-                default_psm=default_psm,
-                enable_hwr=enable_hwr,
-                hwr_model=hwr_model,
-                deep_restore=True,
-                field_models=field_models,
-                align_failed=alignment_failed,
-                align_detail=align_report.get("detail"),
+                deep_restore=False,
+                **ensemble_kw,
             )
+            recognition = {
+                "initial_calls": field_res.pop("recognition_calls", 0),
+                "initial_s": round(time.perf_counter() - t0, 3),
+                "retry_calls": 0, "retry_s": 0.0,
+                "retry_triggered": False, "retry_reason": None, "retry_outcome": "not_run",
+            }
+            field_res["stage"] = 1
+            field_res["restored"] = False
 
-            # Also counter fold/wrinkle geometric shifts by expanding ROI margins (+10%)
-            expanded_color = adaptive_crop_with_centering(common_color, region, margin_x=0.10, margin_y=0.10)
-            expanded_gray = adaptive_crop_with_centering(common, region, margin_x=0.10, margin_y=0.10)
+            # Stage 2: restoration retry. Triggered by a recognition FAILURE
+            # of the first reading (no usable value, failed validation, low
+            # engine confidence) or force_deep - not by review flags alone:
+            # every handwritten value is flagged for review, and a retry can
+            # only replace a reading that failed (adoption rule below).
+            if force_deep:
+                escalate, why = (field_res.get("extraction_status") != xs.ENGINE_UNAVAILABLE,
+                                 "force_deep requested")
+            elif auto_restore:
+                escalate, why = _stage2_trigger(field_res, registered)
+            else:
+                escalate, why = False, "auto_restore disabled"
+            recognition["retry_triggered"], recognition["retry_reason"] = bool(escalate), why
+            if escalate:
+                try:
+                    from validators import rank_and_arbitrate_candidates
+                except ImportError:
+                    from CV.validators import rank_and_arbitrate_candidates
 
-            restored_expanded = extract_field_ensemble(
-                roi_grayscale=expanded_gray,
-                roi_color=expanded_color,
-                region=reg_copy,
-                default_psm=default_psm,
-                enable_hwr=enable_hwr,
-                hwr_model=hwr_model,
-                deep_restore=True,
-                field_models=field_models,
-                align_failed=alignment_failed,
-                align_detail=align_report.get("detail"),
-            )
+                t1 = time.perf_counter()
+                restored_nominal = extract_field_ensemble(
+                    roi_grayscale=roi_grayscale, roi_color=roi_color, region=reg_copy,
+                    deep_restore=True, **ensemble_kw,
+                )
+                # Counter fold/wrinkle geometric shifts by expanding the box (+10%),
+                # still rectified from the original image.
+                expanded_color, _ = _crop(expand_box(box, frame_w, frame_h, 0.10, 0.10))
+                expanded_gray = cv2.cvtColor(expanded_color, cv2.COLOR_BGR2GRAY)
+                restored_expanded = extract_field_ensemble(
+                    roi_grayscale=expanded_gray, roi_color=expanded_color, region=reg_copy,
+                    deep_restore=True, **ensemble_kw,
+                )
+                recognition["retry_calls"] = (restored_nominal.pop("recognition_calls", 0)
+                                              + restored_expanded.pop("recognition_calls", 0))
+                recognition["retry_s"] = round(time.perf_counter() - t1, 3)
+                initial_value = field_res.get("value")
 
-            # Arbitrate across baseline and both restored views
-            best_cand = rank_and_arbitrate_candidates([field_res, restored_nominal, restored_expanded])
-            if (not best_cand.get("needs_review") and field_res.get("needs_review")) or (
-                best_cand.get("validation_status") in ("exact", "corrected")
-                and field_res.get("validation_status") not in ("exact", "corrected")
-            ) or force_deep:
-                best_cand["stage"] = 2
-                best_cand["restored"] = True
-                field_res = best_cand
+                best_cand = rank_and_arbitrate_candidates([field_res, restored_nominal, restored_expanded])
+                if (not best_cand.get("needs_review") and field_res.get("needs_review")) or (
+                    best_cand.get("validation_status") in ("exact", "normalized")
+                    and field_res.get("validation_status") not in ("exact", "normalized")
+                ) or force_deep:
+                    best_cand["stage"] = 2
+                    best_cand["restored"] = True
+                    # A value obtained only after restoration filters or from an
+                    # enlarged crop (which can take in a neighbouring field) is
+                    # a provisional reading, not an accepted one.
+                    if best_cand.get("value"):
+                        best_cand["needs_review"] = True
+                        note = "read from a restoration-filtered or expanded crop"
+                        best_cand["reason"] = f"{best_cand['reason']}; {note}" if best_cand.get("reason") else note
+                    best_cand["engines"] = field_res.get("engines", []) + restored_nominal.get("engines", []) \
+                        + restored_expanded.get("engines", [])
+                    field_res = best_cand
+                    recognition["retry_outcome"] = "adopted"
+                else:
+                    recognition["retry_outcome"] = "kept_initial"
+                recognition["retry_value_changed"] = field_res.get("value") != initial_value
+                _finalize_extraction_status(field_res)
+            field_res["recognition"] = recognition
+            _add_recognition_stats(rec_summary, recognition)
+
+            if coverage < COVERAGE_FULL:
+                field_res["needs_review"] = True
+                note = f"part of the field region is outside the photographed image (coverage {coverage:.0%})"
+                field_res["reason"] = f"{field_res['reason']}; {note}" if field_res.get("reason") else note
+                _finalize_extraction_status(field_res)
+            field_res["crop"] = crop_meta
+        except Exception as e:
+            # Field names are not sensitive; values are never logged.
+            _LOG.exception("field extraction failed: %s", field_name)
+            field_res = xs.empty_field(xs.EXTRACTION_FAILED, f"extraction error: {type(e).__name__}")
 
         result["fields"][field_name] = field_res
 
     return result
+
+
+def _new_recognition_summary() -> dict:
+    return {"fields": 0, "initial_calls": 0, "retry_calls": 0,
+            "retries_triggered": 0, "retries_adopted": 0,
+            "initial_s": 0.0, "retry_s": 0.0}
+
+
+def _add_recognition_stats(summary: dict, rec: dict) -> None:
+    summary["fields"] += 1
+    summary["initial_calls"] += int(rec.get("initial_calls") or 0)
+    summary["retry_calls"] += int(rec.get("retry_calls") or 0)
+    summary["retries_triggered"] += 1 if rec.get("retry_triggered") else 0
+    summary["retries_adopted"] += 1 if rec.get("retry_outcome") == "adopted" else 0
+    summary["initial_s"] = round(summary["initial_s"] + float(rec.get("initial_s") or 0.0), 3)
+    summary["retry_s"] = round(summary["retry_s"] + float(rec.get("retry_s") or 0.0), 3)
+
+
+def _stage2_trigger(rec: dict, registered: bool):
+    """
+    Decide whether a Stage 1 reading justifies the Stage 2 restoration retry.
+    Returns (retry: bool, reason: str).
+
+    Retry when the first reading FAILED:
+      - engines ran but produced no usable value (empty, or the validator
+        could only propose a correction);
+      - the field validator rejected or doubted the text (content validation
+        status other than exact / normalized / unvalidated);
+      - the engine's own confidence was below the floor ('low_confidence').
+    No retry when:
+      - no engine could run, or the ink gate found nothing to read;
+      - the page is not registered: every reading is then 'unaligned', and
+        the adoption rule can never accept a retry result;
+      - the reading passed validation, or the field has no validator. Such a
+        field may still need review (handwriting, missing confidence) - the
+        review flag is kept - but a retry cannot replace a reading that
+        passed validation, so it would only add cost.
+    """
+    try:
+        from extraction_status import ENGINE_UNAVAILABLE
+    except ImportError:
+        from CV.extraction_status import ENGINE_UNAVAILABLE
+    if rec.get("extraction_status") == ENGINE_UNAVAILABLE:
+        return False, "no recognition engine available"
+    if rec.get("method") == "ink_density_gate":
+        return False, "ink gate: no readable ink in the crop"
+    if not registered:
+        return False, "page not registered: a retry reading could not be adopted"
+    content = rec.get("content_validation_status", rec.get("validation_status"))
+    if content not in ("exact", "normalized", "unvalidated", "empty", None):
+        return True, f"first reading failed validation ({content})"
+    if not rec.get("value"):
+        return True, "first reading produced no usable value"
+    if rec.get("validation_status") == "low_confidence":
+        return True, "engine confidence below the acceptance floor"
+    if content == "unvalidated":
+        return False, "no validator for this field; review flag kept, no retry"
+    return False, "first reading passed validation"
+
+
+def _extract_table_field(roi: np.ndarray, region: dict, registered: bool,
+                         align_detail: str = None, enable_hwr: bool = False,
+                         hwr_model: str = None, field_models: dict = None,
+                         hwr_default_model: str = None) -> dict:
+    """
+    Grade-table extraction (one subject/grade column pair).
+    `roi` is the table region rectified from the original image. There is no
+    fallback: an unreadable table returns an empty list.
+
+    Structure vs content: region["type"] == "table" is the structure. The
+    cells' content type comes from region_content_type(region, role) with
+    role 'subject' or 'grade' - region["cell_content"] = {"subject": ...,
+    "grade": ...}, else region["content"], else 'printed' (the behaviour of
+    every existing regions file).
+
+    Per cell:
+      1. clean_cell_rulings -> a separate cleaned copy (the crop itself is
+         kept unchanged); disable with region["suppress_rulings"] = false;
+      2. ink-density gate on the cleaned copy -> blank cells are not read;
+      3. handwritten cells -> the same engine route as handwritten fields
+         (extract_field_ensemble: TrOCR, Tesseract fallback, grade
+         validation, the handwritten review guard); printed / typewriter
+         cells -> EasyOCR then Tesseract psm 7, as before.
+    Each row keeps per-cell evidence and its own needs_review flag; the
+    table as a whole still requires review.
+    """
+    try:
+        import extraction_status as xs
+    except ImportError:
+        from CV import extraction_status as xs
+    try:
+        from table_extract import extract_subjects
+    except ImportError:
+        from CV.table_extract import extract_subjects
+
+    reader = get_easyocr_reader()
+    suppress = region.get("suppress_rulings", True)
+    calls = {"n": 0}
+
+    def recognize_printed(cell, engines):
+        if reader is not None:
+            try:
+                calls["n"] += 1
+                res = reader.readtext(cell, detail=1)
+                _engine_note(engines, "easyocr", "ran", "table_cell")
+                words = [r[1] for r in res if r[2] > 0.2]
+                confs = [r[2] * 100 for r in res if r[2] > 0.2]
+                if words:
+                    return {"value": " ".join(words),
+                            "confidence": round(sum(confs) / len(confs), 1), "method": "easyocr"}
+            except Exception as e:
+                _engine_note(engines, "easyocr", "error", str(e))
+        try:
+            calls["n"] += 1
+            res = run_ocr(preprocess_printed(cell), psm=7)
+            _engine_note(engines, "tesseract", "ran", "table_cell")
+            res["method"] = "tesseract"
+            return res
+        except EngineUnavailable as e:
+            calls["n"] -= 1
+            _engine_note(engines, "tesseract", "unavailable", str(e))
+        except Exception as e:
+            _engine_note(engines, "tesseract", "error", str(e))
+        return {"value": "", "confidence": None, "method": None}
+
+    def recognize_cell(cell, role):
+        content = region_content_type(region, role)
+        if suppress:
+            cleaned, lines = clean_cell_rulings(cell)
+        else:
+            cleaned, lines = cell.copy(), {"applied": False, "removed_px": 0}
+        colour = cleaned if cleaned.ndim == 3 else cv2.cvtColor(cleaned, cv2.COLOR_GRAY2BGR)
+        gray = cv2.cvtColor(colour, cv2.COLOR_BGR2GRAY)
+        evidence = {"role": role, "content": content,
+                    "variant": "ruling_suppressed" if lines.get("applied") else "original",
+                    "line_suppression": lines}
+
+        gate = check_ink_density_gate(gray)
+        if not gate["valid"]:
+            evidence.update({"method": "ink_density_gate", "status": "blank",
+                             "reason": gate["reason"], "needs_review": False, "engines": []})
+            return {"value": "", "confidence": None, "evidence": evidence}
+
+        if content == "handwritten":
+            cell_region = {
+                "type": "handwritten", "content": "handwritten",
+                "field_name": f"table_{role}",
+                "data_type": "grade" if role == "grade" else region.get("subject_data_type"),
+                "hwr_cleanup": "numeric" if role == "grade" else "text",
+                "ocr_psm": 7,
+            }
+            rec = extract_field_ensemble(
+                roi_grayscale=gray, roi_color=colour, region=cell_region,
+                enable_hwr=enable_hwr, hwr_model=hwr_model, deep_restore=False,
+                field_models=field_models, align_failed=not registered,
+                align_detail=align_detail, default_model=hwr_default_model)
+            calls["n"] += rec.get("recognition_calls", 0)
+            evidence.update({k: rec.get(k) for k in (
+                "method", "raw", "confidence", "validation_status", "needs_review",
+                "reason", "model", "suggested_value", "engines", "extraction_status")})
+            return {"value": rec.get("value") or "", "confidence": rec.get("confidence"),
+                    "evidence": evidence}
+
+        engines = []
+        res = recognize_printed(cleaned, engines)
+        evidence.update({"method": res.get("method"), "raw": res.get("value"),
+                         "confidence": res.get("confidence"), "engines": engines,
+                         "needs_review": None})
+        return {"value": res.get("value") or "", "confidence": res.get("confidence"),
+                "evidence": evidence}
+
+    table_res = extract_subjects(
+        roi, subject_col=region.get("subject_col", 1), grade_col=region.get("grade_col", 6),
+        recognize=lambda c: recognize_cell(c, "subject"),
+        recognize_grade=lambda c: recognize_cell(c, "grade"),
+        col_ranges=region.get("col_ranges"),
+    )
+    subjects_list = table_res.get("subjects", [])
+    for row in subjects_list:
+        ev = row.get("evidence") or {}
+        row["needs_review"] = (row.get("grade") is None or bool(row.get("subject_suggestion")) or any(
+            (e or {}).get("content") == "handwritten" or (e or {}).get("needs_review")
+            for e in ev.values()))
+    if subjects_list:
+        status = xs.NEEDS_REVIEW
+        reason = "table cells are not individually verified; every row requires review"
+    elif check_ink_density_gate(roi)["valid"]:
+        status = xs.UNREADABLE
+        reason = table_res.get("error") or "table area contains ink but no rows were read"
+    else:
+        status = xs.BLANK
+        reason = "table area is empty"
+    if not registered and align_detail:
+        reason = f"{reason}; {align_detail}"
+    rec = xs.empty_field(status, reason, method="table_grid")
+    rec.update({
+        "value": subjects_list,
+        "raw": {k: v for k, v in table_res.items() if k != "subjects"},
+        "validation_status": "unvalidated" if subjects_list else rec["validation_status"],
+        "cell_content": {"subject": region_content_type(region, "subject"),
+                         "grade": region_content_type(region, "grade")},
+        # Which printed column each extracted value came from. `semantic` is
+        # only set when the template declares it (e.g. grade_semantic:
+        # "final_rating"); otherwise the meaning of "grade" is unknown and
+        # the record keeps the reading unassigned (pre-H4 correction F2).
+        "columns": {"subject": {"index": region.get("subject_col", 1), "semantic": "subject",
+                                "label": region.get("subject_label")},
+                    "grade": {"index": region.get("grade_col", 6), "semantic": region.get("grade_semantic"),
+                              "label": region.get("grade_label")}},
+        "recognition": {"initial_calls": calls["n"], "initial_s": 0.0,
+                        "retry_calls": 0, "retry_s": 0.0, "retry_triggered": False,
+                        "retry_reason": "table cells are read once", "retry_outcome": "not_run"},
+    })
+    return rec
 
 
 def process_directory(input_dir: str, regions_path: str, output_dir: str,
@@ -1732,10 +2169,13 @@ def process_directory(input_dir: str, regions_path: str, output_dir: str,
             with open(out_path, "w", encoding="utf-8") as f:
                 json.dump(result, f, indent=2, ensure_ascii=False)
 
-            gen_avg = result["fields"].get("general_average")
-            if gen_avg:
-                print(f"  General Average: '{gen_avg['value']}' "
-                      f"(confidence: {gen_avg['confidence']}, status: {gen_avg['status']})")
+            # Report statuses only - extracted values are student data and
+            # must not appear in console/debug output (agents.md section 13).
+            counts = {}
+            for fld in result["fields"].values():
+                st = fld.get("extraction_status")
+                counts[st] = counts.get(st, 0) + 1
+            print(f"  document status: {result['document'].get('status')}; field statuses: {counts}")
             print(f"  Saved -> {out_path}")
         except Exception as e:
             print(f"  ERROR processing {path}: {e}")

@@ -1,0 +1,14 @@
+# =============================================================================
+# DocuChain - OPTIONAL LOCAL TRAINING profile (Phase 1A)
+# =============================================================================
+# Research profile + anything needed only for training/fine-tuning.
+# Training on real student records requires institutional authorization
+# (agents.md section 13; DOCUCHAIN_ALLOW_STUDENT_DATA_TRAINING). Synthetic
+# data and properly licensed public datasets only until then.
+
+-r requirements-research.txt
+
+# CV/finetune_trocr.py uses transformers.Seq2SeqTrainer, which requires
+# accelerate in transformers 4.x. Add further training-only packages here
+# (e.g. datasets, onnxruntime-tools) with a version pin and a reason.
+accelerate>=0.26

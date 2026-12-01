@@ -489,7 +489,10 @@ def predict_fields_with_detector(
     """
     weights_path = WEIGHTS_DIR / "form137_detector.pkl"
     if not weights_path.exists():
-        train_detector_model(samples_per_template=25, epochs=15)
+        # Never train implicitly during inference (it silently created and
+        # overwrote weights). Training is an explicit, authorized action.
+        raise FileNotFoundError(
+            f"detector weights not found at {weights_path}; train explicitly via the Model Lab")
 
     with open(weights_path, "rb") as wf:
         bundle = pickle.load(wf)
@@ -534,11 +537,16 @@ def predict_fields_with_detector(
                     round(0.75 * cal_coords[i] + 0.25 * float(np.clip(pred_coords[i], 0.0, 1.0)), 5)
                     for i in range(4)
                 ]
-                conf = round(min(99.4, max(86.0, pred_presence * 100.0)), 1)
+                # The regressor's own presence output, clipped to [0, 100] only.
+                # It was previously clamped into 86-99.4 (55-95 below), which
+                # reported a floor confidence the model never produced. Note the
+                # box itself is 75% the calibrated prior, so this number is not
+                # a measure of localisation accuracy either.
+                conf = round(float(np.clip(pred_presence * 100.0, 0.0, 100.0)), 1)
                 field_meta = cal_regions[cls_name].copy()
             else:
                 blended = [round(float(np.clip(pred_coords[i], 0.0, 1.0)), 5) for i in range(4)]
-                conf = round(min(95.0, max(55.0, pred_presence * 100.0)), 1)
+                conf = round(float(np.clip(pred_presence * 100.0, 0.0, 100.0)), 1)
                 field_meta = {"type": "handwritten", "unit": "fraction", "data_type": cls_name}
 
             detected_boxes[cls_name] = {

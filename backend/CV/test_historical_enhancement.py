@@ -40,6 +40,7 @@ from validators import (
     validate_date,
     validate_grade_level,
     rank_and_arbitrate_candidates,
+    needs_review,
     _levenshtein_distance,
 )
 
@@ -129,16 +130,22 @@ class TestHistoricalEnhancement(unittest.TestCase):
 
     def test_prep_ocr_confusion_matrix_repair(self):
         # PreP-OCR character confusion in LRN: 'O' -> '0', 'l'/'I' -> '1', 'S' -> '5'
-        confused_lrn = "10824S09OI54"
+        # (synthetic LRN). Repairs are SUGGESTIONS: value stays None, the
+        # original text is preserved, and the field is not auto-accepted.
+        confused_lrn = "1234S6789OI2"
         lrn_res = validate_lrn(confused_lrn)
         self.assertEqual(lrn_res["status"], "corrected")
-        self.assertEqual(lrn_res["value"], "108245090154")
+        self.assertIsNone(lrn_res["value"])
+        self.assertEqual(lrn_res["suggestion"], "123456789012")
+        self.assertEqual(lrn_res["raw"], confused_lrn)
+        self.assertTrue(needs_review(lrn_res["status"]))
 
         # Confusion in Grade: '8O.5' -> '80.5'
         confused_grade = "8O.5"
         grade_res = validate_grade(confused_grade)
         self.assertEqual(grade_res["status"], "corrected")
-        self.assertEqual(grade_res["value"], "80.5")
+        self.assertIsNone(grade_res["value"])
+        self.assertEqual(grade_res["suggestion"], "80.5")
 
     def test_deped_gazetteer_fuzzy_matching(self):
         # Levenshtein distance check
@@ -148,14 +155,19 @@ class TestHistoricalEnhancement(unittest.TestCase):
 
         # Faded photocopy misread of 'TAWOG HIGH SCHOOL' -> 'TAWOG HIG SCHOL' (edit distance 2)
         faded_school = "TAWOG HIG SCHOL"
+        # Gazetteer near-matches are suggestions only: the recognized text is
+        # never overwritten with a reference-list entry.
         school_res = validate_school(faded_school)
         self.assertEqual(school_res["status"], "corrected")
-        self.assertEqual(school_res["value"], "TAWOG HIGH SCHOOL")
+        self.assertIsNone(school_res["value"])
+        self.assertEqual(school_res["suggestion"], "TAWOG HIGH SCHOOL")
+        self.assertEqual(school_res["raw"], faded_school)
 
         # Faded photocopy misread of division 'CAMARINES SUR' -> 'CAMARINES SR' (edit distance 1)
         place_res = validate_place("CAMARINES SR")
         self.assertEqual(place_res["status"], "corrected")
-        self.assertEqual(place_res["value"], "CAMARINES SUR")
+        self.assertIsNone(place_res["value"])
+        self.assertEqual(place_res["suggestion"], "CAMARINES SUR")
 
     def test_multi_candidate_arbitration(self):
         candidates = [
@@ -231,7 +243,7 @@ class TestHistoricalEnhancement(unittest.TestCase):
         # Add horizontal pre-printed line
         cv2.line(roi, (10, 50), (190, 50), (40, 40, 40), 1)
         # Add text characters crossing or sitting on line
-        cv2.putText(roi, "NAELGA", (20, 48), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (30, 30, 30), 2)
+        cv2.putText(roi, "SANTOS", (20, 48), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (30, 30, 30), 2)
 
         processed = preprocess_typewriter(roi)
         self.assertEqual(processed.shape[:2], roi.shape[:2])
@@ -285,12 +297,14 @@ class TestHistoricalEnhancement(unittest.TestCase):
         # 1. Optical confusion 'O' -> '0'
         res1 = validate_school_year("2OO8-2OO9")
         self.assertEqual(res1["status"], "corrected")
-        self.assertEqual(res1["value"], "2008-2009")
+        self.assertIsNone(res1["value"])
+        self.assertEqual(res1["suggestion"], "2008-2009")
 
         # 2. Optical confusion 'B' -> '8'
         res2 = validate_school_year("19B3-84")
         self.assertEqual(res2["status"], "corrected")
-        self.assertEqual(res2["value"], "1983-84")
+        self.assertIsNone(res2["value"])
+        self.assertEqual(res2["suggestion"], "1983-84")
 
     def test_validate_sex(self):
         self.assertEqual(validate_sex("FEMALE")["status"], "exact")
@@ -301,13 +315,14 @@ class TestHistoricalEnhancement(unittest.TestCase):
         self.assertTrue(validate_sex("invalid_text")["status"] in ("suspicious", "invalid"))
 
     def test_validate_date(self):
-        self.assertEqual(validate_date("OCTOBER 30, 1995")["status"], "exact")
-        # PreP-OCR confusion repair in date: 'OCTOBER 3O, 199S' -> 'OCTOBER 30, 1995'
-        res_conf = validate_date("OCTOBER 3O, 199S")
-        self.assertEqual(res_conf["value"], "OCTOBER 30, 1995")
+        self.assertEqual(validate_date("JANUARY 2, 2000")["status"], "exact")
+        # Letter-digit confusion in a date is suggested, never applied
+        res_conf = validate_date("JANUARY 2O, 2OO0")
+        self.assertIsNone(res_conf["value"])
+        self.assertEqual(res_conf["suggestion"], "JANUARY 20, 2000")
         self.assertEqual(res_conf["status"], "corrected")
         # ISO format
-        self.assertEqual(validate_date("1995-10-30")["status"], "exact")
+        self.assertEqual(validate_date("2000-01-02")["status"], "exact")
 
     def test_validate_grade_level(self):
         self.assertEqual(validate_grade_level("First Year")["status"], "exact")

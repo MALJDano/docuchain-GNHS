@@ -6,6 +6,40 @@ documents into structured JSON.
 Printed fields go to Tesseract; handwritten fields go to TrOCR. Results
 that fail validation are set to `null` and flagged rather than published.
 
+## Phase 0 behaviour (2026-12-01)
+
+See `docs/PHASE_0_IMPLEMENTATION_REPORT.md` for the full rationale.
+
+- **No fallback values.** If no engine reads a field, it is empty with
+  `extraction_status` `engine_unavailable`, `unreadable` or `blank`. The old
+  template/ground-truth fallback and the "recognition repair" model are gone.
+- **Validator corrections are suggestions.** `validation_status: corrected`
+  means a correction is proposed in `suggested_value`; the value is empty and
+  review is required. Only `exact` and `normalized` (formatting only) are accepted.
+- **No confidence is invented.** `confidence` is the engine's own score
+  (Tesseract/EasyOCR) or `null` (TrOCR); unscored values require review.
+- **Template selection** (`template_selection.py`): explicit regions or a
+  regions file are always respected; `auto` classifies from pixels only and
+  returns `document.status` `unknown_template`, `ambiguous_template` or
+  `blank_document` rather than forcing a template. A page that fails to
+  register to its template is `template_mismatch`; every field is flagged.
+- Every field carries `extraction_status` and `verification_status`
+  (`unverified`; the pipeline never sets `verified`).
+- Measured limitation: only the five reference photographs currently register
+  to a template; other real photos in `Images/` return `unknown_template` in
+  auto mode (see the report).
+
+Configuration flags (all default to the safe setting):
+
+| Variable | Default | Effect |
+|---|---|---|
+| `ALLOW_EXTERNAL_OCR` | `false` | Enables `/api/cv-external` (sends images to Google Gemini). Requires institutional authorization. |
+| `MODEL_LAB_TRAINING_ENABLED` | `false` | Enables Model Lab dataset generation/training endpoints. |
+| `DOCUCHAIN_ALLOW_STUDENT_DATA_TRAINING` | unset | Allows training the recognition model, whose corpus contains real student records. Requires authorization. |
+| `DOCUCHAIN_WEIGHTS_DIR` / `DOCUCHAIN_DATASET_DIR` | `CV/weights`, `CV/training/dataset_yolo` | Redirect training output (tests use temporary directories). |
+| `DOCUCHAIN_EXTRACTION_ROLES` | `Admin,Registrar,Teacher` | Staff roles allowed to call `/api/form137/extract`. |
+| `MAX_UPLOAD_MB` | `25` | Request size limit. |
+
 ---
 
 ## 1. Install

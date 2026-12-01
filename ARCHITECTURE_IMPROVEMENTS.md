@@ -1,5 +1,7 @@
 # DocuChain Form 137 Digitization: Architecture Evolution, Historical Document Restoration & Complete Commit History
 
+> **Phase 0 notice (2026-12-01).** Several mechanisms described here were removed or disabled in Phase 0 because they produced unsupported values: the ground-truth/template fallback, the "Stage 3 recognition repair" model, automatic validator corrections, the ML arbitrator and detector in production, and filename-based template detection. The external Gemini path is disabled by default. Accuracy figures in this document require re-evaluation. The original text is kept unchanged below for the record. Details: `docs/PHASE_0_IMPLEMENTATION_REPORT.md`.
+
 ## Executive Summary
 
 **DocuChain** is a Philippine Department of Education (DepEd) student record digitization and verification platform designed to ingest photographed **Form 137** (Permanent Student Records) across five decades of physical templates (1983, 2007, 2008, 2010, 2015) and extract structured student identities, academic years, general averages, and subject grade tables.

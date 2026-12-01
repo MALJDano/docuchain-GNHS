@@ -1,17 +1,17 @@
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from apiflask import HTTPError
-from werkzeug.utils import secure_filename
 
-from CV.training.generate_yolo_dataset import generate_yolo_dataset
-from CV.training.model_lab_engine import (
-    get_lab_status,
-    predict_with_trained_models,
-    set_production_mode,
-    start_training_job_async,
-    train_all_models_sync,
-)
+# Phase 1B: the training stack (scikit-learn, CV.training.*) is imported only
+# when a Model Lab endpoint is actually called, never at application start-up.
+# The blueprint itself is registered only when DOCUCHAIN_ENABLE_MODEL_LAB=true.
+
+
+def _engine():
+    from CV.training import model_lab_engine
+    return model_lab_engine
 
 ALLOWED_EXTENSIONS = {
     ".jpg",
@@ -25,12 +25,35 @@ ALLOWED_EXTENSIONS = {
 }
 
 
+def training_enabled() -> bool:
+    """
+    Dataset generation and training write model files and (for the detector)
+    can use real reference photographs. Phase 0 keeps both off unless the
+    deployment explicitly sets MODEL_LAB_TRAINING_ENABLED=true.
+    """
+    return os.getenv("MODEL_LAB_TRAINING_ENABLED", "false").strip().lower() == "true"
+
+
+def _require_training_enabled():
+    if not training_enabled():
+        raise HTTPError(
+            409,
+            message=("Model Lab training and dataset generation are disabled "
+                     "(MODEL_LAB_TRAINING_ENABLED is not set). See docs/PHASE_0_IMPLEMENTATION_REPORT.md."),
+        )
+
+
 def get_status_service() -> dict:
-    return get_lab_status()
+    status = _engine().get_lab_status()
+    status["training_enabled"] = training_enabled()
+    return status
 
 
 def toggle_production_service(use_trained_models: bool) -> dict:
-    cfg = set_production_mode(use_trained=use_trained_models)
+    try:
+        cfg = _engine().set_production_mode(use_trained=use_trained_models)
+    except _engine().ProductionUseBlocked as blocked:
+        raise HTTPError(409, message=str(blocked))
     return {
         "message": "Production pipeline mode updated.",
         "active_config": cfg,
@@ -42,7 +65,9 @@ def generate_dataset_service(
     include_perspective: bool = True,
     include_aging: bool = True,
 ) -> dict:
+    _require_training_enabled()
     samples = max(10, min(int(samples_per_template), 200))
+    from CV.training.generate_yolo_dataset import generate_yolo_dataset
     stats = generate_yolo_dataset(
         samples_per_template=samples,
         include_perspective=bool(include_perspective),
@@ -51,7 +76,7 @@ def generate_dataset_service(
     return {
         "message": "Synthetic Form 137 YOLO & Arbitrator dataset generated.",
         "dataset": stats,
-        "status": get_lab_status(),
+        "status": _engine().get_lab_status(),
     }
 
 
@@ -61,17 +86,18 @@ def train_models_service(
     epochs: int = 25,
     async_mode: bool = False,
 ) -> dict:
+    _require_training_enabled()
     samples = max(10, min(int(samples_per_template), 150))
     ep = max(5, min(int(epochs), 100))
     if async_mode:
-        state = start_training_job_async(
+        state = _engine().start_training_job_async(
             target=target, samples_per_template=samples, epochs=ep
         )
         return {
             "message": f"Background training job started for target '{target}'.",
             "status": state,
         }
-    state = train_all_models_sync(
+    state = _engine().train_all_models_sync(
         target=target, samples_per_template=samples, epochs=ep
     )
     return {
@@ -95,11 +121,11 @@ def predict_playground_service(
             message=f"Unsupported image format '{ext}'.",
         )
 
-    safe_name = secure_filename(image.filename) or f"upload{ext}"
     with TemporaryDirectory() as tmp_dir:
-        tmp_path = Path(tmp_dir) / safe_name
+        # Fixed name: the client filename is neither trusted nor used.
+        tmp_path = Path(tmp_dir) / f"upload{ext}"
         image.save(str(tmp_path))
-        prediction = predict_with_trained_models(
+        prediction = _engine().predict_with_trained_models(
             image_path=str(tmp_path),
             template_hint=template_hint if template_hint not in ("", "auto", None) else None,
             enable_hwr=enable_hwr,

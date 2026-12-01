@@ -7,7 +7,6 @@ const RequestDetailsPage = () => {
 
   const location = useLocation();
   const { id } = location.state || {};
-  console.log(location);
 
   return (
     <div className="space-y-6">

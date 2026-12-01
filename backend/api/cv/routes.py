@@ -1,40 +1,9 @@
-# from apiflask import APIBlueprint
-
-# from api.cv import service
-# from api.cv.schema import Form137ExtractOut
-
-
-# bp = APIBlueprint(
-#     "form137",
-#     __name__,
-#     url_prefix="/api/form137",
-# )
-
-
-# @bp.post("/extract")
-# @bp.output(Form137ExtractOut)
-# def extract_form137():
-#     from flask import request
-
-#     image = request.files.get("image")
-#     template = request.form.get("template")
-
-#     enable_hwr = request.form.get("enable_hwr", "true").lower() == "true"
-#     combined = request.form.get("combined", "true").lower() == "true"
-#     detail = request.form.get("detail", "false").lower() == "true"
-
-#     return service.extract_form137(
-#         image=image,
-#         template=template,
-#         enable_hwr=enable_hwr,
-#         combined=combined,
-#         detail=detail,
-#     )
-
 from apiflask import APIBlueprint, Schema
 from apiflask.fields import File, String, Boolean
+from flask_jwt_extended import get_jwt_identity
 from marshmallow import validate
 
+from api.authz import EXTRACTION_ROLES, roles_required
 from api.cv import service
 from api.cv.schema import Form137ExtractOut
 
@@ -46,7 +15,10 @@ bp = APIBlueprint(
 )
 
 
-# API template name -> actual regions configuration file
+# API template name -> regions configuration file. "auto" means the pipeline
+# classifies the page from its pixels (template_selection.py) and returns
+# document_status "unknown_template" when no supported template matches;
+# any other value is an explicit choice that is respected, never swapped.
 TEMPLATE_REGIONS = {
     "auto": "auto",
     "2015": "regions_2015_tight.json",
@@ -72,6 +44,8 @@ class Form137ExtractIn(Schema):
 
 
 @bp.post("/extract")
+@bp.doc(security="bearerAuth")
+@roles_required(EXTRACTION_ROLES)
 @bp.input(Form137ExtractIn, location="files")
 @bp.output(Form137ExtractOut)
 def extract_form137(files_data):
@@ -91,4 +65,5 @@ def extract_form137(files_data):
         detail=files_data.get("detail", False),
         auto_restore=auto_restore,
         force_deep=force_deep,
+        issued_to=get_jwt_identity(),
     )

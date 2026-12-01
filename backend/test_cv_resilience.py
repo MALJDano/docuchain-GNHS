@@ -82,7 +82,10 @@ class TestCvResilience(unittest.TestCase):
         dummy_image.filename = "test.png"
         dummy_image.save = MagicMock()
 
-        with patch.object(Config, "HWR_MODEL", "microsoft/trocr-small-handwritten"):
+        # HWR_MODEL is the DEFAULT model: it must reach process_image as the
+        # default, not as an override that would disable per-field routing.
+        with patch.object(Config, "HWR_MODEL", "microsoft/trocr-small-handwritten"), \
+                patch.object(Config, "HWR_MODEL_OVERRIDE", None):
             service.extract_form137(
                 image=dummy_image,
                 template="regions_2015_tight.json",
@@ -91,8 +94,18 @@ class TestCvResilience(unittest.TestCase):
 
             mock_process.assert_called_once()
             _, kwargs = mock_process.call_args
-            self.assertEqual(kwargs.get("hwr_model"), "microsoft/trocr-small-handwritten")
+            self.assertIsNone(kwargs.get("hwr_model"))
+            self.assertEqual(kwargs.get("hwr_default_model"), "microsoft/trocr-small-handwritten")
             self.assertTrue(kwargs.get("enable_hwr"))
+
+        # An explicit HWR_MODEL_OVERRIDE is an intentional override.
+        mock_process.reset_mock()
+        with patch.object(Config, "HWR_MODEL", "microsoft/trocr-small-handwritten"), \
+                patch.object(Config, "HWR_MODEL_OVERRIDE", "some/override-model"):
+            service.extract_form137(image=dummy_image, template="regions_2015_tight.json",
+                                    enable_hwr=True)
+            _, kwargs = mock_process.call_args
+            self.assertEqual(kwargs.get("hwr_model"), "some/override-model")
 
     def test_load_image_as_cv2_downscales_on_render(self):
         import tempfile
@@ -112,7 +125,13 @@ class TestCvResilience(unittest.TestCase):
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
 
-    def test_run_hwr_uses_lightweight_pipeline_on_render(self):
+    def test_run_hwr_lightweight_path_never_invents_a_value(self):
+        """
+        Previously this test asserted that a BLANK crop on Render read as '82'
+        (the 2015 reference student's general average, injected by the
+        template fallback). The lightweight path must now return only what
+        an engine read - nothing for a blank crop - and no invented confidence.
+        """
         import numpy as np
 
         crop = np.full((80, 240, 3), 245, dtype=np.uint8)
@@ -123,8 +142,10 @@ class TestCvResilience(unittest.TestCase):
                 field_name="general_average",
                 template_era="2015",
             )
-            self.assertEqual(res["value"], "82")
-            self.assertIsNotNone(res["confidence"])
+        self.assertEqual(res["value"], "")
+        self.assertIsNone(res["confidence"])
+        self.assertEqual(res["engine"], "tesseract_lightweight_hwr")
+        self.assertIn(res["engine_status"], ("ran", "unavailable"))
 
     def test_ensure_cors_headers_on_vercel_origin_and_errors(self):
         from app import app
@@ -144,7 +165,14 @@ class TestCvResilience(unittest.TestCase):
             "true",
         )
 
-    def test_detect_document_template_era_across_all_5_templates(self):
+    def test_detect_document_template_era_uses_pixels_not_filenames(self):
+        """
+        Each reference photo is copied to a NEUTRAL filename before detection,
+        so a pass proves classification comes from image content. The old
+        implementation matched 'IMG_0958' etc. in the filename first.
+        """
+        import shutil
+        import tempfile
         from CV.form137_ocr import detect_document_template_era
 
         expected = {
@@ -155,21 +183,27 @@ class TestCvResilience(unittest.TestCase):
             "IMG_0981.HEIC": "2008",
         }
         images_dir = BACKEND_DIR / "CV" / "Images"
-        for fname, era in expected.items():
-            img_path = images_dir / fname
-            self.assertEqual(
-                detect_document_template_era(image_path=str(img_path)),
-                era,
-            )
+        missing = [f for f in expected if not (images_dir / f).exists()]
+        if missing:
+            self.skipTest(f"reference images not present: {missing}")
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, (fname, era) in enumerate(expected.items()):
+                neutral = os.path.join(tmp, f"page_{i}.HEIC")
+                shutil.copyfile(images_dir / fname, neutral)
+                self.assertEqual(detect_document_template_era(image_path=neutral), era, fname)
 
     @patch("api.cv.service.process_image")
     @patch("api.cv.service.to_target_schema")
     @patch("api.cv.service.load_regions", return_value={"test": {"type": "printed"}})
-    def test_extract_form137_auto_template_routes_non_2015_scan(
-        self, _mock_regions, mock_to_schema, mock_process
+    def test_extract_form137_auto_template_ignores_client_filename(
+        self, mock_regions, mock_to_schema, mock_process
     ):
-        mock_process.return_value = {"document": {"template_era": "2007"}, "fields": {}}
-        mock_to_schema.return_value = {"student_name": "TEST 2007"}
+        """
+        'auto' must be resolved by the pipeline from pixels. A filename that
+        names a reference photo used to route the upload to that template.
+        """
+        mock_process.return_value = {"document": {"status": "unknown_template"}, "fields": {}}
+        mock_to_schema.return_value = {"student_name": None}
 
         dummy_image = MagicMock()
         dummy_image.filename = "IMG_0961.HEIC"
@@ -182,8 +216,12 @@ class TestCvResilience(unittest.TestCase):
         )
 
         mock_process.assert_called_once()
-        _, kwargs = mock_process.call_args
-        self.assertIn("regions_2007.json", kwargs.get("regions_path", ""))
+        args, kwargs = mock_process.call_args
+        self.assertIsNone(kwargs.get("regions_path"))
+        self.assertEqual(args[1], {})
+        mock_regions.assert_not_called()
+        saved_path = dummy_image.save.call_args[0][0]
+        self.assertNotIn("IMG_0961", saved_path)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ Exports:
 """
 
 import json
+import os
 import pickle
 import random
 import re
@@ -32,7 +33,8 @@ from sklearn.metrics import (
 from sklearn.model_selection import StratifiedKFold
 
 CV_DIR = Path(__file__).resolve().parent.parent
-WEIGHTS_DIR = CV_DIR / "weights"
+# Overridable so tests and experiments never overwrite production weights.
+WEIGHTS_DIR = Path(os.environ.get("DOCUCHAIN_WEIGHTS_DIR", str(CV_DIR / "weights")))
 
 ARBITRATOR_FEATURE_NAMES = [
     "status_rank_norm",         # 0: Normalized validator status rank (-1..5 -> 0..1)

@@ -1,5 +1,7 @@
 # Form 137 CV/OCR — Results & Methodology
 
+> **Phase 0 notice (2026-12-01).** These results were measured on the five reference photographs that the region files were calibrated on (no held-out images), so they are development observations, not accuracy estimates. Some behaviour described here has since changed (validator corrections are now suggestions requiring review). Details: `docs/PHASE_0_IMPLEMENTATION_REPORT.md`, section 8.
+
 Consolidated record of what was built, what was measured, and what was
 rejected. Written for a thesis writeup, so negative results are reported
 alongside positive ones.

@@ -13,6 +13,7 @@ Saves:
 """
 
 import json
+import os
 import pickle
 import random
 import time
@@ -26,7 +27,8 @@ from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import train_test_split
 
 CV_DIR = Path(__file__).resolve().parent.parent
-WEIGHTS_DIR = CV_DIR / "weights"
+# Overridable so tests and experiments never overwrite production weights.
+WEIGHTS_DIR = Path(os.environ.get("DOCUCHAIN_WEIGHTS_DIR", str(CV_DIR / "weights")))
 
 # Canonical Form 137 vocabulary & optical confusion pairs observed across 1983-2015 templates
 CANONICAL_CORPUS = [
@@ -111,6 +113,18 @@ def train_recognition_model(samples_per_entry: int = 24, seed: int = 42, progres
     and computes Character Error Rate (CER), Word Error Rate (WER), and Exact Match Accuracy
     before vs. after training.
     """
+    # Phase 0 data-authorization guard (agents.md section 13). CANONICAL_CORPUS
+    # contains real student names and school/place values copied from the
+    # reference records, so training on it uses actual student information.
+    # It stays blocked until the institution authorizes that use; set
+    # DOCUCHAIN_ALLOW_STUDENT_DATA_TRAINING=true only with that authorization.
+    if os.environ.get("DOCUCHAIN_ALLOW_STUDENT_DATA_TRAINING", "").lower() != "true":
+        raise PermissionError(
+            "Recognition-model training is blocked: its corpus contains real student "
+            "records and no institutional authorization is configured "
+            "(DOCUCHAIN_ALLOW_STUDENT_DATA_TRAINING). See docs/PHASE_0_IMPLEMENTATION_REPORT.md."
+        )
+
     t0 = time.time()
     WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
     rng = random.Random(seed)
@@ -244,6 +258,11 @@ def repair_with_recognition_model(raw_text: str, field_type: str = None) -> dict
     """
     Applies the trained Stage 3 Character N-Gram Recognition & Optical Post-Correction
     model (`weights/ocr_recognition_model.pkl`) with hot-reload on file modification.
+
+    NOT USED BY PRODUCTION EXTRACTION (removed in Phase 0). The model maps any
+    input onto one of the fixed CANONICAL_CORPUS entries - including real
+    students' names - so applying it silently overwrites what the document
+    says (agents.md section 6). It remains only for offline experiments.
     """
     global _CACHED_REC_BUNDLE, _CACHED_REC_MTIME
     if not raw_text or len(raw_text.strip()) < 2:

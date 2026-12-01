@@ -18,3 +18,51 @@ __pycache__/
 
 # Dataset images
 backend/CV/training/dataset_yolo/images/
+
+# ---------------------------------------------------------------------------
+# Sensitive academic records & processing artifacts (Phase 0)
+# ---------------------------------------------------------------------------
+# Student photographs, scans, labels and extraction outputs must be stored
+# OUTSIDE this repository (see docs/PHASE_0_IMPLEMENTATION_REPORT.md,
+# "Recommended secure dataset storage"). These rules stop NEW files from being
+# tracked; files that are already tracked stay tracked until an authorized
+# administrator removes them (removal from the index does not remove them
+# from Git history - see the remediation procedure in the same report).
+
+# Photographs / scans of documents
+*.heic
+*.HEIC
+*.heif
+*.HEIF
+backend/CV/Images/
+backend/CV/sf10/
+backend/CV/form137/
+backend/CV/5Sorted/
+backend/CV/images/
+
+# Local datasets, labels and crops
+local_data/
+backend/CV/dataset/
+backend/CV/synthetic/
+backend/CV/crops/
+labels.csv
+backend/CV/training/dataset_yolo/base_templates/
+
+# Extraction outputs and debug artifacts (contain student data)
+backend/CV/json_out/
+backend/CV/previews/
+backend/CV/aligned_preview*.png
+backend/CV/test_synth_doc.png
+*_detail.json
+all_records.json
+
+# Model checkpoints trained locally (may embed training data)
+backend/CV/eos_only/
+backend/CV/checkpoints/
+*.safetensors
+*.ckpt
+
+# Local virtual environments (Phase 1A profiles)
+backend/.venv-*/
+# Local research/benchmark outputs (may contain document-derived data)
+backend/CV/research_runs/

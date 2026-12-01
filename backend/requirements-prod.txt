@@ -1,0 +1,37 @@
+# =============================================================================
+# DocuChain - PRODUCTION INFERENCE profile (Phase 1A)
+# =============================================================================
+# Only what the online API imports at runtime. No training, no PyTorch, no
+# scikit-learn, no Model Lab dependencies. Versions follow requirements.txt.
+#
+# System dependency (not pip): Tesseract OCR 5.x with the 'eng' traineddata.
+#   Debian/Ubuntu: apt-get install -y tesseract-ocr
+#   Windows:       winget install --id UB-Mannheim.TesseractOCR -e
+#
+# Optional, NOT installed here (each is lazily imported and disabled by default):
+#   - torch / transformers  : TrOCR handwriting model (ENABLE_HWR + ENABLE_PYTORCH_HWR on Render)
+#   - easyocr               : secondary OCR engine (research only)
+#   - google-genai          : external OCR, requires ALLOW_EXTERNAL_OCR + institutional authorization
+#   - scikit-learn          : Model Lab only (DOCUCHAIN_ENABLE_MODEL_LAB=true)
+#
+# NOTE: requirements.txt (the file the current Render service presumably
+# installs) is left unchanged in Phase 1A. Switching the deployment to this
+# file is a deployment decision for the team (see the Phase 1A-1C report).
+
+# Web application
+APIFlask==3.1.1
+Flask==3.1.3
+flask-cors==6.0.5
+Flask-JWT-Extended==4.7.4
+marshmallow==4.3.1
+Werkzeug==3.1.8
+pymongo==4.17.0
+python-dotenv==1.2.3
+gunicorn==26.0.0
+
+# Computer vision / OCR runtime
+numpy==2.5.3
+opencv-python-headless>=4.8.0
+pillow==12.3.0
+pillow_heif==1.7.0
+pytesseract==0.3.13

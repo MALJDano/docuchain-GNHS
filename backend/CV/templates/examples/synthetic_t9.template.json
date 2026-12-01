@@ -1,0 +1,72 @@
+{
+  "template_id": "synthetic_t9",
+  "version": "0.1.0",
+  "status": "draft",
+  "printing": {
+    "form_name": "Synthetic test layout T-9 (NOT an official form)",
+    "revision_label": "FORM T-9 (SYNTHETIC LAYOUT, NOT AN OFFICIAL DOCUMENT)",
+    "issuer": "DocuChain test suite",
+    "known_variants": [],
+    "verified_by": null
+  },
+  "frame": {"width": 2000, "height": 1500, "units": "pixels_at_reference_resolution", "orientation": "landscape"},
+  "reference": {
+    "kind": "synthetic",
+    "image": null,
+    "image_sha256": null,
+    "contains_student_data": false,
+    "features": null
+  },
+  "anchors": [
+    {"id": "table_top_left", "kind": "table_corner", "point": [80, 560]},
+    {"id": "table_top_right", "kind": "table_corner", "point": [1920, 560]},
+    {"id": "table_bottom_left", "kind": "table_corner", "point": [80, 1300]},
+    {"id": "table_bottom_right", "kind": "table_corner", "point": [1920, 1300]},
+    {"id": "title", "kind": "heading_box", "point": [360, 140], "text": "SAMPLE SECONDARY PERMANENT RECORD - TEST FORM 9"}
+  ],
+  "sections": [
+    {"id": "student_information", "box": [80, 200, 1920, 420]},
+    {"id": "secondary_school_progress", "box": [80, 560, 1920, 1300]},
+    {"id": "footer", "box": [80, 1320, 1920, 1480]}
+  ],
+  "academic_blocks": [
+    {
+      "id": "block_1",
+      "box": [80, 560, 1920, 1300],
+      "header_fields": [],
+      "table": {
+        "row_lines": [560, 640, 700, 760, 820, 880, 940, 1000, 1060, 1120, 1180, 1240, 1300],
+        "column_lines": [80, 900, 1030, 1160, 1290, 1420, 1560, 1700, 1920],
+        "columns": [
+          {"id": "subject", "semantic": "subject", "data_type": "text"},
+          {"id": "q1", "semantic": "period_rating", "period": 1, "data_type": "grade"},
+          {"id": "q2", "semantic": "period_rating", "period": 2, "data_type": "grade"},
+          {"id": "q3", "semantic": "period_rating", "period": 3, "data_type": "grade"},
+          {"id": "q4", "semantic": "period_rating", "period": 4, "data_type": "grade"},
+          {"id": "final", "semantic": "final_rating", "data_type": "grade"},
+          {"id": "units", "semantic": "units", "data_type": "decimal"},
+          {"id": "remarks", "semantic": "remarks", "data_type": "text"}
+        ],
+        "merged_cells": []
+      }
+    }
+  ],
+  "fields": [
+    {"id": "student.name", "box": [300, 230, 1150, 300], "content": "handwritten", "data_type": "name", "required": true},
+    {"id": "student.lrn", "box": [1400, 230, 1900, 300], "content": "handwritten", "data_type": "lrn"},
+    {"id": "school.name", "box": [300, 330, 1150, 400], "content": "printed", "data_type": "school"},
+    {"id": "school.school_year", "box": [1400, 330, 1900, 400], "content": "handwritten", "data_type": "school_year"},
+    {"id": "record.general_average", "box": [1650, 1330, 1900, 1400], "content": "handwritten", "data_type": "grade"}
+  ],
+  "validation": {
+    "min_inlier_ratio": null,
+    "min_spatial_coverage": null,
+    "max_anchor_reprojection_px": null,
+    "min_anchor_count": null,
+    "calibrated_on": null
+  },
+  "provenance": {
+    "generator": "backend/CV/research/synthetic_forms.py (render_blank_form)",
+    "note": "Example of the proposed format; thresholds are null until measured (Experiment C)."
+  }
+}

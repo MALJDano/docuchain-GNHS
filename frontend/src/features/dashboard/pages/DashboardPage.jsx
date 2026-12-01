@@ -77,9 +77,8 @@ import { useMe } from "@/features/account-management/hooks/useAuth";
 const DashboardPage = () => {
   const navigate = useNavigate();
 
-  const { data: me } = useMe();
+  useMe();
 
-  console.log(me);
 
   // UI-only mock data
   const stats = {

@@ -1,7 +1,8 @@
 {
-  "use_trained_models_in_production": true,
-  "detector_enabled": true,
-  "arbitrator_enabled": true,
-  "recognition_repair_enabled": true,
-  "updated_at": "2026-10-22T03:36:12Z"
+  "use_trained_models_in_production": false,
+  "detector_enabled": false,
+  "arbitrator_enabled": false,
+  "recognition_repair_enabled": false,
+  "production_use_blocked_reason": "Trained Model Lab models are disabled in production until they are validated on real, held-out, authorized documents (see docs/PHASE_0_IMPLEMENTATION_REPORT.md).",
+  "updated_at": "2026-12-01T00:00:00Z"
 }

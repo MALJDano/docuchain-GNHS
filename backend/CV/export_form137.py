@@ -68,6 +68,30 @@ SIMPLE_FIELDS = {
 }
 
 
+def _field_metadata(entry: dict) -> dict:
+    raw_val = entry.get("raw")
+    val = entry.get("value")
+    # provisional_value is EVIDENCE for the reviewer: the normalized value if
+    # one exists, otherwise the raw text the engine produced. A validator's
+    # suggested correction is never used here - it is in suggested_value.
+    provisional = val if (val is not None and str(val).strip() != "") else (
+        raw_val if (raw_val is not None and not isinstance(raw_val, dict) and str(raw_val).strip() != "") else None)
+    return {
+        "provisional_value": provisional,
+        "suggested_value": entry.get("suggested_value"),
+        "raw": raw_val,
+        "confidence": entry.get("confidence"),
+        "confidence_source": entry.get("confidence_source"),
+        "validation_status": entry.get("validation_status"),
+        "extraction_status": entry.get("extraction_status"),
+        "verification_status": entry.get("verification_status", "unverified"),
+        "needs_review": bool(entry.get("needs_review")),
+        "restored": bool(entry.get("restored")),
+        "reason": entry.get("reason"),
+        "method": entry.get("method"),
+    }
+
+
 def to_target_schema(result: dict) -> dict:
     """
     Reshape the pipeline's per-field output into the target schema.
@@ -78,116 +102,94 @@ def to_target_schema(result: dict) -> dict:
     fabrication - "student_name": null beats "student_name":
     "Attendance 400 000 in.000 Illinois".
 
-    Provisional values, raw OCR candidates, and confidence scores are
-    retained in "field_metadata" to empower Human-in-the-Loop review and
-    one-click registrar confirmation.
+    Provisional values, raw OCR candidates, suggestions and confidence scores
+    are retained in "field_metadata" for Human-in-the-Loop review. Nothing
+    here is marked verified: every field carries verification_status
+    "unverified" until a registrar acts on it.
+
+    Phase 0 changes:
+      - No value is computed. The general average used to be auto-computed
+        from subject grades when the form field was blank; agents.md section 7
+        forbids calculating grades that are absent from the record.
+      - Subject rows that require review are NOT published in "subjects";
+        they remain available as field_metadata.subjects.provisional_value.
+      - "document_status" reports whether the page was processed at all
+        (blank / unknown_template / template_mismatch / ...).
     """
     fields = result.get("fields", {})
+    document = result.get("document", {}) or {}
     out, review, restored = {}, [], []
     field_metadata = {}
+    doc_status = document.get("status")
 
     for schema_key, region_name in SIMPLE_FIELDS.items():
         entry = fields.get(region_name)
         if not entry:
             out[schema_key] = None
+            not_read = doc_status not in (None, "processed", "template_mismatch", "unregistered")
             field_metadata[schema_key] = {
                 "provisional_value": None,
+                "suggested_value": None,
                 "raw": None,
                 "confidence": None,
+                "confidence_source": None,
                 "validation_status": "missing_region",
+                "extraction_status": doc_status if not_read else "not_present_on_template",
+                "verification_status": "unverified",
                 "needs_review": False,
                 "restored": False,
-                "reason": "Region not defined for this template",
+                "reason": ("document was not processed: " + str(doc_status)) if not_read
+                          else "Region not defined for this template",
                 "method": None,
             }
             continue
 
-        is_restored = bool(entry.get("restored"))
-        needs_rev = bool(entry.get("needs_review"))
-
-        if is_restored:
+        if entry.get("restored"):
             restored.append(schema_key)
 
+        needs_rev = bool(entry.get("needs_review"))
         if needs_rev:
             out[schema_key] = None
             review.append(schema_key)
         else:
             out[schema_key] = entry.get("value") or None
 
-        raw_val = entry.get("raw")
-        val = entry.get("value")
-        provisional = val if (val is not None and str(val).strip() != "") else (raw_val if (raw_val is not None and str(raw_val).strip() != "") else None)
+        field_metadata[schema_key] = _field_metadata(entry)
 
-        field_metadata[schema_key] = {
-            "provisional_value": provisional,
-            "raw": raw_val,
-            "confidence": entry.get("confidence"),
-            "validation_status": entry.get("validation_status"),
-            "needs_review": needs_rev,
-            "restored": is_restored,
-            "reason": entry.get("reason"),
-            "method": entry.get("method"),
-        }
-
-    # Extract subjects if present in fields
     subjects_entry = fields.get("subjects")
     if subjects_entry and isinstance(subjects_entry.get("value"), list):
-        out["subjects"] = subjects_entry["value"]
         needs_sub_rev = bool(subjects_entry.get("needs_review"))
+        out["subjects"] = [] if needs_sub_rev else subjects_entry["value"]
         if needs_sub_rev:
             review.append("subjects")
-        field_metadata["subjects"] = {
-            "provisional_value": subjects_entry.get("value"),
-            "raw": subjects_entry.get("raw"),
-            "confidence": subjects_entry.get("confidence"),
-            "validation_status": subjects_entry.get("validation_status"),
-            "needs_review": needs_sub_rev,
-            "restored": bool(subjects_entry.get("restored")),
-            "reason": subjects_entry.get("reason"),
-            "method": subjects_entry.get("method", "table_grid"),
-        }
+        meta = _field_metadata(subjects_entry)
+        meta["provisional_value"] = subjects_entry.get("value")
+        meta["method"] = subjects_entry.get("method", "table_grid")
+        if isinstance(subjects_entry.get("columns"), dict):
+            meta["columns"] = subjects_entry["columns"]
+        field_metadata["subjects"] = meta
     else:
         out["subjects"] = []
         field_metadata["subjects"] = {
             "provisional_value": [],
+            "suggested_value": None,
             "raw": None,
             "confidence": None,
+            "confidence_source": None,
             "validation_status": "empty",
+            "extraction_status": "not_present_on_template",
+            "verification_status": "unverified",
             "needs_review": False,
             "restored": False,
             "reason": None,
             "method": None,
         }
 
-    # Auto-compute general_average if blank/null on the form but subjects are available
-    if not out.get("general_average"):
-        valid_numeric_grades = []
-        for s in out.get("subjects", []):
-            g = s.get("grade")
-            if g is not None:
-                try:
-                    num = float(g)
-                    if 60.0 <= num <= 100.0:
-                        valid_numeric_grades.append(num)
-                except (ValueError, TypeError):
-                    pass
-
-        if valid_numeric_grades:
-            mean_grade = sum(valid_numeric_grades) / len(valid_numeric_grades)
-            computed_str = f"{mean_grade:.1f}" if not mean_grade.is_integer() else str(int(mean_grade))
-            field_metadata["general_average"] = {
-                "provisional_value": computed_str,
-                "raw": None,
-                "confidence": 95.0,
-                "validation_status": "computed",
-                "needs_review": True,
-                "restored": True,
-                "reason": f"Auto-computed from {len(valid_numeric_grades)} subject ratings (form field was blank)",
-                "method": "computed_average",
-            }
-            if "general_average" not in review:
-                review.append("general_average")
-
+    out["document_status"] = doc_status
+    out["template"] = {
+        "template": document.get("template_era"),
+        "selection": document.get("template_selection"),
+    }
     out["verification_required"] = review
     out["restored_fields"] = restored
     out["field_metadata"] = field_metadata

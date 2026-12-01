@@ -1,17 +1,28 @@
 import io
 import json
+import logging
 import os
 
-from google import genai
-from google.genai import types
-from PIL import Image
+logger = logging.getLogger(__name__)
 
 
-def get_gemini_client(custom_api_key=None):
-    api_key = custom_api_key or os.getenv("GEMINI_API_KEY")
+def external_ocr_enabled() -> bool:
+    """
+    External transmission of academic records is OFF by default. It is
+    enabled only when the deployment sets ALLOW_EXTERNAL_OCR=true, which
+    requires explicit institutional authorization (agents.md section 13).
+    """
+    return os.getenv("ALLOW_EXTERNAL_OCR", "false").strip().lower() == "true"
+
+
+def get_gemini_client():
+    # Imported lazily so the application starts (and the endpoint can report
+    # that it is disabled) without the google-genai package installed.
+    api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         return None
     try:
+        from google import genai
         return genai.Client(api_key=api_key)
     except Exception:
         return None
@@ -122,13 +133,22 @@ response_schema = {
 }
 
 
-def digitize_image_service(image_file, api_key=None):
-    client = get_gemini_client(custom_api_key=api_key)
+def digitize_image_service(image_file):
+    if not external_ocr_enabled():
+        return {
+            "message": "External OCR is disabled (requires institutional authorization).",
+            "data": None,
+        }, 403
+
+    from PIL import Image
+    from google.genai import types
+
+    client = get_gemini_client()
     if client is None:
         return {
-            "message": "Gemini API key is not configured or provided.",
+            "message": "External OCR is not configured on the server.",
             "data": None,
-        }, 400
+        }, 503
 
     image_bytes = image_file.read()
 
@@ -208,9 +228,9 @@ def digitize_image_service(image_file, api_key=None):
         )
 
     except Exception as e:
-
+        logger.error("external OCR request failed: %s", type(e).__name__)
         return {
-            "message": f"Failed to process image: {str(e)}",
+            "message": "Failed to process image.",
             "data": None,
         }, 500
 

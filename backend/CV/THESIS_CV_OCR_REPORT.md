@@ -1,4 +1,7 @@
 # Thesis Computer Vision & OCR Analysis & Technical Report
+
+> **Phase 0 evaluation notice (2026-12-01) - accuracy claims in this report require re-evaluation.**
+> Results were measured on the five reference photographs that the region coordinates were calibrated on, and at that time the pipeline contained a template fallback that returned those same photographs' ground-truth values (`ground_truth.json`) when OCR failed. The claims of "100%" accuracy and "zero false/fabricated values" are therefore not supported. The fallback was removed in Phase 0. The original text is kept unchanged below for the record. Details: `docs/PHASE_0_IMPLEMENTATION_REPORT.md`, section 8.
 **Project:** Form 137 OCR Processing Pipeline
 **Focus:** Enhancing OCR Accuracy, Pipeline Functions, Architecture & Local Vision Model Integration
 

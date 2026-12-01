@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "docuchain/template.schema.json",
+  "title": "DocuChain form template (structural only) - Phase 1 proposal",
+  "description": "A versioned description of one PRINTED form layout. Templates contain structure only: geometry, printed anchors, table structure and semantic cell definitions. They must never contain student-specific values, and reference imagery must be a blank (or explicitly reconstructed) form, never a filled student record. Not yet consumed by production code (Phase 1D+).",
+  "type": "object",
+  "required": ["template_id", "version", "status", "printing", "frame", "reference", "anchors", "fields", "validation"],
+  "additionalProperties": false,
+  "properties": {
+    "template_id": {"type": "string", "pattern": "^[a-z0-9_]+$", "description": "Stable id, e.g. decs_137a_rev_1960"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "description": "Semantic version of this template definition"},
+    "status": {
+      "enum": ["draft", "requires_blank_form", "reconstructed_for_evaluation", "verified"],
+      "description": "verified = built from an institution-supplied blank form and checked; reconstructed_for_evaluation = manually reconstructed structure, NOT an authentic blank form and not for production"
+    },
+    "printing": {
+      "type": "object",
+      "required": ["form_name", "revision_label", "verified_by"],
+      "additionalProperties": false,
+      "properties": {
+        "form_name": {"type": "string"},
+        "revision_label": {"type": "string", "description": "Text printed on the form, e.g. 'Revised March 1960'"},
+        "issuer": {"type": "string"},
+        "known_variants": {"type": "array", "items": {"type": "string"}},
+        "verified_by": {"type": ["string", "null"], "description": "Who confirmed the printing identity (role, not a personal name), or null"}
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": ["width", "height", "units"],
+      "additionalProperties": false,
+      "properties": {
+        "width": {"type": "integer", "minimum": 100},
+        "height": {"type": "integer", "minimum": 100},
+        "units": {"const": "pixels_at_reference_resolution"},
+        "orientation": {"enum": ["portrait", "landscape"]}
+      }
+    },
+    "reference": {
+      "type": "object",
+      "required": ["kind", "image_sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["blank_form_scan", "blank_form_photo", "reconstructed_structure", "synthetic"]},
+        "image": {"type": ["string", "null"], "description": "Path relative to the secure template store (not the repository) or null"},
+        "image_sha256": {"type": ["string", "null"]},
+        "contains_student_data": {"const": false},
+        "features": {
+          "type": ["object", "null"],
+          "description": "Precomputed reference descriptors (optional cache)",
+          "additionalProperties": false,
+          "properties": {
+            "detector": {"enum": ["orb"]},
+            "params": {"type": "object"},
+            "detection_long_edge": {"type": "integer"},
+            "file": {"type": "string"},
+            "sha256": {"type": "string"}
+          }
+        }
+      }
+    },
+    "anchors": {
+      "type": "array",
+      "description": "Printed, handwriting-free landmarks used to verify registration (reprojection error)",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "point"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"enum": ["table_corner", "line_intersection", "heading_box", "printed_label"]},
+          "point": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+          "text": {"type": "string", "description": "Printed text for heading/label anchors"}
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "box"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "description": "e.g. student_information, family_data, secondary_school_progress, attendance"},
+          "box": {"$ref": "#/$defs/box"}
+        }
+      }
+    },
+    "academic_blocks": {
+      "type": "array",
+      "description": "Repeatable academic-year blocks; the year level is READ from each block, never assumed from position",
+      "items": {
+        "type": "object",
+        "required": ["id", "box", "table"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "box": {"$ref": "#/$defs/box"},
+          "header_fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+          "table": {"$ref": "#/$defs/table"}
+        }
+      }
+    },
+    "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_inlier_ratio": {"type": ["number", "null"]},
+        "min_spatial_coverage": {"type": ["number", "null"]},
+        "max_anchor_reprojection_px": {"type": ["number", "null"]},
+        "min_anchor_count": {"type": ["integer", "null"]},
+        "calibrated_on": {"type": ["string", "null"], "description": "Calibration split id; thresholds are null until measured"}
+      }
+    },
+    "drawing": {
+      "type": "object",
+      "description": "Optional vector specification of the PRINTED structure, for rendering a reference without any photo pixels (research/structural_spec.py). Fillable areas must stay empty.",
+      "additionalProperties": false,
+      "properties": {
+        "lines": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 5, "maxItems": 5},
+                  "description": "[x1, y1, x2, y2, thickness_px] in frame pixels"},
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text", "origin", "size"],
+            "additionalProperties": false,
+            "properties": {
+              "text": {"type": "string", "description": "Printed text exactly as on the blank form"},
+              "origin": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "description": "Baseline-left point"},
+              "size": {"type": "number", "description": "Font scale (renderer units)"},
+              "weight": {"type": "integer", "minimum": 1}
+            }
+          }
+        },
+        "typeface": {"type": "string", "description": "Renderer typeface id; record the printed typeface when known"}
+      }
+    },
+    "provenance": {"type": "object"}
+  },
+  "$defs": {
+    "box": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
+            "description": "[x1, y1, x2, y2] in frame pixels"},
+    "field": {
+      "type": "object",
+      "required": ["id", "box", "content", "data_type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "description": "Semantic identifier, e.g. student.surname"},
+        "box": {"$ref": "#/$defs/box"},
+        "content": {"enum": ["printed", "handwritten", "typewriter", "checkbox", "mixed"]},
+        "data_type": {"type": "string", "description": "Validator key (validators.VALIDATORS)"},
+        "required": {"type": "boolean"}
+      }
+    },
+    "table": {
+      "type": "object",
+      "required": ["row_lines", "column_lines", "columns"],
+      "additionalProperties": false,
+      "properties": {
+        "row_lines": {"type": "array", "items": {"type": "number"}},
+        "column_lines": {"type": "array", "items": {"type": "number"}},
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "semantic"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {"type": "string"},
+              "semantic": {"enum": ["subject", "teacher", "periods_per_week", "period_rating", "final_rating", "units", "credits", "action_taken", "remarks", "other"]},
+              "period": {"type": ["integer", "null"]},
+              "data_type": {"type": "string"}
+            }
+          }
+        },
+        "merged_cells": {"type": "array", "items": {"type": "array"}}
+      }
+    }
+  }
+}

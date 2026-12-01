@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,12 +7,36 @@ from apiflask import HTTPError
 
 from CV.form137_ocr import (
     HEIC_SUPPORTED,
-    _TEMPLATE_REGIONS_FILE_BY_ERA,
-    detect_document_template_era,
-    find_images,
     load_regions,
     process_image,
 )
+
+logger = logging.getLogger(__name__)
+
+import threading  # noqa: E402
+
+# Phase 1C: optional bound on concurrent extractions in this process
+# (DOCUCHAIN_MAX_CONCURRENT_EXTRACTIONS; 0 = unbounded, the previous behaviour).
+_LIMITER = {"size": None, "sem": None}
+_LIMITER_LOCK = threading.Lock()
+
+
+def _extraction_slot(config):
+    """Return a semaphore to hold during extraction, or None when unbounded."""
+    size = int(getattr(config, "MAX_CONCURRENT_EXTRACTIONS", 0) or 0)
+    if size <= 0:
+        return None
+    with _LIMITER_LOCK:
+        if _LIMITER["size"] != size:
+            _LIMITER["size"], _LIMITER["sem"] = size, threading.BoundedSemaphore(size)
+        return _LIMITER["sem"]
+
+
+def _apply_thread_limits():
+    cv_threads = os.getenv("DOCUCHAIN_CV_THREADS")
+    if cv_threads:
+        import cv2
+        cv2.setNumThreads(int(cv_threads))
 
 from CV.export_form137 import to_target_schema
 
@@ -68,6 +93,7 @@ def extract_form137(
     detail: bool = False,
     auto_restore: bool = True,
     force_deep: bool = False,
+    issued_to: str | None = None,
 ):
     """
     Extract a single Form 137 image.
@@ -81,12 +107,17 @@ def extract_form137(
     if enable_hwr and not getattr(Config, "ENABLE_HWR", True):
         enable_hwr = False
 
+    # Model precedence (hwr_trocr.resolve_model_selection):
+    #   explicit hwr_model argument or HWR_MODEL_OVERRIDE -> every field;
+    #   otherwise per-field routing, then HWR_MODEL as the default.
+    # HWR_MODEL is an ordinary default and must not disable per-field routing.
     if hwr_model is None:
-        hwr_model = getattr(
-            Config,
-            "HWR_MODEL",
-            "microsoft/trocr-small-handwritten" if os.getenv("RENDER") else "microsoft/trocr-base-handwritten",
-        )
+        hwr_model = getattr(Config, "HWR_MODEL_OVERRIDE", None)
+    hwr_default_model = getattr(
+        Config,
+        "HWR_MODEL",
+        "microsoft/trocr-small-handwritten" if os.getenv("RENDER") else "microsoft/trocr-base-handwritten",
+    )
 
     # ---------------------------------------------------------
     # Validate image
@@ -169,76 +200,86 @@ def extract_form137(
     # ---------------------------------------------------------
     # Save uploaded image temporarily
     # ---------------------------------------------------------
+    #
+    # The client's filename is NOT used: it previously decided the template
+    # ('IMG_0961' -> 2007) and could carry personal data into logs/paths.
+    # A fixed name with the validated extension is used instead.
 
     with TemporaryDirectory(prefix="form137_") as temp_dir:
         temp_dir = Path(temp_dir)
-
-        orig_name = Path(image.filename).name if image.filename else f"input{extension}"
-        image_path = temp_dir / orig_name
+        image_path = temp_dir / f"upload{extension}"
 
         try:
             image.save(str(image_path))
-        except Exception as exc:
-            raise HTTPError(
-                400,
-                message="Could not save the uploaded image.",
-                detail=str(exc),
-            )
+        except Exception:
+            logger.exception("could not save uploaded image")
+            raise HTTPError(400, message="Could not save the uploaded image.")
 
-        # -----------------------------------------------------
-        # Auto-resolve template when 'auto' or defaulted to 2015
-        # -----------------------------------------------------
-
-        if template in ("auto", "regions_2015_tight.json"):
-            detected_era = detect_document_template_era(image_path=str(image_path))
-            resolved_file = _TEMPLATE_REGIONS_FILE_BY_ERA.get(
-                detected_era, "regions_2015_tight.json"
-            )
-            candidate_path = REGIONS_DIR / resolved_file
-            if candidate_path.is_file():
-                regions_path = candidate_path
-
-        # -----------------------------------------------------
-        # Load regions
-        # -----------------------------------------------------
-
+        # H1: source document identifier for the extraction receipt (the
+        # image itself is not stored).
+        source_sha256 = None
         try:
-            regions = load_regions(str(regions_path))
-        except Exception as exc:
-            raise HTTPError(
-                500,
-                message="Could not load the Form 137 regions file.",
-                detail=str(exc),
-            )
+            import hashlib
+            with open(image_path, "rb") as fh:
+                source_sha256 = hashlib.sha256(fh.read()).hexdigest()
+        except OSError:
+            pass
+
+        # -----------------------------------------------------
+        # Regions: explicit template is respected as chosen;
+        # 'auto' is resolved inside the pipeline from pixels only.
+        # -----------------------------------------------------
+
+        regions = {}
+        if regions_path is not None:
+            try:
+                regions = load_regions(str(regions_path))
+            except Exception:
+                logger.exception("could not load regions file %s", template)
+                raise HTTPError(500, message="Could not load the Form 137 regions file.")
 
         # -----------------------------------------------------
         # Run OCR pipeline
         # -----------------------------------------------------
 
+        _apply_thread_limits()
+        slot = _extraction_slot(Config)
+        if slot is not None and not slot.acquire(timeout=float(getattr(Config, "EXTRACTION_QUEUE_TIMEOUT_S", 60))):
+            raise HTTPError(503, message="The extraction service is busy. Please retry shortly.")
         try:
             result = process_image(
                 str(image_path),
                 regions,
-                regions_path=str(regions_path),
+                regions_path=str(regions_path) if regions_path is not None else None,
                 default_psm=psm,
                 enable_hwr=enable_hwr,
                 hwr_model=hwr_model,
+                hwr_default_model=hwr_default_model,
                 reference_dir=str(reference_dir),
                 auto_restore=auto_restore,
                 force_deep=force_deep,
             )
         except Exception as exc:
-            raise HTTPError(
-                500,
-                message="Form 137 extraction failed.",
-                detail=str(exc),
-            )
+            # Logged server-side by type only; never returned to the client,
+            # since exception text can contain document content or paths.
+            logger.error("Form 137 extraction failed: %s", type(exc).__name__)
+            raise HTTPError(500, message="Form 137 extraction failed.")
+        finally:
+            if slot is not None:
+                slot.release()
 
     # ---------------------------------------------------------
     # Convert internal OCR result to API schema
     # ---------------------------------------------------------
 
     record = to_target_schema(result)
+
+    # H1: server-signed receipt so a draft record can trust these machine
+    # values later (api/records/receipt.py). Signed BEFORE "details" is added;
+    # details are diagnostic and not part of the machine extraction.
+    from api.records import receipt as _receipt
+    record["extraction_receipt"] = _receipt.issue(record, source_sha256=source_sha256,
+                                                  issued_to=issued_to)
 
     # ---------------------------------------------------------
     # Optionally expose diagnostic information
