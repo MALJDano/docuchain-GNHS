@@ -368,3 +368,20 @@ record.academic_blocks[]  {block_id, period_count (0/2/3/4/6), grade_level ("Cla
 | Tests (synthetic only) | `backend/test_pre_h4_corrections.py` patterns; new `backend/test_h4_source_regions.py` |
 
 **Do not:** build a new OCR pipeline, process quarantined or unauthorized student images, invent page or panel layouts, or re-run benchmarks or training.
+
+## Fork environment audit (2026-12-01) - DONE (read-only), awaiting approval
+- Report: `docs/FORK_ENVIRONMENT_AUDIT.md`.
+- **Current state:** no `.env` / `env.txt` files exist, and no relevant variable is set in the shell, so the working tree currently holds no inherited credentials.
+- **Git:** `main` tracks `origin` = MALJDano/docuchain-GNHS; there is no `upstream` remote and no `.github/` workflows. Fork status and any Render/Vercel auto-deploy links are UNVERIFIED (dashboard-side).
+- **Key risks:**
+  - `mongodb.py` hard-codes the DB name `docuchaindb-v2`: any URI on the production cluster = the production DB;
+  - a production build without `VITE_API_URL` falls back to the production API;
+  - the default `CORS_ORIGINS` includes the production frontend;
+  - `python app.py` binds 0.0.0.0 with debug, so use `flask --app app run --host 127.0.0.1`;
+  - `DOCUCHAIN_RECEIPT_KEY` is not in the templates.
+- **Missing:**
+  - a disposable MongoDB (no `mongod`; Docker present, pull needs approval);
+  - dev secrets;
+  - a seed Admin (no script);
+  - confirmation of the fork and its deploy links.
+- **NEXT:** approval to set up an isolated Mongo, then integration tests + browser smoke test. H4 is still pending the image-storage decision.
