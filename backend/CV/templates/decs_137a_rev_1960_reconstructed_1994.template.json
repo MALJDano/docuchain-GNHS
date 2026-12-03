@@ -1,0 +1,11439 @@
+{
+ "template_id": "decs_137a_rev_1960_reconstructed_1994",
+ "version": "0.1.0",
+ "status": "reconstructed_for_evaluation",
+ "printing": {
+  "form_name": "Form 137-A, Secondary School Permanent Cumulative Record",
+  "revision_label": "Revised March 1960",
+  "issuer": "DECS (printing assumed in use for 1994-95 records; not confirmed against an original blank)",
+  "known_variants": [
+   "BPS-headed printing (1983-era record) differs in typesetting"
+  ],
+  "verified_by": null
+ },
+ "frame": {
+  "width": 3308,
+  "height": 2339,
+  "units": "pixels_at_reference_resolution",
+  "orientation": "landscape"
+ },
+ "reference": {
+  "kind": "reconstructed_structure",
+  "image": "backend/CV/Form137 Template/Form137-A_1994-95_Reconstructed_reference.png",
+  "image_sha256": "3aa03faacd0e1985978e4015ae7d5f220b118d6c0a8adf6538f0f8250f381b34",
+  "contains_student_data": false,
+  "features": null
+ },
+ "anchors": [
+  {
+   "id": "frame_top_left",
+   "kind": "table_corner",
+   "point": [
+    378.1,
+    126.0
+   ]
+  },
+  {
+   "id": "frame_top_right",
+   "kind": "table_corner",
+   "point": [
+    2929.9,
+    126.0
+   ]
+  },
+  {
+   "id": "frame_bottom_left",
+   "kind": "table_corner",
+   "point": [
+    378.1,
+    2265.1
+   ]
+  },
+  {
+   "id": "frame_bottom_right",
+   "kind": "table_corner",
+   "point": [
+    2929.9,
+    2265.1
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "id": "photo",
+   "box": [
+    2768.3,
+    59.7,
+    2942.7,
+    253.6
+   ]
+  },
+  {
+   "id": "I",
+   "box": [
+    487.8,
+    281.7,
+    2930.0,
+    414.3
+   ]
+  },
+  {
+   "id": "II",
+   "box": [
+    637.5,
+    454.3,
+    2930.0,
+    678.0
+   ]
+  },
+  {
+   "id": "III",
+   "box": [
+    378.1,
+    782.6,
+    2929.9,
+    900.8
+   ]
+  },
+  {
+   "id": "IV",
+   "box": [
+    378.1,
+    952.7,
+    2930.0,
+    1441.8
+   ]
+  },
+  {
+   "id": "V",
+   "box": [
+    641.8,
+    1534.5,
+    1238.1,
+    1833.9
+   ]
+  },
+  {
+   "id": "VI",
+   "box": [
+    1516.2,
+    1534.5,
+    2930.0,
+    1833.9
+   ]
+  },
+  {
+   "id": "VII",
+   "box": [
+    378.1,
+    1955.5,
+    1055.2,
+    2141.8
+   ]
+  },
+  {
+   "id": "VIII",
+   "box": [
+    1239.7,
+    1955.5,
+    1900.7,
+    2141.8
+   ]
+  },
+  {
+   "id": "IX",
+   "box": [
+    1905.8,
+    1955.5,
+    2564.2,
+    2141.8
+   ]
+  },
+  {
+   "id": "X",
+   "box": [
+    2564.2,
+    1955.5,
+    2930.0,
+    2141.8
+   ]
+  }
+ ],
+ "academic_blocks": [
+  {
+   "id": "IV.block1",
+   "box": [
+    378.1,
+    1074.4,
+    1045.0,
+    1338.9
+   ],
+   "header_fields": [
+    {
+     "id": "IV.block1.year",
+     "box": [
+      454.6,
+      952.7,
+      565.2,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "text"
+    },
+    {
+     "id": "IV.block1.school",
+     "box": [
+      633.3,
+      952.7,
+      909.7,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school"
+    },
+    {
+     "id": "IV.block1.sy_from",
+     "box": [
+      918.2,
+      952.7,
+      969.2,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school_year"
+    },
+    {
+     "id": "IV.block1.sy_to",
+     "box": [
+      966.7,
+      952.7,
+      1037.3,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school_year"
+    }
+   ],
+   "table": {
+    "row_lines": [
+     1074.4,
+     1110.1,
+     1139.0,
+     1166.2,
+     1195.1,
+     1224.1,
+     1253.0,
+     1282.8,
+     1310.0,
+     1338.9
+    ],
+    "column_lines": [
+     378.1,
+     657.9,
+     700.4,
+     737.0,
+     773.6,
+     813.6,
+     851.8,
+     892.7,
+     931.0,
+     968.4,
+     1010.1,
+     1044.9
+    ],
+    "columns": [
+     {
+      "id": "subject",
+      "semantic": "subject",
+      "period": null,
+      "data_type": "text"
+     },
+     {
+      "id": "teacher",
+      "semantic": "teacher",
+      "period": null,
+      "data_type": "text"
+     },
+     {
+      "id": "periods_per_wk",
+      "semantic": "periods_per_week",
+      "period": null,
+      "data_type": "decimal"
+     },
+     {
+      "id": "rating_1",
+      "semantic": "period_rating",
+      "period": 1,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_2",
+      "semantic": "period_rating",
+      "period": 2,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_3",
+      "semantic": "period_rating",
+      "period": 3,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_4",
+      "semantic": "period_rating",
+      "period": 4,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_5",
+      "semantic": "period_rating",
+      "period": 5,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_6",
+      "semantic": "period_rating",
+      "period": 6,
+      "data_type": "grade"
+     },
+     {
+      "id": "final_rating",
+      "semantic": "final_rating",
+      "period": null,
+      "data_type": "grade"
+     },
+     {
+      "id": "units",
+      "semantic": "units",
+      "period": null,
+      "data_type": "decimal"
+     }
+    ]
+   }
+  },
+  {
+   "id": "IV.block2",
+   "box": [
+    1050.1,
+    1074.4,
+    1660.0,
+    1338.9
+   ],
+   "header_fields": [
+    {
+     "id": "IV.block2.year",
+     "box": [
+      1113.8,
+      952.7,
+      1177.6,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "text"
+    },
+    {
+     "id": "IV.block2.school",
+     "box": [
+      1284.0,
+      952.7,
+      1526.4,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school"
+    },
+    {
+     "id": "IV.block2.sy_from",
+     "box": [
+      1539.2,
+      952.7,
+      1590.2,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school_year"
+    },
+    {
+     "id": "IV.block2.sy_to",
+     "box": [
+      1591.9,
+      952.7,
+      1651.5,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school_year"
+    }
+   ],
+   "table": {
+    "row_lines": [
+     1074.4,
+     1110.1,
+     1139.0,
+     1166.2,
+     1195.1,
+     1224.1,
+     1253.0,
+     1282.8,
+     1310.0,
+     1338.9
+    ],
+    "column_lines": [
+     1050.1,
+     1280.6,
+     1318.0,
+     1356.3,
+     1395.4,
+     1434.5,
+     1471.1,
+     1511.1,
+     1547.7,
+     1585.1,
+     1622.5,
+     1660.0
+    ],
+    "columns": [
+     {
+      "id": "subject",
+      "semantic": "subject",
+      "period": null,
+      "data_type": "text"
+     },
+     {
+      "id": "teacher",
+      "semantic": "teacher",
+      "period": null,
+      "data_type": "text"
+     },
+     {
+      "id": "periods_per_wk",
+      "semantic": "periods_per_week",
+      "period": null,
+      "data_type": "decimal"
+     },
+     {
+      "id": "rating_1",
+      "semantic": "period_rating",
+      "period": 1,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_2",
+      "semantic": "period_rating",
+      "period": 2,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_3",
+      "semantic": "period_rating",
+      "period": 3,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_4",
+      "semantic": "period_rating",
+      "period": 4,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_5",
+      "semantic": "period_rating",
+      "period": 5,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_6",
+      "semantic": "period_rating",
+      "period": 6,
+      "data_type": "grade"
+     },
+     {
+      "id": "final_rating",
+      "semantic": "final_rating",
+      "period": null,
+      "data_type": "grade"
+     },
+     {
+      "id": "units",
+      "semantic": "units",
+      "period": null,
+      "data_type": "decimal"
+     }
+    ]
+   }
+  },
+  {
+   "id": "IV.block3",
+   "box": [
+    1665.0,
+    1074.4,
+    2268.1,
+    1338.9
+   ],
+   "header_fields": [
+    {
+     "id": "IV.block3.year",
+     "box": [
+      1730.5,
+      952.7,
+      1777.3,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "text"
+    },
+    {
+     "id": "IV.block3.school",
+     "box": [
+      1866.7,
+      952.7,
+      2113.3,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school"
+    },
+    {
+     "id": "IV.block3.sy_from",
+     "box": [
+      2130.4,
+      952.7,
+      2185.6,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school_year"
+    },
+    {
+     "id": "IV.block3.sy_to",
+     "box": [
+      2187.3,
+      952.7,
+      2253.7,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school_year"
+    }
+   ],
+   "table": {
+    "row_lines": [
+     1074.4,
+     1110.1,
+     1139.0,
+     1166.2,
+     1195.1,
+     1224.1,
+     1253.0,
+     1282.8,
+     1310.0,
+     1338.9
+    ],
+    "column_lines": [
+     1665.0,
+     1881.1,
+     1921.1,
+     1961.1,
+     1998.5,
+     2038.5,
+     2075.1,
+     2113.3,
+     2152.5,
+     2191.6,
+     2227.3,
+     2268.1
+    ],
+    "columns": [
+     {
+      "id": "subject",
+      "semantic": "subject",
+      "period": null,
+      "data_type": "text"
+     },
+     {
+      "id": "teacher",
+      "semantic": "teacher",
+      "period": null,
+      "data_type": "text"
+     },
+     {
+      "id": "periods_per_wk",
+      "semantic": "periods_per_week",
+      "period": null,
+      "data_type": "decimal"
+     },
+     {
+      "id": "rating_1",
+      "semantic": "period_rating",
+      "period": 1,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_2",
+      "semantic": "period_rating",
+      "period": 2,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_3",
+      "semantic": "period_rating",
+      "period": 3,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_4",
+      "semantic": "period_rating",
+      "period": 4,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_5",
+      "semantic": "period_rating",
+      "period": 5,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_6",
+      "semantic": "period_rating",
+      "period": 6,
+      "data_type": "grade"
+     },
+     {
+      "id": "final_rating",
+      "semantic": "final_rating",
+      "period": null,
+      "data_type": "grade"
+     },
+     {
+      "id": "units",
+      "semantic": "units",
+      "period": null,
+      "data_type": "decimal"
+     }
+    ]
+   }
+  },
+  {
+   "id": "IV.block4",
+   "box": [
+    2273.3,
+    1074.4,
+    2929.9,
+    1338.9
+   ],
+   "header_fields": [
+    {
+     "id": "IV.block4.year",
+     "box": [
+      2338.8,
+      952.7,
+      2411.1,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "text"
+    },
+    {
+     "id": "IV.block4.school",
+     "box": [
+      2487.6,
+      952.7,
+      2742.8,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school"
+    },
+    {
+     "id": "IV.block4.sy_from",
+     "box": [
+      2759.8,
+      952.7,
+      2819.4,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school_year"
+    },
+    {
+     "id": "IV.block4.sy_to",
+     "box": [
+      2821.1,
+      952.7,
+      2887.4,
+      991.9
+     ],
+     "content": "handwritten",
+     "data_type": "school_year"
+    }
+   ],
+   "table": {
+    "row_lines": [
+     1074.4,
+     1110.1,
+     1139.0,
+     1166.2,
+     1195.1,
+     1224.1,
+     1253.0,
+     1282.8,
+     1310.0,
+     1338.9
+    ],
+    "column_lines": [
+     2273.3,
+     2513.1,
+     2549.7,
+     2586.3,
+     2628.0,
+     2668.8,
+     2708.8,
+     2747.9,
+     2787.9,
+     2826.2,
+     2867.0,
+     2930.0
+    ],
+    "columns": [
+     {
+      "id": "subject",
+      "semantic": "subject",
+      "period": null,
+      "data_type": "text"
+     },
+     {
+      "id": "teacher",
+      "semantic": "teacher",
+      "period": null,
+      "data_type": "text"
+     },
+     {
+      "id": "periods_per_wk",
+      "semantic": "periods_per_week",
+      "period": null,
+      "data_type": "decimal"
+     },
+     {
+      "id": "rating_1",
+      "semantic": "period_rating",
+      "period": 1,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_2",
+      "semantic": "period_rating",
+      "period": 2,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_3",
+      "semantic": "period_rating",
+      "period": 3,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_4",
+      "semantic": "period_rating",
+      "period": 4,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_5",
+      "semantic": "period_rating",
+      "period": 5,
+      "data_type": "grade"
+     },
+     {
+      "id": "rating_6",
+      "semantic": "period_rating",
+      "period": 6,
+      "data_type": "grade"
+     },
+     {
+      "id": "final_rating",
+      "semantic": "final_rating",
+      "period": null,
+      "data_type": "grade"
+     },
+     {
+      "id": "units",
+      "semantic": "units",
+      "period": null,
+      "data_type": "decimal"
+     }
+    ]
+   }
+  }
+ ],
+ "fields": [
+  {
+   "id": "I.name",
+   "box": [
+    487.8,
+    281.7,
+    1159.0,
+    317.4
+   ],
+   "content": "handwritten",
+   "data_type": "name"
+  },
+  {
+   "id": "I.division",
+   "box": [
+    1259.3,
+    281.7,
+    1761.2,
+    317.4
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "I.school",
+   "box": [
+    1847.1,
+    281.7,
+    2475.7,
+    317.4
+   ],
+   "content": "handwritten",
+   "data_type": "school"
+  },
+  {
+   "id": "I.curriculum",
+   "box": [
+    2611.8,
+    281.7,
+    2929.9,
+    317.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "I.sex",
+   "box": [
+    510.8,
+    332.7,
+    726.8,
+    368.4
+   ],
+   "content": "handwritten",
+   "data_type": "sex"
+  },
+  {
+   "id": "I.place_of_birth",
+   "box": [
+    897.8,
+    332.7,
+    1507.7,
+    368.4
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "I.date_of_birth",
+   "box": [
+    1657.4,
+    332.7,
+    2188.2,
+    368.4
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "I.date_of_entrance",
+   "box": [
+    2386.4,
+    332.7,
+    2929.9,
+    368.4
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "I.elem_course_completed",
+   "box": [
+    761.7,
+    378.6,
+    1170.9,
+    414.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "I.elem_school",
+   "box": [
+    1257.6,
+    378.6,
+    1664.2,
+    414.3
+   ],
+   "content": "handwritten",
+   "data_type": "school"
+  },
+  {
+   "id": "I.elem_division",
+   "box": [
+    1755.2,
+    378.6,
+    2212.9,
+    414.3
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "I.elem_year",
+   "box": [
+    2275.8,
+    378.6,
+    2504.6,
+    414.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "I.elem_general_average",
+   "box": [
+    2690.9,
+    378.6,
+    2930.0,
+    414.3
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "II.father.name",
+   "box": [
+    637.5,
+    530.9,
+    993.9,
+    563.2
+   ],
+   "content": "handwritten",
+   "data_type": "name"
+  },
+  {
+   "id": "II.father.date_of_birth",
+   "box": [
+    993.9,
+    530.9,
+    1079.0,
+    563.2
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "II.father.place_of_birth",
+   "box": [
+    1079.0,
+    530.9,
+    1284.8,
+    563.2
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "II.father.educational_attainment",
+   "box": [
+    1284.8,
+    530.9,
+    1419.2,
+    563.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.father.religious_sect",
+   "box": [
+    1419.2,
+    530.9,
+    1556.2,
+    563.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.father.occupation",
+   "box": [
+    1556.2,
+    530.9,
+    1658.3,
+    563.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.father.phone_or_business_address",
+   "box": [
+    1658.3,
+    530.9,
+    1880.3,
+    563.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.father.living_or_dead",
+   "box": [
+    1880.3,
+    530.9,
+    1970.4,
+    563.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.father.death_date",
+   "box": [
+    1970.4,
+    530.9,
+    2053.8,
+    563.2
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "II.father.death_cause",
+   "box": [
+    2053.8,
+    530.9,
+    2232.4,
+    563.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.mother.name",
+   "box": [
+    637.5,
+    563.2,
+    993.9,
+    592.1
+   ],
+   "content": "handwritten",
+   "data_type": "name"
+  },
+  {
+   "id": "II.mother.date_of_birth",
+   "box": [
+    993.9,
+    563.2,
+    1079.0,
+    592.1
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "II.mother.place_of_birth",
+   "box": [
+    1079.0,
+    563.2,
+    1284.8,
+    592.1
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "II.mother.educational_attainment",
+   "box": [
+    1284.8,
+    563.2,
+    1419.2,
+    592.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.mother.religious_sect",
+   "box": [
+    1419.2,
+    563.2,
+    1556.2,
+    592.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.mother.occupation",
+   "box": [
+    1556.2,
+    563.2,
+    1658.3,
+    592.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.mother.phone_or_business_address",
+   "box": [
+    1658.3,
+    563.2,
+    1880.3,
+    592.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.mother.living_or_dead",
+   "box": [
+    1880.3,
+    563.2,
+    1970.4,
+    592.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.mother.death_date",
+   "box": [
+    1970.4,
+    563.2,
+    2053.8,
+    592.1
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "II.mother.death_cause",
+   "box": [
+    2053.8,
+    563.2,
+    2232.4,
+    592.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.guardian.name",
+   "box": [
+    637.5,
+    592.1,
+    993.9,
+    621.0
+   ],
+   "content": "handwritten",
+   "data_type": "name"
+  },
+  {
+   "id": "II.guardian.date_of_birth",
+   "box": [
+    993.9,
+    592.1,
+    1079.0,
+    621.0
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "II.guardian.place_of_birth",
+   "box": [
+    1079.0,
+    592.1,
+    1284.8,
+    621.0
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "II.guardian.educational_attainment",
+   "box": [
+    1284.8,
+    592.1,
+    1419.2,
+    621.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.guardian.religious_sect",
+   "box": [
+    1419.2,
+    592.1,
+    1556.2,
+    621.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.guardian.occupation",
+   "box": [
+    1556.2,
+    592.1,
+    1658.3,
+    621.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.guardian.phone_or_business_address",
+   "box": [
+    1658.3,
+    592.1,
+    1880.3,
+    621.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.guardian.living_or_dead",
+   "box": [
+    1880.3,
+    592.1,
+    1970.4,
+    621.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.guardian.death_date",
+   "box": [
+    1970.4,
+    592.1,
+    2053.8,
+    621.0
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "II.guardian.death_cause",
+   "box": [
+    2053.8,
+    592.1,
+    2232.4,
+    621.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.other_adults.name",
+   "box": [
+    637.5,
+    621.0,
+    993.9,
+    648.3
+   ],
+   "content": "handwritten",
+   "data_type": "name"
+  },
+  {
+   "id": "II.other_adults.date_of_birth",
+   "box": [
+    993.9,
+    621.0,
+    1079.0,
+    648.3
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "II.other_adults.place_of_birth",
+   "box": [
+    1079.0,
+    621.0,
+    1284.8,
+    648.3
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "II.other_adults.educational_attainment",
+   "box": [
+    1284.8,
+    621.0,
+    1419.2,
+    648.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.other_adults.religious_sect",
+   "box": [
+    1419.2,
+    621.0,
+    1556.2,
+    648.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.other_adults.occupation",
+   "box": [
+    1556.2,
+    621.0,
+    1658.3,
+    648.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.other_adults.phone_or_business_address",
+   "box": [
+    1658.3,
+    621.0,
+    1880.3,
+    648.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.other_adults.living_or_dead",
+   "box": [
+    1880.3,
+    621.0,
+    1970.4,
+    648.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.other_adults.death_date",
+   "box": [
+    1970.4,
+    621.0,
+    2053.8,
+    648.3
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "II.other_adults.death_cause",
+   "box": [
+    2053.8,
+    621.0,
+    2232.4,
+    648.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.civil_status",
+   "box": [
+    2354.9,
+    454.3,
+    2930.0,
+    484.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.economic_status",
+   "box": [
+    2423.8,
+    491.8,
+    2929.9,
+    555.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.children.all",
+   "box": [
+    2240.9,
+    587.9,
+    2445.1,
+    615.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.children.older",
+   "box": [
+    2451.9,
+    587.9,
+    2666.2,
+    615.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.children.younger",
+   "box": [
+    2673.1,
+    587.9,
+    2921.5,
+    615.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.language_at_home",
+   "box": [
+    2445.9,
+    614.2,
+    2929.9,
+    649.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "II.other_languages",
+   "box": [
+    2455.3,
+    641.4,
+    2930.0,
+    678.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row1.test",
+   "box": [
+    378.1,
+    782.6,
+    689.4,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row2.test",
+   "box": [
+    378.1,
+    815.8,
+    689.4,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row3.test",
+   "box": [
+    378.1,
+    844.7,
+    689.4,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row4.test",
+   "box": [
+    378.1,
+    872.8,
+    689.4,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row1.form",
+   "box": [
+    689.4,
+    782.6,
+    758.3,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row2.form",
+   "box": [
+    689.4,
+    815.8,
+    758.3,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row3.form",
+   "box": [
+    689.4,
+    844.7,
+    758.3,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row4.form",
+   "box": [
+    689.4,
+    872.8,
+    758.3,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row1.date",
+   "box": [
+    758.3,
+    782.6,
+    821.2,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel1.row2.date",
+   "box": [
+    758.3,
+    815.8,
+    821.2,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel1.row3.date",
+   "box": [
+    758.3,
+    844.7,
+    821.2,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel1.row4.date",
+   "box": [
+    758.3,
+    872.8,
+    821.2,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel1.row1.score",
+   "box": [
+    821.2,
+    782.6,
+    884.2,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row2.score",
+   "box": [
+    821.2,
+    815.8,
+    884.2,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row3.score",
+   "box": [
+    821.2,
+    844.7,
+    884.2,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row4.score",
+   "box": [
+    821.2,
+    872.8,
+    884.2,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row1.grade_equivalent",
+   "box": [
+    884.2,
+    782.6,
+    947.1,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row2.grade_equivalent",
+   "box": [
+    884.2,
+    815.8,
+    947.1,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row3.grade_equivalent",
+   "box": [
+    884.2,
+    844.7,
+    947.1,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row4.grade_equivalent",
+   "box": [
+    884.2,
+    872.8,
+    947.1,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row1.age_equivalent",
+   "box": [
+    947.1,
+    782.6,
+    1010.1,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row2.age_equivalent",
+   "box": [
+    947.1,
+    815.8,
+    1010.1,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row3.age_equivalent",
+   "box": [
+    947.1,
+    844.7,
+    1010.1,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row4.age_equivalent",
+   "box": [
+    947.1,
+    872.8,
+    1010.1,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row1.pctile_rank",
+   "box": [
+    1010.1,
+    782.6,
+    1072.2,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row2.pctile_rank",
+   "box": [
+    1010.1,
+    815.8,
+    1072.2,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row3.pctile_rank",
+   "box": [
+    1010.1,
+    844.7,
+    1072.2,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row4.pctile_rank",
+   "box": [
+    1010.1,
+    872.8,
+    1072.2,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row1.ca",
+   "box": [
+    1072.2,
+    782.6,
+    1136.8,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row2.ca",
+   "box": [
+    1072.2,
+    815.8,
+    1136.8,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row3.ca",
+   "box": [
+    1072.2,
+    844.7,
+    1136.8,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row4.ca",
+   "box": [
+    1072.2,
+    872.8,
+    1136.8,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row1.ma",
+   "box": [
+    1136.8,
+    782.6,
+    1197.2,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row2.ma",
+   "box": [
+    1136.8,
+    815.8,
+    1197.2,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row3.ma",
+   "box": [
+    1136.8,
+    844.7,
+    1197.2,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row4.ma",
+   "box": [
+    1136.8,
+    872.8,
+    1197.2,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel1.row1.iq",
+   "box": [
+    1197.2,
+    782.6,
+    1265.2,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row2.iq",
+   "box": [
+    1197.2,
+    815.8,
+    1265.2,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row3.iq",
+   "box": [
+    1197.2,
+    844.7,
+    1265.2,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel1.row4.iq",
+   "box": [
+    1197.2,
+    872.8,
+    1265.2,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row1.test",
+   "box": [
+    1270.4,
+    782.6,
+    1523.0,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row2.test",
+   "box": [
+    1270.4,
+    815.8,
+    1523.0,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row3.test",
+   "box": [
+    1270.4,
+    844.7,
+    1523.0,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row4.test",
+   "box": [
+    1270.4,
+    872.8,
+    1523.0,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row1.form",
+   "box": [
+    1523.0,
+    782.6,
+    1585.1,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row2.form",
+   "box": [
+    1523.0,
+    815.8,
+    1585.1,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row3.form",
+   "box": [
+    1523.0,
+    844.7,
+    1585.1,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row4.form",
+   "box": [
+    1523.0,
+    872.8,
+    1585.1,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row1.date",
+   "box": [
+    1585.1,
+    782.6,
+    1645.5,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel2.row2.date",
+   "box": [
+    1585.1,
+    815.8,
+    1645.5,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel2.row3.date",
+   "box": [
+    1585.1,
+    844.7,
+    1645.5,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel2.row4.date",
+   "box": [
+    1585.1,
+    872.8,
+    1645.5,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel2.row1.score",
+   "box": [
+    1645.5,
+    782.6,
+    1700.8,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row2.score",
+   "box": [
+    1645.5,
+    815.8,
+    1700.8,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row3.score",
+   "box": [
+    1645.5,
+    844.7,
+    1700.8,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row4.score",
+   "box": [
+    1645.5,
+    872.8,
+    1700.8,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row1.grade_equivalent",
+   "box": [
+    1700.8,
+    782.6,
+    1762.0,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row2.grade_equivalent",
+   "box": [
+    1700.8,
+    815.8,
+    1762.0,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row3.grade_equivalent",
+   "box": [
+    1700.8,
+    844.7,
+    1762.0,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row4.grade_equivalent",
+   "box": [
+    1700.8,
+    872.8,
+    1762.0,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row1.age_equivalent",
+   "box": [
+    1762.0,
+    782.6,
+    1824.1,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row2.age_equivalent",
+   "box": [
+    1762.0,
+    815.8,
+    1824.1,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row3.age_equivalent",
+   "box": [
+    1762.0,
+    844.7,
+    1824.1,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row4.age_equivalent",
+   "box": [
+    1762.0,
+    872.8,
+    1824.1,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row1.pctile_rank",
+   "box": [
+    1824.1,
+    782.6,
+    1887.9,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row2.pctile_rank",
+   "box": [
+    1824.1,
+    815.8,
+    1887.9,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row3.pctile_rank",
+   "box": [
+    1824.1,
+    844.7,
+    1887.9,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row4.pctile_rank",
+   "box": [
+    1824.1,
+    872.8,
+    1887.9,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row1.ca",
+   "box": [
+    1887.9,
+    782.6,
+    1948.3,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row2.ca",
+   "box": [
+    1887.9,
+    815.8,
+    1948.3,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row3.ca",
+   "box": [
+    1887.9,
+    844.7,
+    1948.3,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row4.ca",
+   "box": [
+    1887.9,
+    872.8,
+    1948.3,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row1.ma",
+   "box": [
+    1948.3,
+    782.6,
+    2011.3,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row2.ma",
+   "box": [
+    1948.3,
+    815.8,
+    2011.3,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row3.ma",
+   "box": [
+    1948.3,
+    844.7,
+    2011.3,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row4.ma",
+   "box": [
+    1948.3,
+    872.8,
+    2011.3,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel2.row1.iq",
+   "box": [
+    2011.3,
+    782.6,
+    2072.5,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row2.iq",
+   "box": [
+    2011.3,
+    815.8,
+    2072.5,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row3.iq",
+   "box": [
+    2011.3,
+    844.7,
+    2072.5,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel2.row4.iq",
+   "box": [
+    2011.3,
+    872.8,
+    2072.5,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row1.test",
+   "box": [
+    2077.6,
+    782.6,
+    2326.0,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row2.test",
+   "box": [
+    2077.6,
+    815.8,
+    2326.0,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row3.test",
+   "box": [
+    2077.6,
+    844.7,
+    2326.0,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row4.test",
+   "box": [
+    2077.6,
+    872.8,
+    2326.0,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row1.form",
+   "box": [
+    2326.0,
+    782.6,
+    2388.9,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row2.form",
+   "box": [
+    2326.0,
+    815.8,
+    2388.9,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row3.form",
+   "box": [
+    2326.0,
+    844.7,
+    2388.9,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row4.form",
+   "box": [
+    2326.0,
+    872.8,
+    2388.9,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row1.date",
+   "box": [
+    2388.9,
+    782.6,
+    2455.3,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel3.row2.date",
+   "box": [
+    2388.9,
+    815.8,
+    2455.3,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel3.row3.date",
+   "box": [
+    2388.9,
+    844.7,
+    2455.3,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel3.row4.date",
+   "box": [
+    2388.9,
+    872.8,
+    2455.3,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "III.panel3.row1.score",
+   "box": [
+    2455.3,
+    782.6,
+    2519.9,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row2.score",
+   "box": [
+    2455.3,
+    815.8,
+    2519.9,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row3.score",
+   "box": [
+    2455.3,
+    844.7,
+    2519.9,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row4.score",
+   "box": [
+    2455.3,
+    872.8,
+    2519.9,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row1.grade_equivalent",
+   "box": [
+    2519.9,
+    782.6,
+    2584.6,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row2.grade_equivalent",
+   "box": [
+    2519.9,
+    815.8,
+    2584.6,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row3.grade_equivalent",
+   "box": [
+    2519.9,
+    844.7,
+    2584.6,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row4.grade_equivalent",
+   "box": [
+    2519.9,
+    872.8,
+    2584.6,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row1.age_equivalent",
+   "box": [
+    2584.6,
+    782.6,
+    2649.2,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row2.age_equivalent",
+   "box": [
+    2584.6,
+    815.8,
+    2649.2,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row3.age_equivalent",
+   "box": [
+    2584.6,
+    844.7,
+    2649.2,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row4.age_equivalent",
+   "box": [
+    2584.6,
+    872.8,
+    2649.2,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row1.pctile_rank",
+   "box": [
+    2649.2,
+    782.6,
+    2713.9,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row2.pctile_rank",
+   "box": [
+    2649.2,
+    815.8,
+    2713.9,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row3.pctile_rank",
+   "box": [
+    2649.2,
+    844.7,
+    2713.9,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row4.pctile_rank",
+   "box": [
+    2649.2,
+    872.8,
+    2713.9,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row1.ca",
+   "box": [
+    2713.9,
+    782.6,
+    2779.4,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row2.ca",
+   "box": [
+    2713.9,
+    815.8,
+    2779.4,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row3.ca",
+   "box": [
+    2713.9,
+    844.7,
+    2779.4,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row4.ca",
+   "box": [
+    2713.9,
+    872.8,
+    2779.4,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row1.ma",
+   "box": [
+    2779.4,
+    782.6,
+    2844.0,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row2.ma",
+   "box": [
+    2779.4,
+    815.8,
+    2844.0,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row3.ma",
+   "box": [
+    2779.4,
+    844.7,
+    2844.0,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row4.ma",
+   "box": [
+    2779.4,
+    872.8,
+    2844.0,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "III.panel3.row1.iq",
+   "box": [
+    2844.0,
+    782.6,
+    2929.9,
+    815.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row2.iq",
+   "box": [
+    2844.0,
+    815.8,
+    2929.9,
+    844.7
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row3.iq",
+   "box": [
+    2844.0,
+    844.7,
+    2929.9,
+    872.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "III.panel3.row4.iq",
+   "box": [
+    2844.0,
+    872.8,
+    2929.9,
+    900.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.year",
+   "box": [
+    454.6,
+    952.7,
+    565.2,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.school",
+   "box": [
+    633.3,
+    952.7,
+    909.7,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school"
+  },
+  {
+   "id": "IV.block1.sy_from",
+   "box": [
+    918.2,
+    952.7,
+    969.2,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school_year"
+  },
+  {
+   "id": "IV.block1.sy_to",
+   "box": [
+    966.7,
+    952.7,
+    1037.3,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school_year"
+  },
+  {
+   "id": "IV.block1.row01.subject",
+   "box": [
+    378.1,
+    1074.4,
+    657.9,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row01.teacher",
+   "box": [
+    657.9,
+    1074.4,
+    700.5,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row01.periods_per_wk",
+   "box": [
+    700.4,
+    1074.4,
+    737.0,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row01.rating_1",
+   "box": [
+    737.0,
+    1074.4,
+    773.6,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row01.rating_2",
+   "box": [
+    773.6,
+    1074.4,
+    813.6,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row01.rating_3",
+   "box": [
+    813.6,
+    1074.4,
+    851.8,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row01.rating_4",
+   "box": [
+    851.8,
+    1074.4,
+    892.7,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row01.rating_5",
+   "box": [
+    892.7,
+    1074.4,
+    931.0,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row01.rating_6",
+   "box": [
+    931.0,
+    1074.4,
+    968.4,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row01.final_rating",
+   "box": [
+    968.4,
+    1074.4,
+    1010.1,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row01.units",
+   "box": [
+    1010.1,
+    1074.4,
+    1044.9,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row02.subject",
+   "box": [
+    378.1,
+    1110.1,
+    657.9,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row02.teacher",
+   "box": [
+    657.9,
+    1110.1,
+    700.5,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row02.periods_per_wk",
+   "box": [
+    700.4,
+    1110.1,
+    737.0,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row02.rating_1",
+   "box": [
+    737.0,
+    1110.1,
+    773.6,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row02.rating_2",
+   "box": [
+    773.6,
+    1110.1,
+    813.6,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row02.rating_3",
+   "box": [
+    813.6,
+    1110.1,
+    851.8,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row02.rating_4",
+   "box": [
+    851.8,
+    1110.1,
+    892.7,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row02.rating_5",
+   "box": [
+    892.7,
+    1110.1,
+    931.0,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row02.rating_6",
+   "box": [
+    931.0,
+    1110.1,
+    968.4,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row02.final_rating",
+   "box": [
+    968.4,
+    1110.1,
+    1010.1,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row02.units",
+   "box": [
+    1010.1,
+    1110.1,
+    1044.9,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row03.subject",
+   "box": [
+    378.1,
+    1139.0,
+    657.9,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row03.teacher",
+   "box": [
+    657.9,
+    1139.0,
+    700.5,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row03.periods_per_wk",
+   "box": [
+    700.4,
+    1139.0,
+    737.0,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row03.rating_1",
+   "box": [
+    737.0,
+    1139.0,
+    773.6,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row03.rating_2",
+   "box": [
+    773.6,
+    1139.0,
+    813.6,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row03.rating_3",
+   "box": [
+    813.6,
+    1139.0,
+    851.8,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row03.rating_4",
+   "box": [
+    851.8,
+    1139.0,
+    892.7,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row03.rating_5",
+   "box": [
+    892.7,
+    1139.0,
+    931.0,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row03.rating_6",
+   "box": [
+    931.0,
+    1139.0,
+    968.4,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row03.final_rating",
+   "box": [
+    968.4,
+    1139.0,
+    1010.1,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row03.units",
+   "box": [
+    1010.1,
+    1139.0,
+    1044.9,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row04.subject",
+   "box": [
+    378.1,
+    1166.2,
+    657.9,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row04.teacher",
+   "box": [
+    657.9,
+    1166.2,
+    700.5,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row04.periods_per_wk",
+   "box": [
+    700.4,
+    1166.2,
+    737.0,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row04.rating_1",
+   "box": [
+    737.0,
+    1166.2,
+    773.6,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row04.rating_2",
+   "box": [
+    773.6,
+    1166.2,
+    813.6,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row04.rating_3",
+   "box": [
+    813.6,
+    1166.2,
+    851.8,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row04.rating_4",
+   "box": [
+    851.8,
+    1166.2,
+    892.7,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row04.rating_5",
+   "box": [
+    892.7,
+    1166.2,
+    931.0,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row04.rating_6",
+   "box": [
+    931.0,
+    1166.2,
+    968.4,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row04.final_rating",
+   "box": [
+    968.4,
+    1166.2,
+    1010.1,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row04.units",
+   "box": [
+    1010.1,
+    1166.2,
+    1044.9,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row05.subject",
+   "box": [
+    378.1,
+    1195.1,
+    657.9,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row05.teacher",
+   "box": [
+    657.9,
+    1195.1,
+    700.5,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row05.periods_per_wk",
+   "box": [
+    700.4,
+    1195.1,
+    737.0,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row05.rating_1",
+   "box": [
+    737.0,
+    1195.1,
+    773.6,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row05.rating_2",
+   "box": [
+    773.6,
+    1195.1,
+    813.6,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row05.rating_3",
+   "box": [
+    813.6,
+    1195.1,
+    851.8,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row05.rating_4",
+   "box": [
+    851.8,
+    1195.1,
+    892.7,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row05.rating_5",
+   "box": [
+    892.7,
+    1195.1,
+    931.0,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row05.rating_6",
+   "box": [
+    931.0,
+    1195.1,
+    968.4,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row05.final_rating",
+   "box": [
+    968.4,
+    1195.1,
+    1010.1,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row05.units",
+   "box": [
+    1010.1,
+    1195.1,
+    1044.9,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row06.subject",
+   "box": [
+    378.1,
+    1224.1,
+    657.9,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row06.teacher",
+   "box": [
+    657.9,
+    1224.1,
+    700.5,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row06.periods_per_wk",
+   "box": [
+    700.4,
+    1224.1,
+    737.0,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row06.rating_1",
+   "box": [
+    737.0,
+    1224.1,
+    773.6,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row06.rating_2",
+   "box": [
+    773.6,
+    1224.1,
+    813.6,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row06.rating_3",
+   "box": [
+    813.6,
+    1224.1,
+    851.8,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row06.rating_4",
+   "box": [
+    851.8,
+    1224.1,
+    892.7,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row06.rating_5",
+   "box": [
+    892.7,
+    1224.1,
+    931.0,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row06.rating_6",
+   "box": [
+    931.0,
+    1224.1,
+    968.4,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row06.final_rating",
+   "box": [
+    968.4,
+    1224.1,
+    1010.1,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row06.units",
+   "box": [
+    1010.1,
+    1224.1,
+    1044.9,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row07.subject",
+   "box": [
+    378.1,
+    1253.0,
+    657.9,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row07.teacher",
+   "box": [
+    657.9,
+    1253.0,
+    700.5,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row07.periods_per_wk",
+   "box": [
+    700.4,
+    1253.0,
+    737.0,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row07.rating_1",
+   "box": [
+    737.0,
+    1253.0,
+    773.6,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row07.rating_2",
+   "box": [
+    773.6,
+    1253.0,
+    813.6,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row07.rating_3",
+   "box": [
+    813.6,
+    1253.0,
+    851.8,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row07.rating_4",
+   "box": [
+    851.8,
+    1253.0,
+    892.7,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row07.rating_5",
+   "box": [
+    892.7,
+    1253.0,
+    931.0,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row07.rating_6",
+   "box": [
+    931.0,
+    1253.0,
+    968.4,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row07.final_rating",
+   "box": [
+    968.4,
+    1253.0,
+    1010.1,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row07.units",
+   "box": [
+    1010.1,
+    1253.0,
+    1044.9,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row08.subject",
+   "box": [
+    378.1,
+    1282.8,
+    657.9,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row08.teacher",
+   "box": [
+    657.9,
+    1282.8,
+    700.5,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row08.periods_per_wk",
+   "box": [
+    700.4,
+    1282.8,
+    737.0,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row08.rating_1",
+   "box": [
+    737.0,
+    1282.8,
+    773.6,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row08.rating_2",
+   "box": [
+    773.6,
+    1282.8,
+    813.6,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row08.rating_3",
+   "box": [
+    813.6,
+    1282.8,
+    851.8,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row08.rating_4",
+   "box": [
+    851.8,
+    1282.8,
+    892.7,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row08.rating_5",
+   "box": [
+    892.7,
+    1282.8,
+    931.0,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row08.rating_6",
+   "box": [
+    931.0,
+    1282.8,
+    968.4,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row08.final_rating",
+   "box": [
+    968.4,
+    1282.8,
+    1010.1,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row08.units",
+   "box": [
+    1010.1,
+    1282.8,
+    1044.9,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row09.subject",
+   "box": [
+    378.1,
+    1310.0,
+    657.9,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row09.teacher",
+   "box": [
+    657.9,
+    1310.0,
+    700.5,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.row09.periods_per_wk",
+   "box": [
+    700.4,
+    1310.0,
+    737.0,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.row09.rating_1",
+   "box": [
+    737.0,
+    1310.0,
+    773.6,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row09.rating_2",
+   "box": [
+    773.6,
+    1310.0,
+    813.6,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row09.rating_3",
+   "box": [
+    813.6,
+    1310.0,
+    851.8,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row09.rating_4",
+   "box": [
+    851.8,
+    1310.0,
+    892.7,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row09.rating_5",
+   "box": [
+    892.7,
+    1310.0,
+    931.0,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row09.rating_6",
+   "box": [
+    931.0,
+    1310.0,
+    968.4,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row09.final_rating",
+   "box": [
+    968.4,
+    1310.0,
+    1010.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block1.row09.units",
+   "box": [
+    1010.1,
+    1310.0,
+    1044.9,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block1.table",
+   "box": [
+    378.1,
+    1074.4,
+    1045.0,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.teacher_in_charge",
+   "box": [
+    378.1,
+    1343.1,
+    1045.0,
+    1377.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block1.footer_school",
+   "box": [
+    378.1,
+    1377.2,
+    1045.0,
+    1403.5
+   ],
+   "content": "handwritten",
+   "data_type": "school"
+  },
+  {
+   "id": "IV.block1.footer_division",
+   "box": [
+    378.1,
+    1403.5,
+    1045.0,
+    1432.4
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "IV.block1.below_table_right",
+   "box": [
+    931.0,
+    1338.9,
+    1045.0,
+    1441.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.year",
+   "box": [
+    1113.8,
+    952.7,
+    1177.6,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.school",
+   "box": [
+    1284.0,
+    952.7,
+    1526.4,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school"
+  },
+  {
+   "id": "IV.block2.sy_from",
+   "box": [
+    1539.2,
+    952.7,
+    1590.2,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school_year"
+  },
+  {
+   "id": "IV.block2.sy_to",
+   "box": [
+    1591.9,
+    952.7,
+    1651.5,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school_year"
+  },
+  {
+   "id": "IV.block2.row01.subject",
+   "box": [
+    1050.1,
+    1074.4,
+    1280.6,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row01.teacher",
+   "box": [
+    1280.6,
+    1074.4,
+    1318.0,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row01.periods_per_wk",
+   "box": [
+    1318.0,
+    1074.4,
+    1356.3,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row01.rating_1",
+   "box": [
+    1356.3,
+    1074.4,
+    1395.4,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row01.rating_2",
+   "box": [
+    1395.4,
+    1074.4,
+    1434.5,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row01.rating_3",
+   "box": [
+    1434.5,
+    1074.4,
+    1471.1,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row01.rating_4",
+   "box": [
+    1471.1,
+    1074.4,
+    1511.1,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row01.rating_5",
+   "box": [
+    1511.1,
+    1074.4,
+    1547.7,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row01.rating_6",
+   "box": [
+    1547.7,
+    1074.4,
+    1585.1,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row01.final_rating",
+   "box": [
+    1585.1,
+    1074.4,
+    1622.5,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row01.units",
+   "box": [
+    1622.5,
+    1074.4,
+    1660.0,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row02.subject",
+   "box": [
+    1050.1,
+    1110.1,
+    1280.6,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row02.teacher",
+   "box": [
+    1280.6,
+    1110.1,
+    1318.0,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row02.periods_per_wk",
+   "box": [
+    1318.0,
+    1110.1,
+    1356.3,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row02.rating_1",
+   "box": [
+    1356.3,
+    1110.1,
+    1395.4,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row02.rating_2",
+   "box": [
+    1395.4,
+    1110.1,
+    1434.5,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row02.rating_3",
+   "box": [
+    1434.5,
+    1110.1,
+    1471.1,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row02.rating_4",
+   "box": [
+    1471.1,
+    1110.1,
+    1511.1,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row02.rating_5",
+   "box": [
+    1511.1,
+    1110.1,
+    1547.7,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row02.rating_6",
+   "box": [
+    1547.7,
+    1110.1,
+    1585.1,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row02.final_rating",
+   "box": [
+    1585.1,
+    1110.1,
+    1622.5,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row02.units",
+   "box": [
+    1622.5,
+    1110.1,
+    1660.0,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row03.subject",
+   "box": [
+    1050.1,
+    1139.0,
+    1280.6,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row03.teacher",
+   "box": [
+    1280.6,
+    1139.0,
+    1318.0,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row03.periods_per_wk",
+   "box": [
+    1318.0,
+    1139.0,
+    1356.3,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row03.rating_1",
+   "box": [
+    1356.3,
+    1139.0,
+    1395.4,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row03.rating_2",
+   "box": [
+    1395.4,
+    1139.0,
+    1434.5,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row03.rating_3",
+   "box": [
+    1434.5,
+    1139.0,
+    1471.1,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row03.rating_4",
+   "box": [
+    1471.1,
+    1139.0,
+    1511.1,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row03.rating_5",
+   "box": [
+    1511.1,
+    1139.0,
+    1547.7,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row03.rating_6",
+   "box": [
+    1547.7,
+    1139.0,
+    1585.1,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row03.final_rating",
+   "box": [
+    1585.1,
+    1139.0,
+    1622.5,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row03.units",
+   "box": [
+    1622.5,
+    1139.0,
+    1660.0,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row04.subject",
+   "box": [
+    1050.1,
+    1166.2,
+    1280.6,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row04.teacher",
+   "box": [
+    1280.6,
+    1166.2,
+    1318.0,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row04.periods_per_wk",
+   "box": [
+    1318.0,
+    1166.2,
+    1356.3,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row04.rating_1",
+   "box": [
+    1356.3,
+    1166.2,
+    1395.4,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row04.rating_2",
+   "box": [
+    1395.4,
+    1166.2,
+    1434.5,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row04.rating_3",
+   "box": [
+    1434.5,
+    1166.2,
+    1471.1,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row04.rating_4",
+   "box": [
+    1471.1,
+    1166.2,
+    1511.1,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row04.rating_5",
+   "box": [
+    1511.1,
+    1166.2,
+    1547.7,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row04.rating_6",
+   "box": [
+    1547.7,
+    1166.2,
+    1585.1,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row04.final_rating",
+   "box": [
+    1585.1,
+    1166.2,
+    1622.5,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row04.units",
+   "box": [
+    1622.5,
+    1166.2,
+    1660.0,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row05.subject",
+   "box": [
+    1050.1,
+    1195.1,
+    1280.6,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row05.teacher",
+   "box": [
+    1280.6,
+    1195.1,
+    1318.0,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row05.periods_per_wk",
+   "box": [
+    1318.0,
+    1195.1,
+    1356.3,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row05.rating_1",
+   "box": [
+    1356.3,
+    1195.1,
+    1395.4,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row05.rating_2",
+   "box": [
+    1395.4,
+    1195.1,
+    1434.5,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row05.rating_3",
+   "box": [
+    1434.5,
+    1195.1,
+    1471.1,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row05.rating_4",
+   "box": [
+    1471.1,
+    1195.1,
+    1511.1,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row05.rating_5",
+   "box": [
+    1511.1,
+    1195.1,
+    1547.7,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row05.rating_6",
+   "box": [
+    1547.7,
+    1195.1,
+    1585.1,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row05.final_rating",
+   "box": [
+    1585.1,
+    1195.1,
+    1622.5,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row05.units",
+   "box": [
+    1622.5,
+    1195.1,
+    1660.0,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row06.subject",
+   "box": [
+    1050.1,
+    1224.1,
+    1280.6,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row06.teacher",
+   "box": [
+    1280.6,
+    1224.1,
+    1318.0,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row06.periods_per_wk",
+   "box": [
+    1318.0,
+    1224.1,
+    1356.3,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row06.rating_1",
+   "box": [
+    1356.3,
+    1224.1,
+    1395.4,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row06.rating_2",
+   "box": [
+    1395.4,
+    1224.1,
+    1434.5,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row06.rating_3",
+   "box": [
+    1434.5,
+    1224.1,
+    1471.1,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row06.rating_4",
+   "box": [
+    1471.1,
+    1224.1,
+    1511.1,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row06.rating_5",
+   "box": [
+    1511.1,
+    1224.1,
+    1547.7,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row06.rating_6",
+   "box": [
+    1547.7,
+    1224.1,
+    1585.1,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row06.final_rating",
+   "box": [
+    1585.1,
+    1224.1,
+    1622.5,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row06.units",
+   "box": [
+    1622.5,
+    1224.1,
+    1660.0,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row07.subject",
+   "box": [
+    1050.1,
+    1253.0,
+    1280.6,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row07.teacher",
+   "box": [
+    1280.6,
+    1253.0,
+    1318.0,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row07.periods_per_wk",
+   "box": [
+    1318.0,
+    1253.0,
+    1356.3,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row07.rating_1",
+   "box": [
+    1356.3,
+    1253.0,
+    1395.4,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row07.rating_2",
+   "box": [
+    1395.4,
+    1253.0,
+    1434.5,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row07.rating_3",
+   "box": [
+    1434.5,
+    1253.0,
+    1471.1,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row07.rating_4",
+   "box": [
+    1471.1,
+    1253.0,
+    1511.1,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row07.rating_5",
+   "box": [
+    1511.1,
+    1253.0,
+    1547.7,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row07.rating_6",
+   "box": [
+    1547.7,
+    1253.0,
+    1585.1,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row07.final_rating",
+   "box": [
+    1585.1,
+    1253.0,
+    1622.5,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row07.units",
+   "box": [
+    1622.5,
+    1253.0,
+    1660.0,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row08.subject",
+   "box": [
+    1050.1,
+    1282.8,
+    1280.6,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row08.teacher",
+   "box": [
+    1280.6,
+    1282.8,
+    1318.0,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row08.periods_per_wk",
+   "box": [
+    1318.0,
+    1282.8,
+    1356.3,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row08.rating_1",
+   "box": [
+    1356.3,
+    1282.8,
+    1395.4,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row08.rating_2",
+   "box": [
+    1395.4,
+    1282.8,
+    1434.5,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row08.rating_3",
+   "box": [
+    1434.5,
+    1282.8,
+    1471.1,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row08.rating_4",
+   "box": [
+    1471.1,
+    1282.8,
+    1511.1,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row08.rating_5",
+   "box": [
+    1511.1,
+    1282.8,
+    1547.7,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row08.rating_6",
+   "box": [
+    1547.7,
+    1282.8,
+    1585.1,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row08.final_rating",
+   "box": [
+    1585.1,
+    1282.8,
+    1622.5,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row08.units",
+   "box": [
+    1622.5,
+    1282.8,
+    1660.0,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row09.subject",
+   "box": [
+    1050.1,
+    1310.0,
+    1280.6,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row09.teacher",
+   "box": [
+    1280.6,
+    1310.0,
+    1318.0,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.row09.periods_per_wk",
+   "box": [
+    1318.0,
+    1310.0,
+    1356.3,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.row09.rating_1",
+   "box": [
+    1356.3,
+    1310.0,
+    1395.4,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row09.rating_2",
+   "box": [
+    1395.4,
+    1310.0,
+    1434.5,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row09.rating_3",
+   "box": [
+    1434.5,
+    1310.0,
+    1471.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row09.rating_4",
+   "box": [
+    1471.1,
+    1310.0,
+    1511.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row09.rating_5",
+   "box": [
+    1511.1,
+    1310.0,
+    1547.7,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row09.rating_6",
+   "box": [
+    1547.7,
+    1310.0,
+    1585.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row09.final_rating",
+   "box": [
+    1585.1,
+    1310.0,
+    1622.5,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block2.row09.units",
+   "box": [
+    1622.5,
+    1310.0,
+    1660.0,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block2.table",
+   "box": [
+    1050.1,
+    1074.4,
+    1660.0,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.teacher_in_charge",
+   "box": [
+    1050.1,
+    1343.1,
+    1660.0,
+    1377.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block2.footer_school",
+   "box": [
+    1050.1,
+    1377.2,
+    1660.0,
+    1403.5
+   ],
+   "content": "handwritten",
+   "data_type": "school"
+  },
+  {
+   "id": "IV.block2.footer_division",
+   "box": [
+    1050.1,
+    1403.5,
+    1660.0,
+    1432.4
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "IV.block2.below_table_right",
+   "box": [
+    1547.7,
+    1338.9,
+    1660.0,
+    1441.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.year",
+   "box": [
+    1730.5,
+    952.7,
+    1777.3,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.school",
+   "box": [
+    1866.7,
+    952.7,
+    2113.3,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school"
+  },
+  {
+   "id": "IV.block3.sy_from",
+   "box": [
+    2130.4,
+    952.7,
+    2185.6,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school_year"
+  },
+  {
+   "id": "IV.block3.sy_to",
+   "box": [
+    2187.3,
+    952.7,
+    2253.7,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school_year"
+  },
+  {
+   "id": "IV.block3.row01.subject",
+   "box": [
+    1665.0,
+    1074.4,
+    1881.1,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row01.teacher",
+   "box": [
+    1881.1,
+    1074.4,
+    1921.1,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row01.periods_per_wk",
+   "box": [
+    1921.1,
+    1074.4,
+    1961.1,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row01.rating_1",
+   "box": [
+    1961.1,
+    1074.4,
+    1998.5,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row01.rating_2",
+   "box": [
+    1998.5,
+    1074.4,
+    2038.5,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row01.rating_3",
+   "box": [
+    2038.5,
+    1074.4,
+    2075.1,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row01.rating_4",
+   "box": [
+    2075.1,
+    1074.4,
+    2113.3,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row01.rating_5",
+   "box": [
+    2113.3,
+    1074.4,
+    2152.5,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row01.rating_6",
+   "box": [
+    2152.5,
+    1074.4,
+    2191.6,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row01.final_rating",
+   "box": [
+    2191.6,
+    1074.4,
+    2227.3,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row01.units",
+   "box": [
+    2227.3,
+    1074.4,
+    2268.1,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row02.subject",
+   "box": [
+    1665.0,
+    1110.1,
+    1881.1,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row02.teacher",
+   "box": [
+    1881.1,
+    1110.1,
+    1921.1,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row02.periods_per_wk",
+   "box": [
+    1921.1,
+    1110.1,
+    1961.1,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row02.rating_1",
+   "box": [
+    1961.1,
+    1110.1,
+    1998.5,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row02.rating_2",
+   "box": [
+    1998.5,
+    1110.1,
+    2038.5,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row02.rating_3",
+   "box": [
+    2038.5,
+    1110.1,
+    2075.1,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row02.rating_4",
+   "box": [
+    2075.1,
+    1110.1,
+    2113.3,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row02.rating_5",
+   "box": [
+    2113.3,
+    1110.1,
+    2152.5,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row02.rating_6",
+   "box": [
+    2152.5,
+    1110.1,
+    2191.6,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row02.final_rating",
+   "box": [
+    2191.6,
+    1110.1,
+    2227.3,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row02.units",
+   "box": [
+    2227.3,
+    1110.1,
+    2268.1,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row03.subject",
+   "box": [
+    1665.0,
+    1139.0,
+    1881.1,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row03.teacher",
+   "box": [
+    1881.1,
+    1139.0,
+    1921.1,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row03.periods_per_wk",
+   "box": [
+    1921.1,
+    1139.0,
+    1961.1,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row03.rating_1",
+   "box": [
+    1961.1,
+    1139.0,
+    1998.5,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row03.rating_2",
+   "box": [
+    1998.5,
+    1139.0,
+    2038.5,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row03.rating_3",
+   "box": [
+    2038.5,
+    1139.0,
+    2075.1,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row03.rating_4",
+   "box": [
+    2075.1,
+    1139.0,
+    2113.3,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row03.rating_5",
+   "box": [
+    2113.3,
+    1139.0,
+    2152.5,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row03.rating_6",
+   "box": [
+    2152.5,
+    1139.0,
+    2191.6,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row03.final_rating",
+   "box": [
+    2191.6,
+    1139.0,
+    2227.3,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row03.units",
+   "box": [
+    2227.3,
+    1139.0,
+    2268.1,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row04.subject",
+   "box": [
+    1665.0,
+    1166.2,
+    1881.1,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row04.teacher",
+   "box": [
+    1881.1,
+    1166.2,
+    1921.1,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row04.periods_per_wk",
+   "box": [
+    1921.1,
+    1166.2,
+    1961.1,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row04.rating_1",
+   "box": [
+    1961.1,
+    1166.2,
+    1998.5,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row04.rating_2",
+   "box": [
+    1998.5,
+    1166.2,
+    2038.5,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row04.rating_3",
+   "box": [
+    2038.5,
+    1166.2,
+    2075.1,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row04.rating_4",
+   "box": [
+    2075.1,
+    1166.2,
+    2113.3,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row04.rating_5",
+   "box": [
+    2113.3,
+    1166.2,
+    2152.5,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row04.rating_6",
+   "box": [
+    2152.5,
+    1166.2,
+    2191.6,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row04.final_rating",
+   "box": [
+    2191.6,
+    1166.2,
+    2227.3,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row04.units",
+   "box": [
+    2227.3,
+    1166.2,
+    2268.1,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row05.subject",
+   "box": [
+    1665.0,
+    1195.1,
+    1881.1,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row05.teacher",
+   "box": [
+    1881.1,
+    1195.1,
+    1921.1,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row05.periods_per_wk",
+   "box": [
+    1921.1,
+    1195.1,
+    1961.1,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row05.rating_1",
+   "box": [
+    1961.1,
+    1195.1,
+    1998.5,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row05.rating_2",
+   "box": [
+    1998.5,
+    1195.1,
+    2038.5,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row05.rating_3",
+   "box": [
+    2038.5,
+    1195.1,
+    2075.1,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row05.rating_4",
+   "box": [
+    2075.1,
+    1195.1,
+    2113.3,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row05.rating_5",
+   "box": [
+    2113.3,
+    1195.1,
+    2152.5,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row05.rating_6",
+   "box": [
+    2152.5,
+    1195.1,
+    2191.6,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row05.final_rating",
+   "box": [
+    2191.6,
+    1195.1,
+    2227.3,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row05.units",
+   "box": [
+    2227.3,
+    1195.1,
+    2268.1,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row06.subject",
+   "box": [
+    1665.0,
+    1224.1,
+    1881.1,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row06.teacher",
+   "box": [
+    1881.1,
+    1224.1,
+    1921.1,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row06.periods_per_wk",
+   "box": [
+    1921.1,
+    1224.1,
+    1961.1,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row06.rating_1",
+   "box": [
+    1961.1,
+    1224.1,
+    1998.5,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row06.rating_2",
+   "box": [
+    1998.5,
+    1224.1,
+    2038.5,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row06.rating_3",
+   "box": [
+    2038.5,
+    1224.1,
+    2075.1,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row06.rating_4",
+   "box": [
+    2075.1,
+    1224.1,
+    2113.3,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row06.rating_5",
+   "box": [
+    2113.3,
+    1224.1,
+    2152.5,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row06.rating_6",
+   "box": [
+    2152.5,
+    1224.1,
+    2191.6,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row06.final_rating",
+   "box": [
+    2191.6,
+    1224.1,
+    2227.3,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row06.units",
+   "box": [
+    2227.3,
+    1224.1,
+    2268.1,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row07.subject",
+   "box": [
+    1665.0,
+    1253.0,
+    1881.1,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row07.teacher",
+   "box": [
+    1881.1,
+    1253.0,
+    1921.1,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row07.periods_per_wk",
+   "box": [
+    1921.1,
+    1253.0,
+    1961.1,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row07.rating_1",
+   "box": [
+    1961.1,
+    1253.0,
+    1998.5,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row07.rating_2",
+   "box": [
+    1998.5,
+    1253.0,
+    2038.5,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row07.rating_3",
+   "box": [
+    2038.5,
+    1253.0,
+    2075.1,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row07.rating_4",
+   "box": [
+    2075.1,
+    1253.0,
+    2113.3,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row07.rating_5",
+   "box": [
+    2113.3,
+    1253.0,
+    2152.5,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row07.rating_6",
+   "box": [
+    2152.5,
+    1253.0,
+    2191.6,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row07.final_rating",
+   "box": [
+    2191.6,
+    1253.0,
+    2227.3,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row07.units",
+   "box": [
+    2227.3,
+    1253.0,
+    2268.1,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row08.subject",
+   "box": [
+    1665.0,
+    1282.8,
+    1881.1,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row08.teacher",
+   "box": [
+    1881.1,
+    1282.8,
+    1921.1,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row08.periods_per_wk",
+   "box": [
+    1921.1,
+    1282.8,
+    1961.1,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row08.rating_1",
+   "box": [
+    1961.1,
+    1282.8,
+    1998.5,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row08.rating_2",
+   "box": [
+    1998.5,
+    1282.8,
+    2038.5,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row08.rating_3",
+   "box": [
+    2038.5,
+    1282.8,
+    2075.1,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row08.rating_4",
+   "box": [
+    2075.1,
+    1282.8,
+    2113.3,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row08.rating_5",
+   "box": [
+    2113.3,
+    1282.8,
+    2152.5,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row08.rating_6",
+   "box": [
+    2152.5,
+    1282.8,
+    2191.6,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row08.final_rating",
+   "box": [
+    2191.6,
+    1282.8,
+    2227.3,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row08.units",
+   "box": [
+    2227.3,
+    1282.8,
+    2268.1,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row09.subject",
+   "box": [
+    1665.0,
+    1310.0,
+    1881.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row09.teacher",
+   "box": [
+    1881.1,
+    1310.0,
+    1921.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.row09.periods_per_wk",
+   "box": [
+    1921.1,
+    1310.0,
+    1961.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.row09.rating_1",
+   "box": [
+    1961.1,
+    1310.0,
+    1998.5,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row09.rating_2",
+   "box": [
+    1998.5,
+    1310.0,
+    2038.5,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row09.rating_3",
+   "box": [
+    2038.5,
+    1310.0,
+    2075.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row09.rating_4",
+   "box": [
+    2075.1,
+    1310.0,
+    2113.3,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row09.rating_5",
+   "box": [
+    2113.3,
+    1310.0,
+    2152.5,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row09.rating_6",
+   "box": [
+    2152.5,
+    1310.0,
+    2191.6,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row09.final_rating",
+   "box": [
+    2191.6,
+    1310.0,
+    2227.3,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block3.row09.units",
+   "box": [
+    2227.3,
+    1310.0,
+    2268.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block3.table",
+   "box": [
+    1665.0,
+    1074.4,
+    2268.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.teacher_in_charge",
+   "box": [
+    1665.0,
+    1343.1,
+    2268.1,
+    1377.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block3.footer_school",
+   "box": [
+    1665.0,
+    1377.2,
+    2268.1,
+    1403.5
+   ],
+   "content": "handwritten",
+   "data_type": "school"
+  },
+  {
+   "id": "IV.block3.footer_division",
+   "box": [
+    1665.0,
+    1403.5,
+    2268.1,
+    1432.4
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "IV.block3.below_table_right",
+   "box": [
+    2152.5,
+    1338.9,
+    2268.2,
+    1441.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.year",
+   "box": [
+    2338.8,
+    952.7,
+    2411.1,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.school",
+   "box": [
+    2487.6,
+    952.7,
+    2742.8,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school"
+  },
+  {
+   "id": "IV.block4.sy_from",
+   "box": [
+    2759.8,
+    952.7,
+    2819.4,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school_year"
+  },
+  {
+   "id": "IV.block4.sy_to",
+   "box": [
+    2821.1,
+    952.7,
+    2887.4,
+    991.9
+   ],
+   "content": "handwritten",
+   "data_type": "school_year"
+  },
+  {
+   "id": "IV.block4.row01.subject",
+   "box": [
+    2273.3,
+    1074.4,
+    2513.1,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row01.teacher",
+   "box": [
+    2513.1,
+    1074.4,
+    2549.7,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row01.periods_per_wk",
+   "box": [
+    2549.7,
+    1074.4,
+    2586.3,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row01.rating_1",
+   "box": [
+    2586.3,
+    1074.4,
+    2628.0,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row01.rating_2",
+   "box": [
+    2628.0,
+    1074.4,
+    2668.8,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row01.rating_3",
+   "box": [
+    2668.8,
+    1074.4,
+    2708.8,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row01.rating_4",
+   "box": [
+    2708.8,
+    1074.4,
+    2747.9,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row01.rating_5",
+   "box": [
+    2747.9,
+    1074.4,
+    2787.9,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row01.rating_6",
+   "box": [
+    2787.9,
+    1074.4,
+    2826.2,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row01.final_rating",
+   "box": [
+    2826.2,
+    1074.4,
+    2867.0,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row01.units",
+   "box": [
+    2867.0,
+    1074.4,
+    2930.0,
+    1110.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row02.subject",
+   "box": [
+    2273.3,
+    1110.1,
+    2513.1,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row02.teacher",
+   "box": [
+    2513.1,
+    1110.1,
+    2549.7,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row02.periods_per_wk",
+   "box": [
+    2549.7,
+    1110.1,
+    2586.3,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row02.rating_1",
+   "box": [
+    2586.3,
+    1110.1,
+    2628.0,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row02.rating_2",
+   "box": [
+    2628.0,
+    1110.1,
+    2668.8,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row02.rating_3",
+   "box": [
+    2668.8,
+    1110.1,
+    2708.8,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row02.rating_4",
+   "box": [
+    2708.8,
+    1110.1,
+    2747.9,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row02.rating_5",
+   "box": [
+    2747.9,
+    1110.1,
+    2787.9,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row02.rating_6",
+   "box": [
+    2787.9,
+    1110.1,
+    2826.2,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row02.final_rating",
+   "box": [
+    2826.2,
+    1110.1,
+    2867.0,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row02.units",
+   "box": [
+    2867.0,
+    1110.1,
+    2930.0,
+    1139.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row03.subject",
+   "box": [
+    2273.3,
+    1139.0,
+    2513.1,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row03.teacher",
+   "box": [
+    2513.1,
+    1139.0,
+    2549.7,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row03.periods_per_wk",
+   "box": [
+    2549.7,
+    1139.0,
+    2586.3,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row03.rating_1",
+   "box": [
+    2586.3,
+    1139.0,
+    2628.0,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row03.rating_2",
+   "box": [
+    2628.0,
+    1139.0,
+    2668.8,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row03.rating_3",
+   "box": [
+    2668.8,
+    1139.0,
+    2708.8,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row03.rating_4",
+   "box": [
+    2708.8,
+    1139.0,
+    2747.9,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row03.rating_5",
+   "box": [
+    2747.9,
+    1139.0,
+    2787.9,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row03.rating_6",
+   "box": [
+    2787.9,
+    1139.0,
+    2826.2,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row03.final_rating",
+   "box": [
+    2826.2,
+    1139.0,
+    2867.0,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row03.units",
+   "box": [
+    2867.0,
+    1139.0,
+    2930.0,
+    1166.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row04.subject",
+   "box": [
+    2273.3,
+    1166.2,
+    2513.1,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row04.teacher",
+   "box": [
+    2513.1,
+    1166.2,
+    2549.7,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row04.periods_per_wk",
+   "box": [
+    2549.7,
+    1166.2,
+    2586.3,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row04.rating_1",
+   "box": [
+    2586.3,
+    1166.2,
+    2628.0,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row04.rating_2",
+   "box": [
+    2628.0,
+    1166.2,
+    2668.8,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row04.rating_3",
+   "box": [
+    2668.8,
+    1166.2,
+    2708.8,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row04.rating_4",
+   "box": [
+    2708.8,
+    1166.2,
+    2747.9,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row04.rating_5",
+   "box": [
+    2747.9,
+    1166.2,
+    2787.9,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row04.rating_6",
+   "box": [
+    2787.9,
+    1166.2,
+    2826.2,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row04.final_rating",
+   "box": [
+    2826.2,
+    1166.2,
+    2867.0,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row04.units",
+   "box": [
+    2867.0,
+    1166.2,
+    2930.0,
+    1195.1
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row05.subject",
+   "box": [
+    2273.3,
+    1195.1,
+    2513.1,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row05.teacher",
+   "box": [
+    2513.1,
+    1195.1,
+    2549.7,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row05.periods_per_wk",
+   "box": [
+    2549.7,
+    1195.1,
+    2586.3,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row05.rating_1",
+   "box": [
+    2586.3,
+    1195.1,
+    2628.0,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row05.rating_2",
+   "box": [
+    2628.0,
+    1195.1,
+    2668.8,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row05.rating_3",
+   "box": [
+    2668.8,
+    1195.1,
+    2708.8,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row05.rating_4",
+   "box": [
+    2708.8,
+    1195.1,
+    2747.9,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row05.rating_5",
+   "box": [
+    2747.9,
+    1195.1,
+    2787.9,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row05.rating_6",
+   "box": [
+    2787.9,
+    1195.1,
+    2826.2,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row05.final_rating",
+   "box": [
+    2826.2,
+    1195.1,
+    2867.0,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row05.units",
+   "box": [
+    2867.0,
+    1195.1,
+    2930.0,
+    1224.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row06.subject",
+   "box": [
+    2273.3,
+    1224.1,
+    2513.1,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row06.teacher",
+   "box": [
+    2513.1,
+    1224.1,
+    2549.7,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row06.periods_per_wk",
+   "box": [
+    2549.7,
+    1224.1,
+    2586.3,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row06.rating_1",
+   "box": [
+    2586.3,
+    1224.1,
+    2628.0,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row06.rating_2",
+   "box": [
+    2628.0,
+    1224.1,
+    2668.8,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row06.rating_3",
+   "box": [
+    2668.8,
+    1224.1,
+    2708.8,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row06.rating_4",
+   "box": [
+    2708.8,
+    1224.1,
+    2747.9,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row06.rating_5",
+   "box": [
+    2747.9,
+    1224.1,
+    2787.9,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row06.rating_6",
+   "box": [
+    2787.9,
+    1224.1,
+    2826.2,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row06.final_rating",
+   "box": [
+    2826.2,
+    1224.1,
+    2867.0,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row06.units",
+   "box": [
+    2867.0,
+    1224.1,
+    2930.0,
+    1253.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row07.subject",
+   "box": [
+    2273.3,
+    1253.0,
+    2513.1,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row07.teacher",
+   "box": [
+    2513.1,
+    1253.0,
+    2549.7,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row07.periods_per_wk",
+   "box": [
+    2549.7,
+    1253.0,
+    2586.3,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row07.rating_1",
+   "box": [
+    2586.3,
+    1253.0,
+    2628.0,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row07.rating_2",
+   "box": [
+    2628.0,
+    1253.0,
+    2668.8,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row07.rating_3",
+   "box": [
+    2668.8,
+    1253.0,
+    2708.8,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row07.rating_4",
+   "box": [
+    2708.8,
+    1253.0,
+    2747.9,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row07.rating_5",
+   "box": [
+    2747.9,
+    1253.0,
+    2787.9,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row07.rating_6",
+   "box": [
+    2787.9,
+    1253.0,
+    2826.2,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row07.final_rating",
+   "box": [
+    2826.2,
+    1253.0,
+    2867.0,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row07.units",
+   "box": [
+    2867.0,
+    1253.0,
+    2930.0,
+    1282.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row08.subject",
+   "box": [
+    2273.3,
+    1282.8,
+    2513.1,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row08.teacher",
+   "box": [
+    2513.1,
+    1282.8,
+    2549.7,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row08.periods_per_wk",
+   "box": [
+    2549.7,
+    1282.8,
+    2586.3,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row08.rating_1",
+   "box": [
+    2586.3,
+    1282.8,
+    2628.0,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row08.rating_2",
+   "box": [
+    2628.0,
+    1282.8,
+    2668.8,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row08.rating_3",
+   "box": [
+    2668.8,
+    1282.8,
+    2708.8,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row08.rating_4",
+   "box": [
+    2708.8,
+    1282.8,
+    2747.9,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row08.rating_5",
+   "box": [
+    2747.9,
+    1282.8,
+    2787.9,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row08.rating_6",
+   "box": [
+    2787.9,
+    1282.8,
+    2826.2,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row08.final_rating",
+   "box": [
+    2826.2,
+    1282.8,
+    2867.0,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row08.units",
+   "box": [
+    2867.0,
+    1282.8,
+    2930.0,
+    1310.0
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row09.subject",
+   "box": [
+    2273.3,
+    1310.0,
+    2513.1,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row09.teacher",
+   "box": [
+    2513.1,
+    1310.0,
+    2549.7,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.row09.periods_per_wk",
+   "box": [
+    2549.7,
+    1310.0,
+    2586.3,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.row09.rating_1",
+   "box": [
+    2586.3,
+    1310.0,
+    2628.0,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row09.rating_2",
+   "box": [
+    2628.0,
+    1310.0,
+    2668.8,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row09.rating_3",
+   "box": [
+    2668.8,
+    1310.0,
+    2708.8,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row09.rating_4",
+   "box": [
+    2708.8,
+    1310.0,
+    2747.9,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row09.rating_5",
+   "box": [
+    2747.9,
+    1310.0,
+    2787.9,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row09.rating_6",
+   "box": [
+    2787.9,
+    1310.0,
+    2826.2,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row09.final_rating",
+   "box": [
+    2826.2,
+    1310.0,
+    2867.0,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "grade"
+  },
+  {
+   "id": "IV.block4.row09.units",
+   "box": [
+    2867.0,
+    1310.0,
+    2930.0,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "IV.block4.table",
+   "box": [
+    2273.3,
+    1074.4,
+    2929.9,
+    1338.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.teacher_in_charge",
+   "box": [
+    2273.3,
+    1343.1,
+    2929.9,
+    1377.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IV.block4.footer_school",
+   "box": [
+    2273.3,
+    1377.2,
+    2929.9,
+    1403.5
+   ],
+   "content": "handwritten",
+   "data_type": "school"
+  },
+  {
+   "id": "IV.block4.footer_division",
+   "box": [
+    2273.3,
+    1403.5,
+    2929.9,
+    1432.4
+   ],
+   "content": "handwritten",
+   "data_type": "place"
+  },
+  {
+   "id": "IV.block4.below_table_right",
+   "box": [
+    2787.9,
+    1338.9,
+    2929.9,
+    1441.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.arts.yr1",
+   "box": [
+    641.8,
+    1534.5,
+    688.5,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.arts.yr2",
+   "box": [
+    688.5,
+    1534.5,
+    736.2,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.arts.yr3",
+   "box": [
+    736.2,
+    1534.5,
+    781.3,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.arts.yr4",
+   "box": [
+    781.3,
+    1534.5,
+    825.5,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.band.yr1",
+   "box": [
+    641.8,
+    1568.5,
+    688.5,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.band.yr2",
+   "box": [
+    688.5,
+    1568.5,
+    736.2,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.band.yr3",
+   "box": [
+    736.2,
+    1568.5,
+    781.3,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.band.yr4",
+   "box": [
+    781.3,
+    1568.5,
+    825.5,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.boy_scout.yr1",
+   "box": [
+    641.8,
+    1598.3,
+    688.5,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.boy_scout.yr2",
+   "box": [
+    688.5,
+    1598.3,
+    736.2,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.boy_scout.yr3",
+   "box": [
+    736.2,
+    1598.3,
+    781.3,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.boy_scout.yr4",
+   "box": [
+    781.3,
+    1598.3,
+    825.5,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.class_officer.yr1",
+   "box": [
+    641.8,
+    1628.9,
+    688.5,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.class_officer.yr2",
+   "box": [
+    688.5,
+    1628.9,
+    736.2,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.class_officer.yr3",
+   "box": [
+    736.2,
+    1628.9,
+    781.3,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.class_officer.yr4",
+   "box": [
+    781.3,
+    1628.9,
+    825.5,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.club_membership.yr1",
+   "box": [
+    641.8,
+    1658.7,
+    688.5,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.club_membership.yr2",
+   "box": [
+    688.5,
+    1658.7,
+    736.2,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.club_membership.yr3",
+   "box": [
+    736.2,
+    1658.7,
+    781.3,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.club_membership.yr4",
+   "box": [
+    781.3,
+    1658.7,
+    825.5,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.club_officer.yr1",
+   "box": [
+    641.8,
+    1691.9,
+    688.5,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.club_officer.yr2",
+   "box": [
+    688.5,
+    1691.9,
+    736.2,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.club_officer.yr3",
+   "box": [
+    736.2,
+    1691.9,
+    781.3,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.club_officer.yr4",
+   "box": [
+    781.3,
+    1691.9,
+    825.5,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.dramatics.yr1",
+   "box": [
+    641.8,
+    1719.9,
+    688.5,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.dramatics.yr2",
+   "box": [
+    688.5,
+    1719.9,
+    736.2,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.dramatics.yr3",
+   "box": [
+    736.2,
+    1719.9,
+    781.3,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.dramatics.yr4",
+   "box": [
+    781.3,
+    1719.9,
+    825.5,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.girl_scout.yr1",
+   "box": [
+    641.8,
+    1747.1,
+    688.5,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.girl_scout.yr2",
+   "box": [
+    688.5,
+    1747.1,
+    736.2,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.girl_scout.yr3",
+   "box": [
+    736.2,
+    1747.1,
+    781.3,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.girl_scout.yr4",
+   "box": [
+    781.3,
+    1747.1,
+    825.5,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.glee_club.yr1",
+   "box": [
+    641.8,
+    1775.2,
+    688.5,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.glee_club.yr2",
+   "box": [
+    688.5,
+    1775.2,
+    736.2,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.glee_club.yr3",
+   "box": [
+    736.2,
+    1775.2,
+    781.3,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.glee_club.yr4",
+   "box": [
+    781.3,
+    1775.2,
+    825.5,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.junior_police.yr1",
+   "box": [
+    641.8,
+    1802.4,
+    688.5,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.junior_police.yr2",
+   "box": [
+    688.5,
+    1802.4,
+    736.2,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.junior_police.yr3",
+   "box": [
+    736.2,
+    1802.4,
+    781.3,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.junior_police.yr4",
+   "box": [
+    781.3,
+    1802.4,
+    825.5,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.officer_pmt.yr1",
+   "box": [
+    1050.9,
+    1534.5,
+    1099.4,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.officer_pmt.yr2",
+   "box": [
+    1099.4,
+    1534.5,
+    1148.7,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.officer_pmt.yr3",
+   "box": [
+    1148.7,
+    1534.5,
+    1193.8,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.officer_pmt.yr4",
+   "box": [
+    1193.8,
+    1534.5,
+    1238.1,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.orchestra.yr1",
+   "box": [
+    1050.9,
+    1568.5,
+    1099.4,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.orchestra.yr2",
+   "box": [
+    1099.4,
+    1568.5,
+    1148.7,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.orchestra.yr3",
+   "box": [
+    1148.7,
+    1568.5,
+    1193.8,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.orchestra.yr4",
+   "box": [
+    1193.8,
+    1568.5,
+    1238.1,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.school_paper.yr1",
+   "box": [
+    1050.9,
+    1598.3,
+    1099.4,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.school_paper.yr2",
+   "box": [
+    1099.4,
+    1598.3,
+    1148.7,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.school_paper.yr3",
+   "box": [
+    1148.7,
+    1598.3,
+    1193.8,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.school_paper.yr4",
+   "box": [
+    1193.8,
+    1598.3,
+    1238.1,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.specialized_ball_games.yr1",
+   "box": [
+    1050.9,
+    1628.9,
+    1099.4,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.specialized_ball_games.yr2",
+   "box": [
+    1099.4,
+    1628.9,
+    1148.7,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.specialized_ball_games.yr3",
+   "box": [
+    1148.7,
+    1628.9,
+    1193.8,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.specialized_ball_games.yr4",
+   "box": [
+    1193.8,
+    1628.9,
+    1238.1,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.student_council.yr1",
+   "box": [
+    1050.9,
+    1658.7,
+    1099.4,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.student_council.yr2",
+   "box": [
+    1099.4,
+    1658.7,
+    1148.7,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.student_council.yr3",
+   "box": [
+    1148.7,
+    1658.7,
+    1193.8,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.student_council.yr4",
+   "box": [
+    1193.8,
+    1658.7,
+    1238.1,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.swimming.yr1",
+   "box": [
+    1050.9,
+    1691.9,
+    1099.4,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.swimming.yr2",
+   "box": [
+    1099.4,
+    1691.9,
+    1148.7,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.swimming.yr3",
+   "box": [
+    1148.7,
+    1691.9,
+    1193.8,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.swimming.yr4",
+   "box": [
+    1193.8,
+    1691.9,
+    1238.1,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.track_and_field.yr1",
+   "box": [
+    1050.9,
+    1719.9,
+    1099.4,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.track_and_field.yr2",
+   "box": [
+    1099.4,
+    1719.9,
+    1148.7,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.track_and_field.yr3",
+   "box": [
+    1148.7,
+    1719.9,
+    1193.8,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.track_and_field.yr4",
+   "box": [
+    1193.8,
+    1719.9,
+    1238.1,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.community_service.yr1",
+   "box": [
+    1050.9,
+    1747.1,
+    1099.4,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.community_service.yr2",
+   "box": [
+    1099.4,
+    1747.1,
+    1148.7,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.community_service.yr3",
+   "box": [
+    1148.7,
+    1747.1,
+    1193.8,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.community_service.yr4",
+   "box": [
+    1193.8,
+    1747.1,
+    1238.1,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.average.yr1",
+   "box": [
+    1050.9,
+    1775.2,
+    1099.4,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.average.yr2",
+   "box": [
+    1099.4,
+    1775.2,
+    1148.7,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.average.yr3",
+   "box": [
+    1148.7,
+    1775.2,
+    1193.8,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.average.yr4",
+   "box": [
+    1193.8,
+    1775.2,
+    1238.1,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.honors.yr1",
+   "box": [
+    1050.9,
+    1802.4,
+    1099.4,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.honors.yr2",
+   "box": [
+    1099.4,
+    1802.4,
+    1148.7,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.honors.yr3",
+   "box": [
+    1148.7,
+    1802.4,
+    1193.8,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "V.honors.yr4",
+   "box": [
+    1193.8,
+    1802.4,
+    1238.1,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.P1",
+   "box": [
+    1516.2,
+    1534.5,
+    1554.5,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.T1",
+   "box": [
+    1554.5,
+    1534.5,
+    1599.6,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.P2",
+   "box": [
+    1599.6,
+    1534.5,
+    1644.6,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.T2",
+   "box": [
+    1644.6,
+    1534.5,
+    1693.1,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.P3",
+   "box": [
+    1693.1,
+    1534.5,
+    1735.7,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.T3",
+   "box": [
+    1735.7,
+    1534.5,
+    1784.2,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.P4",
+   "box": [
+    1784.1,
+    1534.5,
+    1830.9,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.T4",
+   "box": [
+    1830.9,
+    1534.5,
+    1878.6,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.P5",
+   "box": [
+    1878.6,
+    1534.5,
+    1927.1,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.T5",
+   "box": [
+    1927.0,
+    1534.5,
+    1973.8,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.P6",
+   "box": [
+    1973.9,
+    1534.5,
+    2023.2,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.cleanliness.T6",
+   "box": [
+    2023.2,
+    1534.5,
+    2066.5,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.P1",
+   "box": [
+    1516.2,
+    1568.5,
+    1554.5,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.T1",
+   "box": [
+    1554.5,
+    1568.5,
+    1599.6,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.P2",
+   "box": [
+    1599.6,
+    1568.5,
+    1644.6,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.T2",
+   "box": [
+    1644.6,
+    1568.5,
+    1693.1,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.P3",
+   "box": [
+    1693.1,
+    1568.5,
+    1735.7,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.T3",
+   "box": [
+    1735.7,
+    1568.5,
+    1784.2,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.P4",
+   "box": [
+    1784.1,
+    1568.5,
+    1830.9,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.T4",
+   "box": [
+    1830.9,
+    1568.5,
+    1878.6,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.P5",
+   "box": [
+    1878.6,
+    1568.5,
+    1927.1,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.T5",
+   "box": [
+    1927.0,
+    1568.5,
+    1973.8,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.P6",
+   "box": [
+    1973.9,
+    1568.5,
+    2023.2,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courage_and_bravery.T6",
+   "box": [
+    2023.2,
+    1568.5,
+    2066.5,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.P1",
+   "box": [
+    1516.2,
+    1598.3,
+    1554.5,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.T1",
+   "box": [
+    1554.5,
+    1598.3,
+    1599.6,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.P2",
+   "box": [
+    1599.6,
+    1598.3,
+    1644.6,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.T2",
+   "box": [
+    1644.6,
+    1598.3,
+    1693.1,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.P3",
+   "box": [
+    1693.1,
+    1598.3,
+    1735.7,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.T3",
+   "box": [
+    1735.7,
+    1598.3,
+    1784.2,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.P4",
+   "box": [
+    1784.1,
+    1598.3,
+    1830.9,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.T4",
+   "box": [
+    1830.9,
+    1598.3,
+    1878.6,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.P5",
+   "box": [
+    1878.6,
+    1598.3,
+    1927.1,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.T5",
+   "box": [
+    1927.0,
+    1598.3,
+    1973.8,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.P6",
+   "box": [
+    1973.9,
+    1598.3,
+    2023.2,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.courtesy_and_politeness.T6",
+   "box": [
+    2023.2,
+    1598.3,
+    2066.5,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.P1",
+   "box": [
+    1516.2,
+    1628.9,
+    1554.5,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.T1",
+   "box": [
+    1554.5,
+    1628.9,
+    1599.6,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.P2",
+   "box": [
+    1599.6,
+    1628.9,
+    1644.6,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.T2",
+   "box": [
+    1644.6,
+    1628.9,
+    1693.1,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.P3",
+   "box": [
+    1693.1,
+    1628.9,
+    1735.7,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.T3",
+   "box": [
+    1735.7,
+    1628.9,
+    1784.2,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.P4",
+   "box": [
+    1784.1,
+    1628.9,
+    1830.9,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.T4",
+   "box": [
+    1830.9,
+    1628.9,
+    1878.6,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.P5",
+   "box": [
+    1878.6,
+    1628.9,
+    1927.1,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.T5",
+   "box": [
+    1927.0,
+    1628.9,
+    1973.8,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.P6",
+   "box": [
+    1973.9,
+    1628.9,
+    2023.2,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.helpfulness_and_cooperation.T6",
+   "box": [
+    2023.2,
+    1628.9,
+    2066.5,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.P1",
+   "box": [
+    1516.2,
+    1658.7,
+    1554.5,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.T1",
+   "box": [
+    1554.5,
+    1658.7,
+    1599.6,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.P2",
+   "box": [
+    1599.6,
+    1658.7,
+    1644.6,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.T2",
+   "box": [
+    1644.6,
+    1658.7,
+    1693.1,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.P3",
+   "box": [
+    1693.1,
+    1658.7,
+    1735.7,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.T3",
+   "box": [
+    1735.7,
+    1658.7,
+    1784.2,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.P4",
+   "box": [
+    1784.1,
+    1658.7,
+    1830.9,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.T4",
+   "box": [
+    1830.9,
+    1658.7,
+    1878.6,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.P5",
+   "box": [
+    1878.6,
+    1658.7,
+    1927.1,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.T5",
+   "box": [
+    1927.0,
+    1658.7,
+    1973.8,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.P6",
+   "box": [
+    1973.9,
+    1658.7,
+    2023.2,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.honesty_and_truthfulness.T6",
+   "box": [
+    2023.2,
+    1658.7,
+    2066.5,
+    1691.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.P1",
+   "box": [
+    1516.2,
+    1691.9,
+    1554.5,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.T1",
+   "box": [
+    1554.5,
+    1691.9,
+    1599.6,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.P2",
+   "box": [
+    1599.6,
+    1691.9,
+    1644.6,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.T2",
+   "box": [
+    1644.6,
+    1691.9,
+    1693.1,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.P3",
+   "box": [
+    1693.1,
+    1691.9,
+    1735.7,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.T3",
+   "box": [
+    1735.7,
+    1691.9,
+    1784.2,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.P4",
+   "box": [
+    1784.1,
+    1691.9,
+    1830.9,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.T4",
+   "box": [
+    1830.9,
+    1691.9,
+    1878.6,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.P5",
+   "box": [
+    1878.6,
+    1691.9,
+    1927.1,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.T5",
+   "box": [
+    1927.0,
+    1691.9,
+    1973.8,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.P6",
+   "box": [
+    1973.9,
+    1691.9,
+    2023.2,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.industriousness.T6",
+   "box": [
+    2023.2,
+    1691.9,
+    2066.5,
+    1719.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.P1",
+   "box": [
+    1516.2,
+    1719.9,
+    1554.5,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.T1",
+   "box": [
+    1554.5,
+    1719.9,
+    1599.6,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.P2",
+   "box": [
+    1599.6,
+    1719.9,
+    1644.6,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.T2",
+   "box": [
+    1644.6,
+    1719.9,
+    1693.1,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.P3",
+   "box": [
+    1693.1,
+    1719.9,
+    1735.7,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.T3",
+   "box": [
+    1735.7,
+    1719.9,
+    1784.2,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.P4",
+   "box": [
+    1784.1,
+    1719.9,
+    1830.9,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.T4",
+   "box": [
+    1830.9,
+    1719.9,
+    1878.6,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.P5",
+   "box": [
+    1878.6,
+    1719.9,
+    1927.1,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.T5",
+   "box": [
+    1927.0,
+    1719.9,
+    1973.8,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.P6",
+   "box": [
+    1973.9,
+    1719.9,
+    2023.2,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.leadership_and_initiative.T6",
+   "box": [
+    2023.2,
+    1719.9,
+    2066.5,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.P1",
+   "box": [
+    1516.2,
+    1747.1,
+    1554.5,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.T1",
+   "box": [
+    1554.5,
+    1747.1,
+    1599.6,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.P2",
+   "box": [
+    1599.6,
+    1747.1,
+    1644.6,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.T2",
+   "box": [
+    1644.6,
+    1747.1,
+    1693.1,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.P3",
+   "box": [
+    1693.1,
+    1747.1,
+    1735.7,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.T3",
+   "box": [
+    1735.7,
+    1747.1,
+    1784.2,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.P4",
+   "box": [
+    1784.1,
+    1747.1,
+    1830.9,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.T4",
+   "box": [
+    1830.9,
+    1747.1,
+    1878.6,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.P5",
+   "box": [
+    1878.6,
+    1747.1,
+    1927.1,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.T5",
+   "box": [
+    1927.0,
+    1747.1,
+    1973.8,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.P6",
+   "box": [
+    1973.9,
+    1747.1,
+    2023.2,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.loyalty_and_patriotism.T6",
+   "box": [
+    2023.2,
+    1747.1,
+    2066.5,
+    1775.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.P1",
+   "box": [
+    1516.2,
+    1775.2,
+    1554.5,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.T1",
+   "box": [
+    1554.5,
+    1775.2,
+    1599.6,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.P2",
+   "box": [
+    1599.6,
+    1775.2,
+    1644.6,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.T2",
+   "box": [
+    1644.6,
+    1775.2,
+    1693.1,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.P3",
+   "box": [
+    1693.1,
+    1775.2,
+    1735.7,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.T3",
+   "box": [
+    1735.7,
+    1775.2,
+    1784.2,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.P4",
+   "box": [
+    1784.1,
+    1775.2,
+    1830.9,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.T4",
+   "box": [
+    1830.9,
+    1775.2,
+    1878.6,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.P5",
+   "box": [
+    1878.6,
+    1775.2,
+    1927.1,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.T5",
+   "box": [
+    1927.0,
+    1775.2,
+    1973.8,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.P6",
+   "box": [
+    1973.9,
+    1775.2,
+    2023.2,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.modesty_and_simplicity.T6",
+   "box": [
+    2023.2,
+    1775.2,
+    2066.5,
+    1802.4
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.P1",
+   "box": [
+    1516.2,
+    1802.4,
+    1554.5,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.T1",
+   "box": [
+    1554.5,
+    1802.4,
+    1599.6,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.P2",
+   "box": [
+    1599.6,
+    1802.4,
+    1644.6,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.T2",
+   "box": [
+    1644.6,
+    1802.4,
+    1693.1,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.P3",
+   "box": [
+    1693.1,
+    1802.4,
+    1735.7,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.T3",
+   "box": [
+    1735.7,
+    1802.4,
+    1784.2,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.P4",
+   "box": [
+    1784.1,
+    1802.4,
+    1830.9,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.T4",
+   "box": [
+    1830.9,
+    1802.4,
+    1878.6,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.P5",
+   "box": [
+    1878.6,
+    1802.4,
+    1927.1,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.T5",
+   "box": [
+    1927.0,
+    1802.4,
+    1973.8,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.P6",
+   "box": [
+    1973.9,
+    1802.4,
+    2023.2,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.obedience.T6",
+   "box": [
+    2023.2,
+    1802.4,
+    2066.5,
+    1833.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.P1",
+   "box": [
+    2340.4,
+    1534.5,
+    2391.5,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.T1",
+   "box": [
+    2391.5,
+    1534.5,
+    2439.1,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.P2",
+   "box": [
+    2439.1,
+    1534.5,
+    2487.6,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.T2",
+   "box": [
+    2487.6,
+    1534.5,
+    2536.1,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.P3",
+   "box": [
+    2536.1,
+    1534.5,
+    2584.6,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.T3",
+   "box": [
+    2584.6,
+    1534.5,
+    2631.3,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.P4",
+   "box": [
+    2631.4,
+    1534.5,
+    2677.3,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.T4",
+   "box": [
+    2677.3,
+    1534.5,
+    2724.1,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.P5",
+   "box": [
+    2724.1,
+    1534.5,
+    2775.1,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.T5",
+   "box": [
+    2775.1,
+    1534.5,
+    2819.3,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.P6",
+   "box": [
+    2819.4,
+    1534.5,
+    2867.0,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.promptness_and_punctuality.T6",
+   "box": [
+    2867.0,
+    1534.5,
+    2930.0,
+    1568.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.P1",
+   "box": [
+    2340.4,
+    1568.5,
+    2391.5,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.T1",
+   "box": [
+    2391.5,
+    1568.5,
+    2439.1,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.P2",
+   "box": [
+    2439.1,
+    1568.5,
+    2487.6,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.T2",
+   "box": [
+    2487.6,
+    1568.5,
+    2536.1,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.P3",
+   "box": [
+    2536.1,
+    1568.5,
+    2584.6,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.T3",
+   "box": [
+    2584.6,
+    1568.5,
+    2631.3,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.P4",
+   "box": [
+    2631.4,
+    1568.5,
+    2677.3,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.T4",
+   "box": [
+    2677.3,
+    1568.5,
+    2724.1,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.P5",
+   "box": [
+    2724.1,
+    1568.5,
+    2775.1,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.T5",
+   "box": [
+    2775.1,
+    1568.5,
+    2819.3,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.P6",
+   "box": [
+    2819.4,
+    1568.5,
+    2867.0,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.self_control.T6",
+   "box": [
+    2867.0,
+    1568.5,
+    2930.0,
+    1598.3
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.P1",
+   "box": [
+    2340.4,
+    1598.3,
+    2391.5,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.T1",
+   "box": [
+    2391.5,
+    1598.3,
+    2439.1,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.P2",
+   "box": [
+    2439.1,
+    1598.3,
+    2487.6,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.T2",
+   "box": [
+    2487.6,
+    1598.3,
+    2536.1,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.P3",
+   "box": [
+    2536.1,
+    1598.3,
+    2584.6,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.T3",
+   "box": [
+    2584.6,
+    1598.3,
+    2631.3,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.P4",
+   "box": [
+    2631.4,
+    1598.3,
+    2677.3,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.T4",
+   "box": [
+    2677.3,
+    1598.3,
+    2724.1,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.P5",
+   "box": [
+    2724.1,
+    1598.3,
+    2775.1,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.T5",
+   "box": [
+    2775.1,
+    1598.3,
+    2819.3,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.P6",
+   "box": [
+    2819.4,
+    1598.3,
+    2867.0,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.sportsmanship.T6",
+   "box": [
+    2867.0,
+    1598.3,
+    2930.0,
+    1628.9
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.P1",
+   "box": [
+    2340.4,
+    1628.9,
+    2391.5,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.T1",
+   "box": [
+    2391.5,
+    1628.9,
+    2439.1,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.P2",
+   "box": [
+    2439.1,
+    1628.9,
+    2487.6,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.T2",
+   "box": [
+    2487.6,
+    1628.9,
+    2536.1,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.P3",
+   "box": [
+    2536.1,
+    1628.9,
+    2584.6,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.T3",
+   "box": [
+    2584.6,
+    1628.9,
+    2631.3,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.P4",
+   "box": [
+    2631.4,
+    1628.9,
+    2677.3,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.T4",
+   "box": [
+    2677.3,
+    1628.9,
+    2724.1,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.P5",
+   "box": [
+    2724.1,
+    1628.9,
+    2775.1,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.T5",
+   "box": [
+    2775.1,
+    1628.9,
+    2819.3,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.P6",
+   "box": [
+    2819.4,
+    1628.9,
+    2867.0,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.thrift_and_economy.T6",
+   "box": [
+    2867.0,
+    1628.9,
+    2930.0,
+    1658.7
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.P1",
+   "box": [
+    2340.4,
+    1719.9,
+    2391.5,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.T1",
+   "box": [
+    2391.5,
+    1719.9,
+    2439.1,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.P2",
+   "box": [
+    2439.1,
+    1719.9,
+    2487.6,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.T2",
+   "box": [
+    2487.6,
+    1719.9,
+    2536.1,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.P3",
+   "box": [
+    2536.1,
+    1719.9,
+    2584.6,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.T3",
+   "box": [
+    2584.6,
+    1719.9,
+    2631.3,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.P4",
+   "box": [
+    2631.4,
+    1719.9,
+    2677.3,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.T4",
+   "box": [
+    2677.3,
+    1719.9,
+    2724.1,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.P5",
+   "box": [
+    2724.1,
+    1719.9,
+    2775.1,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.T5",
+   "box": [
+    2775.1,
+    1719.9,
+    2819.3,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.P6",
+   "box": [
+    2819.4,
+    1719.9,
+    2867.0,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VI.average.T6",
+   "box": [
+    2867.0,
+    1719.9,
+    2930.0,
+    1747.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row1.year",
+   "box": [
+    378.1,
+    1955.5,
+    498.8,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row2.year",
+   "box": [
+    378.1,
+    1991.3,
+    498.8,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row3.year",
+   "box": [
+    378.1,
+    2023.6,
+    498.8,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row4.year",
+   "box": [
+    378.1,
+    2052.5,
+    498.8,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row5.year",
+   "box": [
+    378.1,
+    2080.6,
+    498.8,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row6.year",
+   "box": [
+    378.1,
+    2109.5,
+    498.8,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row1.days_present",
+   "box": [
+    498.8,
+    1955.5,
+    568.6,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row2.days_present",
+   "box": [
+    498.8,
+    1991.3,
+    568.6,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row3.days_present",
+   "box": [
+    498.8,
+    2023.6,
+    568.6,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row4.days_present",
+   "box": [
+    498.8,
+    2052.5,
+    568.6,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row5.days_present",
+   "box": [
+    498.8,
+    2080.6,
+    568.6,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row6.days_present",
+   "box": [
+    498.8,
+    2109.5,
+    568.6,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row1.times_absent",
+   "box": [
+    568.6,
+    1955.5,
+    634.1,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row2.times_absent",
+   "box": [
+    568.6,
+    1991.3,
+    634.1,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row3.times_absent",
+   "box": [
+    568.6,
+    2023.6,
+    634.1,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row4.times_absent",
+   "box": [
+    568.6,
+    2052.5,
+    634.1,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row5.times_absent",
+   "box": [
+    568.6,
+    2080.6,
+    634.1,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row6.times_absent",
+   "box": [
+    568.6,
+    2109.5,
+    634.1,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row1.absence_cause",
+   "box": [
+    634.1,
+    1955.5,
+    813.6,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row2.absence_cause",
+   "box": [
+    634.1,
+    1991.3,
+    813.6,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row3.absence_cause",
+   "box": [
+    634.1,
+    2023.6,
+    813.6,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row4.absence_cause",
+   "box": [
+    634.1,
+    2052.5,
+    813.6,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row5.absence_cause",
+   "box": [
+    634.1,
+    2080.6,
+    813.6,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row6.absence_cause",
+   "box": [
+    634.1,
+    2109.5,
+    813.6,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row1.times_tardy",
+   "box": [
+    813.6,
+    1955.5,
+    884.2,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row2.times_tardy",
+   "box": [
+    813.6,
+    1991.3,
+    884.2,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row3.times_tardy",
+   "box": [
+    813.6,
+    2023.6,
+    884.2,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row4.times_tardy",
+   "box": [
+    813.6,
+    2052.5,
+    884.2,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row5.times_tardy",
+   "box": [
+    813.6,
+    2080.6,
+    884.2,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row6.times_tardy",
+   "box": [
+    813.6,
+    2109.5,
+    884.2,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "VII.row1.tardiness_cause",
+   "box": [
+    884.2,
+    1955.5,
+    1055.2,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row2.tardiness_cause",
+   "box": [
+    884.2,
+    1991.3,
+    1055.2,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row3.tardiness_cause",
+   "box": [
+    884.2,
+    2023.6,
+    1055.2,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row4.tardiness_cause",
+   "box": [
+    884.2,
+    2052.5,
+    1055.2,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row5.tardiness_cause",
+   "box": [
+    884.2,
+    2080.6,
+    1055.2,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VII.row6.tardiness_cause",
+   "box": [
+    884.2,
+    2109.5,
+    1055.2,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row1.date",
+   "box": [
+    1239.7,
+    1955.5,
+    1324.8,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "VIII.row2.date",
+   "box": [
+    1239.7,
+    1991.3,
+    1324.8,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "VIII.row3.date",
+   "box": [
+    1239.7,
+    2023.6,
+    1324.8,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "VIII.row4.date",
+   "box": [
+    1239.7,
+    2052.5,
+    1324.8,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "VIII.row5.date",
+   "box": [
+    1239.7,
+    2080.6,
+    1324.8,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "VIII.row6.date",
+   "box": [
+    1239.7,
+    2109.5,
+    1324.8,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "VIII.row1.cause",
+   "box": [
+    1324.8,
+    1955.5,
+    1499.2,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row2.cause",
+   "box": [
+    1324.8,
+    1991.3,
+    1499.2,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row3.cause",
+   "box": [
+    1324.8,
+    2023.6,
+    1499.2,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row4.cause",
+   "box": [
+    1324.8,
+    2052.5,
+    1499.2,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row5.cause",
+   "box": [
+    1324.8,
+    2080.6,
+    1499.2,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row6.cause",
+   "box": [
+    1324.8,
+    2109.5,
+    1499.2,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row1.transferred_to",
+   "box": [
+    1499.2,
+    1955.5,
+    1900.7,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row2.transferred_to",
+   "box": [
+    1499.2,
+    1991.3,
+    1900.7,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row3.transferred_to",
+   "box": [
+    1499.2,
+    2023.6,
+    1900.7,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row4.transferred_to",
+   "box": [
+    1499.2,
+    2052.5,
+    1900.7,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row5.transferred_to",
+   "box": [
+    1499.2,
+    2080.6,
+    1900.7,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "VIII.row6.transferred_to",
+   "box": [
+    1499.2,
+    2109.5,
+    1900.7,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row1.date",
+   "box": [
+    1905.8,
+    1955.5,
+    1995.9,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "IX.row2.date",
+   "box": [
+    1905.8,
+    1991.3,
+    1995.9,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "IX.row3.date",
+   "box": [
+    1905.8,
+    2023.6,
+    1995.9,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "IX.row4.date",
+   "box": [
+    1905.8,
+    2052.5,
+    1995.9,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "IX.row5.date",
+   "box": [
+    1905.8,
+    2080.6,
+    1995.9,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "IX.row6.date",
+   "box": [
+    1905.8,
+    2109.5,
+    1995.9,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "date"
+  },
+  {
+   "id": "IX.row1.cause",
+   "box": [
+    1995.9,
+    1955.5,
+    2166.1,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row2.cause",
+   "box": [
+    1995.9,
+    1991.3,
+    2166.1,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row3.cause",
+   "box": [
+    1995.9,
+    2023.6,
+    2166.1,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row4.cause",
+   "box": [
+    1995.9,
+    2052.5,
+    2166.1,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row5.cause",
+   "box": [
+    1995.9,
+    2080.6,
+    2166.1,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row6.cause",
+   "box": [
+    1995.9,
+    2109.5,
+    2166.1,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row1.received_from",
+   "box": [
+    2166.1,
+    1955.5,
+    2564.2,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row2.received_from",
+   "box": [
+    2166.1,
+    1991.3,
+    2564.2,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row3.received_from",
+   "box": [
+    2166.1,
+    2023.6,
+    2564.2,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row4.received_from",
+   "box": [
+    2166.1,
+    2052.5,
+    2564.2,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row5.received_from",
+   "box": [
+    2166.1,
+    2080.6,
+    2564.2,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "IX.row6.received_from",
+   "box": [
+    2166.1,
+    2109.5,
+    2564.2,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row1.year",
+   "box": [
+    2564.2,
+    1955.5,
+    2656.0,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row2.year",
+   "box": [
+    2564.2,
+    1991.3,
+    2656.0,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row3.year",
+   "box": [
+    2564.2,
+    2023.6,
+    2656.0,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row4.year",
+   "box": [
+    2564.2,
+    2052.5,
+    2656.0,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row5.year",
+   "box": [
+    2564.2,
+    2080.6,
+    2656.0,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row6.year",
+   "box": [
+    2564.2,
+    2109.5,
+    2656.0,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row1.ability_to_use_materials",
+   "box": [
+    2656.0,
+    1955.5,
+    2744.5,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row2.ability_to_use_materials",
+   "box": [
+    2656.0,
+    1991.3,
+    2744.5,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row3.ability_to_use_materials",
+   "box": [
+    2656.0,
+    2023.6,
+    2744.5,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row4.ability_to_use_materials",
+   "box": [
+    2656.0,
+    2052.5,
+    2744.5,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row5.ability_to_use_materials",
+   "box": [
+    2656.0,
+    2080.6,
+    2744.5,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row6.ability_to_use_materials",
+   "box": [
+    2656.0,
+    2109.5,
+    2744.5,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row1.reading_interest",
+   "box": [
+    2744.5,
+    1955.5,
+    2830.4,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row2.reading_interest",
+   "box": [
+    2744.5,
+    1991.3,
+    2830.4,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row3.reading_interest",
+   "box": [
+    2744.5,
+    2023.6,
+    2830.4,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row4.reading_interest",
+   "box": [
+    2744.5,
+    2052.5,
+    2830.4,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row5.reading_interest",
+   "box": [
+    2744.5,
+    2080.6,
+    2830.4,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row6.reading_interest",
+   "box": [
+    2744.5,
+    2109.5,
+    2830.4,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "text"
+  },
+  {
+   "id": "X.row1.books_read",
+   "box": [
+    2830.4,
+    1955.5,
+    2930.0,
+    1991.2
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "X.row2.books_read",
+   "box": [
+    2830.4,
+    1991.3,
+    2930.0,
+    2023.6
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "X.row3.books_read",
+   "box": [
+    2830.4,
+    2023.6,
+    2930.0,
+    2052.5
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "X.row4.books_read",
+   "box": [
+    2830.4,
+    2052.5,
+    2930.0,
+    2080.6
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "X.row5.books_read",
+   "box": [
+    2830.4,
+    2080.6,
+    2930.0,
+    2109.5
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  },
+  {
+   "id": "X.row6.books_read",
+   "box": [
+    2830.4,
+    2109.5,
+    2930.0,
+    2141.8
+   ],
+   "content": "handwritten",
+   "data_type": "decimal"
+  }
+ ],
+ "validation": {
+  "min_inlier_ratio": null,
+  "min_spatial_coverage": null,
+  "max_anchor_reprojection_px": null,
+  "min_anchor_count": null,
+  "calibrated_on": "synthetic pages only (see FORM137A_1994_VALIDATION_REPORT.md)"
+ },
+ "provenance": {
+  "basis": "Generated, cleaned layout supplied under the school's authorization to digitize its records.",
+  "geometry_origin": "Traced from two straightened photographs of filled forms (Gulod NHS); positions averaged. Accepted by the project owner on 2026-12-03 as the reconstruction basis.",
+  "is_original_blank_scan": false,
+  "original_blank_available": false,
+  "calibration_against_class_b_photos": "none performed for this reconstruction; validation used synthetic pages only",
+  "generator": "make_form137.py (TeX Gyre Schola / Heros typefaces stand in for the original printing's typefaces)",
+  "label": "RECONSTRUCTED — BASED ON AUTHORIZED SCHOOL MATERIAL — NOT AN AUTHENTICATED ORIGINAL BLANK",
+  "region_count": 969,
+  "non_text_regions": [
+   "photo"
+  ],
+  "source_regions_file": "backend/CV/Form137 Template/Form137-A_1994-95_Reconstructed_regions.json"
+ }
+}

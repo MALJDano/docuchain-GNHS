@@ -5,21 +5,68 @@ where the ruled frame runs x 300..3300 and the Section II table top is y ~705.
 Positions are the average of both photos. They are converted to mm on an A3 landscape
 page keeping the original proportions (no stretching).
 
-Outputs: Form137-A_Blank_A3.pdf, Form137-A_regions.json
+RECONSTRUCTION STATUS (1994-95 template, 2026-12):
+This script produces a RECONSTRUCTED working layout. It is based on authorized
+school material, and its geometry was traced from two photographs of filled forms.
+It is NOT a scan of an original blank form and must never be presented as one.
+Every output carries the label in RECONSTRUCTION_LABEL below.
+
+Fonts: the TeX Gyre fonts are read from ./fonts next to this script (vendored,
+GUST Font License), or from the folder named by $DOCUCHAIN_FORM137_FONT_DIR.
+Nothing depends on the working directory or on any absolute path.
+
+Usage:  python make_form137.py [--out-dir DIR]
+Outputs (in --out-dir, default: this script's folder):
+    Form137-A_1994-95_Reconstructed_A3.pdf
+    Form137-A_1994-95_Reconstructed_regions.json
+The earlier outputs Form137-A_Blank_A3.pdf / Form137-A_regions.json are left
+untouched; their 969 regions are reproduced unchanged.
 """
+import argparse
 import json
+import os
+import sys
+from pathlib import Path
 from reportlab.pdfgen import canvas
 from reportlab.lib.units import mm
 from reportlab.lib.colors import black, Color
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
-F = "/home/claude/fonts/"
-pdfmetrics.registerFont(TTFont("Schola", F + "texgyreschola-regular.ttf"))
-pdfmetrics.registerFont(TTFont("Schola-Bold", F + "texgyreschola-bold.ttf"))
-pdfmetrics.registerFont(TTFont("Schola-BoldItalic", F + "texgyreschola-bolditalic.ttf"))
-pdfmetrics.registerFont(TTFont("HerosCn-Bold", F + "texgyreheroscn-bold.ttf"))
-pdfmetrics.registerFont(TTFont("Heros-Bold", F + "texgyreheros-bold.ttf"))
+HERE = Path(__file__).resolve().parent
+RECONSTRUCTION_LABEL = "RECONSTRUCTED \u2014 BASED ON AUTHORIZED SCHOOL MATERIAL \u2014 NOT AN AUTHENTICATED ORIGINAL BLANK"
+PDF_NAME = "Form137-A_1994-95_Reconstructed_A3.pdf"
+REGIONS_NAME = "Form137-A_1994-95_Reconstructed_regions.json"
+FONT_FILES = {
+    "Schola": "texgyreschola-regular.ttf",
+    "Schola-Bold": "texgyreschola-bold.ttf",
+    "Schola-BoldItalic": "texgyreschola-bolditalic.ttf",
+    "HerosCn-Bold": "texgyreheroscn-bold.ttf",
+    "Heros-Bold": "texgyreheros-bold.ttf",
+}
+
+
+def font_dir():
+    """Project-relative font folder; $DOCUCHAIN_FORM137_FONT_DIR overrides it."""
+    env = os.environ.get("DOCUCHAIN_FORM137_FONT_DIR")
+    return Path(env).expanduser().resolve() if env else HERE / "fonts"
+
+
+def register_fonts(folder):
+    missing = [f for f in FONT_FILES.values() if not (folder / f).is_file()]
+    if missing:
+        sys.exit(f"make_form137: missing font file(s) in {folder}: {', '.join(missing)}. "
+                 "See fonts/README.md (or set DOCUCHAIN_FORM137_FONT_DIR).")
+    for name, fname in FONT_FILES.items():
+        pdfmetrics.registerFont(TTFont(name, str(folder / fname)))
+
+
+_ap = argparse.ArgumentParser(description="Generate the reconstructed DECS Form 137-A blank (A3) and its regions JSON.")
+_ap.add_argument("--out-dir", default=str(HERE), help="output folder (default: this script's folder)")
+ARGS = _ap.parse_args()
+OUT_DIR = Path(ARGS.out_dir).resolve()
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+register_fonts(font_dir())
 
 PAGE_W, PAGE_H = 420.0, 297.0
 S = 0.108                       # mm per trace px
@@ -28,8 +75,12 @@ LEFT = (PAGE_W - 3000 * S) / 2  # centre the 3000 px wide frame
 TOP = 16.0
 GRID, RULE, ULINE = 0.6, 0.55, 0.45  # line widths in pt
 
-c = canvas.Canvas("Form137-A_Blank_A3.pdf", pagesize=(PAGE_W * mm, PAGE_H * mm))
-c.setTitle("DECS Form 137-A (Revised March, 1960) - Secondary School Permanent Cumulative Record - blank A3")
+c = canvas.Canvas(str(OUT_DIR / PDF_NAME), pagesize=(PAGE_W * mm, PAGE_H * mm), invariant=1)
+c.setTitle("DECS Form 137-A (Revised March, 1960) - RECONSTRUCTED working layout for 1994-95 records - A3")
+c.setSubject(RECONSTRUCTION_LABEL)
+c.setKeywords("reconstructed; not an original blank; DocuChain; Form 137-A; 1994-95")
+c.setAuthor("DocuChain reconstruction (not an official DECS printing)")
+c.setCreator("make_form137.py")
 regions = {}
 
 
@@ -465,11 +516,36 @@ for x, items, ind in lg:
         else:
             T(s, x + ind, y, cap, sc=sc)
 
+# ======================= RECONSTRUCTION LABEL =======================
+# Printed in the top and bottom margins, outside the ruled frame and every field region.
+def stamp_label(y_mm, size_pt=7.5):
+    c.saveState()
+    c.setFillColor(Color(.25, .25, .25))
+    c.setFont("Heros-Bold", size_pt)
+    c.drawCentredString(PAGE_W / 2 * mm, (PAGE_H - y_mm) * mm, RECONSTRUCTION_LABEL)
+    c.restoreState()
+
+
+stamp_label(8.0)
+stamp_label(293.0)
+
 c.showPage()
 c.save()
 
 meta = {
     "form": "DECS Form 137-A (Revised March, 1960) - Secondary School Permanent Cumulative Record",
+    "label": RECONSTRUCTION_LABEL,
+    "template_status": "reconstructed_for_evaluation",
+    "intended_records": "1994-95 school-year records (assumed: the Revised March 1960 printing was still in use)",
+    "provenance": {
+        "basis": "Generated, cleaned layout supplied under the school's authorization to digitize its records.",
+        "geometry_origin": "Traced from two straightened photographs of filled forms (Gulod NHS); positions averaged. "
+                           "Accepted by the project owner on 2026-12-03 as the reconstruction basis.",
+        "is_original_blank_scan": False,
+        "original_blank_available": False,
+        "calibration_against_class_b_photos": "none performed for this reconstruction; validation used synthetic pages only",
+        "generator": "make_form137.py (TeX Gyre Schola / Heros typefaces stand in for the original printing's typefaces)",
+    },
     "page": {"size": "A3 landscape", "width_mm": PAGE_W, "height_mm": PAGE_H},
     "printed_area_mm": {"x": round(X(300), 2), "y": round(Y(310), 2), "w": round(3000 * S, 2), "h": round(2515 * S, 2)},
     "coordinates": "x_mm/y_mm/w_mm/h_mm from the page's top-left corner; x/y/w/h are the same box as fractions of "
@@ -483,6 +559,6 @@ meta = {
     },
     "regions": regions,
 }
-with open("Form137-A_regions.json", "w") as f:
-    json.dump(meta, f, indent=1)
-print(len(regions), "regions")
+with open(OUT_DIR / REGIONS_NAME, "w", encoding="utf-8") as f:
+    json.dump(meta, f, indent=1, ensure_ascii=False)
+print(len(regions), "regions ->", OUT_DIR / PDF_NAME, "and", OUT_DIR / REGIONS_NAME)
