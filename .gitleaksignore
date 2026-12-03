@@ -1,0 +1,20 @@
+# Reviewed Gitleaks false positives in HISTORY (docs/CREDENTIAL_HISTORY_CLEANUP_PLAN.md).
+# Each entry is one exact finding: <commit>:<file>:<rule>:<line>. Nothing here relaxes a rule:
+# any new finding, or the same text in another commit or file, is still reported.
+# Add an entry only after a human review that the match is not a real credential.
+
+# backend/startup_checks.py: code, not a secret: a local variable name matched the secret-assignment rule (renamed in a later commit)
+ed344779b4b39242333c3d51a5e9cdc485b31e60:backend/startup_checks.py:docuchain-secret-assignment:40
+ed344779b4b39242333c3d51a5e9cdc485b31e60:backend/startup_checks.py:docuchain-secret-assignment:41
+ed344779b4b39242333c3d51a5e9cdc485b31e60:backend/startup_checks.py:docuchain-secret-assignment:54
+
+# backend/test_landing.py: synthetic test-only JWT value used by the landing tests; reviewed 2026-12-03, not a real secret
+d6dd7d676de1ddc2bf33ba45f9af440e133707a1:backend/test_landing.py:docuchain-secret-assignment:15
+
+# backend/test_staging_readiness.py: synthetic test values / placeholder URI (rewritten in a later commit)
+ed344779b4b39242333c3d51a5e9cdc485b31e60:backend/test_staging_readiness.py:uri-with-credentials:36
+ed344779b4b39242333c3d51a5e9cdc485b31e60:backend/test_staging_readiness.py:docuchain-secret-assignment:51
+ed344779b4b39242333c3d51a5e9cdc485b31e60:backend/test_staging_readiness.py:docuchain-secret-assignment:53
+ed344779b4b39242333c3d51a5e9cdc485b31e60:backend/test_staging_readiness.py:docuchain-secret-assignment:66
+ed344779b4b39242333c3d51a5e9cdc485b31e60:backend/test_staging_readiness.py:docuchain-secret-assignment:68
+ed344779b4b39242333c3d51a5e9cdc485b31e60:backend/test_staging_readiness.py:docuchain-secret-assignment:69

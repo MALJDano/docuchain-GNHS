@@ -2,9 +2,12 @@
 # Server-side on purpose: the student photographs arrived through GitHub web
 # uploads, which bypass any local hook.
 #
-# Until the approved history rewrite runs, the OLD history still contains a
-# leaked env file and student data, so Gitleaks scans the current tree and the
-# commits of the push/PR only - never the whole history.
+# Gitleaks scans the current tree and the commits of the push/PR. The leaked
+# env file was removed from history (docs/CREDENTIAL_HISTORY_CLEANUP_PLAN.md);
+# reviewed historical false positives are listed one by one in .gitleaksignore.
+# After a force-pushed rewrite, when the previous tip no longer exists, the
+# whole history of the pushed commit is scanned instead. Student images still
+# awaiting the image rewrite are binary, and Gitleaks skips them.
 name: privacy-checks
 
 on:
@@ -54,7 +57,15 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             range="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
           elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            range="${{ github.event.before }}..${{ github.sha }}"
+            if git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+              range="${{ github.event.before }}..${{ github.sha }}"
+            else
+              # The previous tip is not in this repository any more (an approved
+              # history rewrite was force-pushed). Scan the ENTIRE history of the
+              # pushed commit instead: stricter than a range, never weaker.
+              echo "Previous tip not found; scanning the full history of ${{ github.sha }}."
+              range="${{ github.sha }}"
+            fi
           else
             range="${{ github.sha }}~1..${{ github.sha }}"
           fi
