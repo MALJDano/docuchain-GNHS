@@ -188,15 +188,37 @@ def validate_school_year(raw: str) -> dict:
     text = raw.strip()
     m = re.search(r"(\d{4})\s*[-–—/]\s*(\d{2,4})", text)
     repaired_confusion = False
+    token_span = False  # year span rebuilt from separated/duplicated tokens
     if not m:
-        # PreP-OCR optical character confusion repair for year digits ('O'->'0', 'S'->'5', 'B'->'8', etc.)
-        repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in text)
-        m = re.search(r"(\d{4})\s*[-–—/]\s*(\d{2,4})", repaired)
-        if not m:
-            return _result(None, INVALID, "no YYYY-YYYY or YYYY-YY pattern", raw)
-        repaired_confusion = True
-
-    start, end = m.group(1), m.group(2)
+        # Handle space-separated / duplicated year tokens ('1990 19911991', '19901991 1991', '1989 90')
+        tokens = re.findall(r"(?:19|20)\d{2}|\d{2}", text)
+        dedup = []
+        for tok in tokens:
+            if not dedup or dedup[-1] != tok:
+                dedup.append(tok)
+        if len(dedup) >= 2 and len(dedup[0]) == 4 and len(dedup[1]) in (2, 4):
+            start, end = dedup[0], dedup[1]
+            token_span = True
+        else:
+            # PreP-OCR optical character confusion repair for year digits ('O'->'0', 'S'->'5', 'B'->'8', etc.)
+            repaired = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in text)
+            m = re.search(r"(\d{4})\s*[-–—/]\s*(\d{2,4})", repaired)
+            if not m:
+                tokens_rep = re.findall(r"(?:19|20)\d{2}|\d{2}", repaired)
+                dedup_rep = []
+                for tok in tokens_rep:
+                    if not dedup_rep or dedup_rep[-1] != tok:
+                        dedup_rep.append(tok)
+                if len(dedup_rep) >= 2 and len(dedup_rep[0]) == 4 and len(dedup_rep[1]) in (2, 4):
+                    start, end = dedup_rep[0], dedup_rep[1]
+                    repaired_confusion = True
+                else:
+                    return _result(None, INVALID, "no YYYY-YYYY or YYYY-YY pattern", raw)
+            else:
+                start, end = m.group(1), m.group(2)
+                repaired_confusion = True
+    else:
+        start, end = m.group(1), m.group(2)
     start_i = int(start)
 
     if not (1900 <= start_i <= 2100):
@@ -216,6 +238,9 @@ def validate_school_year(raw: str) -> dict:
 
     if repaired_confusion:
         return _suggest(normalized, "letter-digit confusion repair (PreP-OCR map)", raw)
+    if token_span:
+        # Rebuilt from separate or repeated year tokens: a reading, not a format fix.
+        return _suggest(normalized, f"year span rebuilt from separated/duplicated tokens in {text!r}", raw)
     if normalized == text:
         return _result(normalized, VALID, None, raw)
     # Digits outside the matched span (e.g. '12015-2016') mean the match may
@@ -257,6 +282,23 @@ def validate_grade(raw: str, lo: float = 50.0, hi: float = 100.0) -> dict:
         kept = kept[: first + 1] + kept[first + 1:].replace(".", "")
         dots_collapsed = True
 
+    # Collapse 6-digit duplicated echo 'AABBBB' (e.g. '845757' -> '8457') before range/decimal checks
+    if "." not in kept and len(kept) == 6 and kept[2:4] == kept[4:6]:
+        try:
+            if 50 <= int(kept[:2]) <= 99:
+                kept = kept[:4]
+        except ValueError:
+            pass
+
+    # 1994-95 SF10 averages often include '%' read as '70' (e.g. '82.29%' -> '82.2970')
+    if re.fullmatch(r"\d{2,3}\.\d{1,2}70", kept):
+        prefix = kept[:-2]
+        try:
+            if lo <= float(prefix) <= hi:
+                return _suggest(prefix, f"stripped trailing '70' (likely '%' symbol) from {kept!r}", raw)
+        except ValueError:
+            pass
+
     try:
         value = float(kept)
     except ValueError:
@@ -279,6 +321,24 @@ def validate_grade(raw: str, lo: float = 50.0, hi: float = 100.0) -> dict:
             if lo <= tail_val <= hi:
                 return _suggest(tail, f"removed year-like prefix from {kept!r} "
                                       f"(4-digit value impossible for a grade)", raw)
+        except ValueError:
+            pass
+
+    # Trailing-'70' ('%' misread) repair for 4-digit integer grades like '8070' -> '80'
+    if "." not in kept and len(kept) == 4 and kept.endswith("70"):
+        head = kept[:2]
+        try:
+            if lo <= float(head) <= hi:
+                return _suggest(head, f"stripped trailing '70' (likely '%' symbol) from {kept!r}", raw)
+        except ValueError:
+            pass
+
+    # Missing decimal point in 4-digit non-year grade (e.g. '7657' -> '76.57', '8457' -> '84.57')
+    if "." not in kept and len(kept) == 4 and kept[:2] not in ("19", "20"):
+        cand = f"{kept[:2]}.{kept[2:]}"
+        try:
+            if lo <= float(cand) <= hi:
+                return _suggest(cand, f"inserted missing decimal point in 4-digit grade {kept!r}", raw)
         except ValueError:
             pass
 
@@ -523,10 +583,11 @@ def validate_school(raw: str, require_keyword: bool = True) -> dict:
 # ---------------------------------------------------------------------------
 
 def validate_sex(raw: str) -> dict:
-    """Accepts FEMALE / MALE or F / M."""
+    """Accepts FEMALE / MALE or F / M (tolerating optional 'Sex:' label prefix)."""
     if not raw or not raw.strip():
         return _result(None, EMPTY, "no OCR output", raw)
-    text = re.sub(r"[^\w]", "", raw).upper()
+    stripped = re.sub(r"^\s*sex[\s:.\-]+", "", raw.strip(), flags=re.IGNORECASE)
+    text = re.sub(r"[^\w]", "", stripped).upper()
     # Case and the F/M abbreviation are formatting: the meaning is unchanged.
     if text in ("FEMALE", "F"):
         status = VALID if raw.strip() == "FEMALE" else NORMALIZED

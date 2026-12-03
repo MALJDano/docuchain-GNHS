@@ -11,6 +11,7 @@ Exports:
     F1-Score, ROC-AUC, Confusion Matrix, and 14-Feature Importance rankings)
 """
 
+import csv
 import json
 import os
 import pickle
@@ -152,6 +153,74 @@ def extract_candidate_features(candidate: dict, all_candidates: List[dict] = Non
     )
 
 
+def _load_sf10_train_arbitrator_scenarios() -> List[dict]:
+    """
+    Builds additional 1994 SF10 candidate pool scenarios READ-ONLY from
+    `backend/CV/datasets/sf10_train/` (`labels_part1.json`, `labels_part2.json`,
+    and `labels.csv` `baseline_pred` column). Never touches `sf10_holdout`.
+    """
+    sf10_dir = CV_DIR / "datasets" / "sf10_train"
+    part1_path = sf10_dir / "labels_part1.json"
+    part2_path = sf10_dir / "labels_part2.json"
+    csv_path = sf10_dir / "labels.csv"
+    if not (part1_path.is_file() and part2_path.is_file() and csv_path.is_file()):
+        return []
+
+    try:
+        verified = {}
+        for p in (part1_path, part2_path):
+            with open(p, "r", encoding="utf-8") as jf:
+                verified.update(json.load(jf))
+        with open(csv_path, "r", encoding="utf-8", newline="") as cf:
+            rows = list(csv.DictReader(cf))
+    except Exception:
+        return []
+
+    dynamic_scenarios: List[dict] = []
+    for row in rows:
+        fn = row.get("crop_filename", "")
+        gt = str(verified.get(fn) or row.get("label") or "").strip()
+        bp = str(row.get("baseline_pred") or "").strip()
+        field_name = row.get("field_name", "")
+        if not gt or gt.startswith("__") or not bp or bp.lower() == gt.lower():
+            continue
+
+        # Model realistic 1994 SF10 arbitration: PreP-OCR / Blue-Channel recovery vs. TrOCR baseline noise
+        winner_method = "blue_channel_contrast" if field_name in ("school", "place_of_birth", "division", "school_year") else "prep_ocr_median"
+        loser_status = "invalid" if field_name in ("general_average", "sex", "school_year") else "suspicious"
+        dynamic_scenarios.append(
+            {
+                "winner": {
+                    "value": gt,
+                    "raw": gt,
+                    "validation_status": "exact",
+                    "confidence": 90.0,
+                    "method": winner_method,
+                    "model": None,
+                },
+                "losers": [
+                    {
+                        "value": "" if loser_status == "invalid" else bp,
+                        "raw": bp,
+                        "validation_status": loser_status,
+                        "confidence": None,
+                        "method": "trocr",
+                        "model": "microsoft/trocr-base-handwritten",
+                    },
+                    {
+                        "value": "",
+                        "raw": "___ ---",
+                        "validation_status": "empty",
+                        "confidence": 16.0,
+                        "method": "tesseract_fallback",
+                        "model": None,
+                    },
+                ],
+            }
+        )
+    return dynamic_scenarios
+
+
 def _generate_arbitrator_training_corpus(n_pools: int = 220, seed: int = 42) -> tuple:
     """
     Synthesizes realistic multi-engine candidate pools modeled directly on real Form 137
@@ -280,7 +349,127 @@ def _generate_arbitrator_training_corpus(n_pools: int = 220, seed: int = 42) -> 
                 },
             ],
         },
+        # Scenario E: 1994 SF10 general_average TrOCR '%'->'70'/'10' decimal artifact vs prep_ocr recovery
+        {
+            "winner": {
+                "value": "82.29",
+                "raw": "82.29",
+                "validation_status": "exact",
+                "confidence": 92.5,
+                "method": "prep_ocr_median",
+                "model": None,
+            },
+            "losers": [
+                {
+                    "value": "",
+                    "raw": "82.2970",
+                    "validation_status": "invalid",
+                    "confidence": None,
+                    "method": "trocr",
+                    "model": "microsoft/trocr-base-handwritten",
+                },
+                {
+                    "value": "",
+                    "raw": "83.5710",
+                    "validation_status": "invalid",
+                    "confidence": 36.0,
+                    "method": "easyocr",
+                    "model": None,
+                },
+            ],
+        },
+        # Scenario F: 1994 SF10 ruled-line / underline border noise vs blue_channel_contrast recovery
+        {
+            "winner": {
+                "value": "Gulod BHS",
+                "raw": "Gulod BHS",
+                "validation_status": "exact",
+                "confidence": 89.0,
+                "method": "blue_channel_contrast",
+                "model": None,
+            },
+            "losers": [
+                {
+                    "value": "United States",
+                    "raw": "___ United States ---",
+                    "validation_status": "suspicious",
+                    "confidence": 46.0,
+                    "method": "trocr",
+                    "model": "microsoft/trocr-base-handwritten",
+                },
+                {
+                    "value": "",
+                    "raw": "___ --- 0 1",
+                    "validation_status": "empty",
+                    "confidence": 14.0,
+                    "method": "tesseract",
+                    "model": None,
+                },
+            ],
+        },
+        # Scenario G: 1994 SF10 school_year space/hyphen normalization via blue_channel_contrast
+        {
+            "winner": {
+                "value": "1990-1991",
+                "raw": "1990 1991",
+                "validation_status": "corrected",
+                "confidence": 88.5,
+                "method": "blue_channel_contrast",
+                "model": None,
+            },
+            "losers": [
+                {
+                    "value": "1960-1960",
+                    "raw": "1960-1960",
+                    "validation_status": "suspicious",
+                    "confidence": None,
+                    "method": "trocr",
+                    "model": "microsoft/trocr-base-handwritten",
+                },
+                {
+                    "value": "",
+                    "raw": "--- 000",
+                    "validation_status": "invalid",
+                    "confidence": 26.0,
+                    "method": "easyocr",
+                    "model": None,
+                },
+            ],
+        },
+        # Scenario H: 1994 SF10 division/sex recovered by prep_ocr_median vs TrOCR hallucination
+        {
+            "winner": {
+                "value": "Laguna",
+                "raw": "Laguna",
+                "validation_status": "exact",
+                "confidence": 91.0,
+                "method": "prep_ocr_median",
+                "model": None,
+            },
+            "losers": [
+                {
+                    "value": "",
+                    "raw": "Alabama",
+                    "validation_status": "invalid",
+                    "confidence": None,
+                    "method": "trocr",
+                    "model": "microsoft/trocr-base-handwritten",
+                },
+                {
+                    "value": "daisuna",
+                    "raw": "___ daisuna",
+                    "validation_status": "suspicious",
+                    "confidence": 39.0,
+                    "method": "tesseract_fallback",
+                    "model": None,
+                },
+            ],
+        },
     ]
+
+    sf10_scenarios = _load_sf10_train_arbitrator_scenarios()
+    if sf10_scenarios:
+        scenarios.extend(rng.sample(sf10_scenarios, k=min(16, len(sf10_scenarios))))
 
     for i in range(n_pools):
         base = rng.choice(scenarios)

@@ -189,6 +189,66 @@ def _load_real_template_images() -> Dict[str, np.ndarray]:
     return real_imgs
 
 
+def _load_real_sf10_pages() -> dict:
+    """
+    Loads real aligned `1994` (sf10) pages and their document-level split/variant
+    from `backend/CV/datasets/sf10_alignment_manifest.json` when available.
+    """
+    manifest_path = CV_DIR / "datasets" / "sf10_alignment_manifest.json"
+    pages_dir = CV_DIR / "datasets" / "sf10_aligned_pages"
+    if not manifest_path.is_file() or not pages_dir.is_dir():
+        return {}
+
+    try:
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+    except Exception:
+        return {}
+
+    v1_regions = load_template_regions("1994")
+    v2_path = CV_DIR / "regions_1994_v2.json"
+    if v2_path.is_file():
+        with open(v2_path, "r", encoding="utf-8") as f:
+            v2_raw = json.load(f)
+        v2_regions = {k: v for k, v in v2_raw.items() if not k.startswith("_")}
+    else:
+        v2_regions = v1_regions
+
+    doc_variants = manifest.get("doc_variants", {})
+    train_names = list(manifest.get("train_docs", [])) + list(manifest.get("pool_docs", []))
+    holdout_names = list(manifest.get("holdout_docs", []))
+
+    return {
+        "pages_dir": pages_dir,
+        "v1_regions": v1_regions,
+        "v2_regions": v2_regions,
+        "doc_variants": doc_variants,
+        "train_names": train_names,
+        "holdout_names": holdout_names,
+    }
+
+
+def _append_sample_target(
+    img: np.ndarray,
+    boxes: dict,
+    yr_idx: int,
+    X_list: list,
+    y_era_list: list,
+    y_boxes_list: list,
+):
+    feat = extract_page_visual_features(img)
+    box_target = np.zeros(len(DETECTION_CLASSES) * 5, dtype=np.float32)
+    for cls_idx, cls_name in enumerate(DETECTION_CLASSES):
+        if cls_name in boxes:
+            b = boxes[cls_name]
+            offset = cls_idx * 5
+            box_target[offset : offset + 4] = b
+            box_target[offset + 4] = 1.0
+    X_list.append(feat)
+    y_era_list.append(yr_idx)
+    y_boxes_list.append(box_target)
+
+
 def train_detector_model(
     samples_per_template: int = 35,
     epochs: int = 25,
@@ -209,6 +269,7 @@ def train_detector_model(
 
     rng = random.Random(seed)
     real_imgs = _load_real_template_images()
+    sf10_real = _load_real_sf10_pages() if samples_per_template >= 20 else {}
 
     X_train, y_era_train, y_boxes_train = [], [], []
     X_val, y_era_val, y_boxes_val = [], [], []
@@ -219,6 +280,43 @@ def train_detector_model(
     for yr_idx, year in enumerate(template_years):
         regions = load_template_regions(year)
         n_val = max(4, int(round(samples_per_template * 0.22)))
+
+        if year == "1994" and sf10_real and sf10_real.get("train_names") and sf10_real.get("holdout_names"):
+            pages_dir = sf10_real["pages_dir"]
+            doc_variants = sf10_real["doc_variants"]
+            for split_names, is_val_split in (
+                (sf10_real["holdout_names"], True),
+                (sf10_real["train_names"], False),
+            ):
+                for doc_name in split_names:
+                    page_file = pages_dir / f"{Path(doc_name).stem}.jpg"
+                    page_img = cv2.imread(str(page_file))
+                    if page_img is None:
+                        continue
+                    var_regs = (
+                        sf10_real["v2_regions"]
+                        if doc_variants.get(doc_name) == "1994_v2"
+                        else sf10_real["v1_regions"]
+                    )
+                    raw_boxes = {k: v["coordinates"] for k, v in var_regs.items() if "coordinates" in v}
+                    if is_val_split:
+                        _append_sample_target(page_img, raw_boxes, yr_idx, X_val, y_era_val, y_boxes_val)
+                    else:
+                        _append_sample_target(page_img, raw_boxes, yr_idx, X_train, y_era_train, y_boxes_train)
+                        aug_img, aug_boxes, _ = apply_page_augmentations(
+                            page_img, var_regs, rng=rng, include_perspective=True, include_aging=True
+                        )
+                        _append_sample_target(aug_img, aug_boxes, yr_idx, X_train, y_era_train, y_boxes_train)
+            if progress_callback:
+                progress_callback(
+                    stage="detector_features",
+                    progress=int(30 * (yr_idx + 1) / len(template_years)),
+                    message=(
+                        f"Extracted layout & ROI features for real 1994 sf10 pages "
+                        f"({len(sf10_real['train_names'])} train/pool + {len(sf10_real['holdout_names'])} holdout)"
+                    ),
+                )
+            continue
 
         for i in range(samples_per_template):
             is_val = i < n_val
@@ -236,25 +334,10 @@ def train_detector_model(
                 include_aging=True,
             )
 
-            feat = extract_page_visual_features(aug_img)
-
-            # Build flat target vector of length 12 * 5 (4 coords + 1 presence flag per class)
-            box_target = np.zeros(len(DETECTION_CLASSES) * 5, dtype=np.float32)
-            for cls_idx, cls_name in enumerate(DETECTION_CLASSES):
-                if cls_name in transformed_boxes:
-                    b = transformed_boxes[cls_name]
-                    offset = cls_idx * 5
-                    box_target[offset : offset + 4] = b
-                    box_target[offset + 4] = 1.0
-
             if is_val:
-                X_val.append(feat)
-                y_era_val.append(yr_idx)
-                y_boxes_val.append(box_target)
+                _append_sample_target(aug_img, transformed_boxes, yr_idx, X_val, y_era_val, y_boxes_val)
             else:
-                X_train.append(feat)
-                y_era_train.append(yr_idx)
-                y_boxes_train.append(box_target)
+                _append_sample_target(aug_img, transformed_boxes, yr_idx, X_train, y_era_train, y_boxes_train)
 
         if progress_callback:
             progress_callback(
