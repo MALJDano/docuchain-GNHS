@@ -37,12 +37,12 @@ def secret_problems(env=None):
         return []
 
     problems = []
-    jwt_secret = env.get("JWT_SECRET_KEY", "")
-    if not jwt_secret:
+    signing_key = env.get("JWT_SECRET_KEY", "")
+    if not signing_key:
         problems.append("JWT_SECRET_KEY is not set")
-    elif jwt_secret == DEV_DEFAULT_JWT_SECRET:
+    elif signing_key == DEV_DEFAULT_JWT_SECRET:
         problems.append("JWT_SECRET_KEY is the development default")
-    elif len(jwt_secret) < MIN_SECRET_LENGTH:
+    elif len(signing_key) < MIN_SECRET_LENGTH:
         problems.append(f"JWT_SECRET_KEY is shorter than {MIN_SECRET_LENGTH} characters")
 
     if kind == "staging":
@@ -51,7 +51,7 @@ def secret_problems(env=None):
             problems.append("DOCUCHAIN_RECEIPT_KEY is not set")
         elif len(receipt_key) < MIN_SECRET_LENGTH:
             problems.append(f"DOCUCHAIN_RECEIPT_KEY is shorter than {MIN_SECRET_LENGTH} characters")
-        elif receipt_key == jwt_secret:
+        elif receipt_key == signing_key:
             problems.append("DOCUCHAIN_RECEIPT_KEY must differ from JWT_SECRET_KEY")
         if env.get("JWT_COOKIE_CSRF_PROTECT", "true").strip().lower() != "true":
             problems.append("JWT_COOKIE_CSRF_PROTECT must stay true")

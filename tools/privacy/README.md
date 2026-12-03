@@ -45,6 +45,7 @@ Some files are never opened, by the scripts or by Git on their behalf: `*.heic`/
 
 - `pending_removal.txt`: paths awaiting the history rewrite. **Empty it after the rewrite.**
 - `allowed_12digit.sha256`: SHA-256 hashes (not values) of 12-digit numbers reviewed as unrelated to any real record. Add an entry only after checking that the number is not an LRN.
+- `credential_values.py`, `make_replacements.py`, `verify_credentials_removed.py`: the credential history cleanup (`docs/CREDENTIAL_HISTORY_CLEANUP_PLAN.md`). They read the leaked `backend/env.txt` values from an **original** (pre-rewrite) history in memory and print only labels, lengths and counts. `make_replacements.py` writes the `git filter-repo --replace-text` rules; run it only with an output path on encrypted storage outside every repository. `verify_credentials_removed.py <original> <rewritten>` exits 0 only when no value, no commit message hit and no `env.txt` path remains.
 
 ## Writing tests and fixtures
 

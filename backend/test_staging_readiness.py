@@ -33,7 +33,7 @@ from app import app  # noqa: E402
 
 GOOD_JWT = "j" * 48
 GOOD_RECEIPT = "r" * 48
-REMOTE = "mongodb+srv://synthetic:synthetic@cluster0.example.mongodb.net/"
+REMOTE = "mongodb+srv://<user>:<password>@cluster0.example.mongodb.net/"
 
 
 class TestHostedSecrets(unittest.TestCase):
@@ -48,9 +48,9 @@ class TestHostedSecrets(unittest.TestCase):
         for env in ({"RENDER": "true"}, {"DOCUCHAIN_ENV": "production"}):
             self.assertIn("JWT_SECRET_KEY is not set", self.problems(**env))
             self.assertIn("JWT_SECRET_KEY is the development default",
-                          self.problems(**env, JWT_SECRET_KEY=startup_checks.DEV_DEFAULT_JWT_SECRET))
+                          self.problems(**env, **{"JWT_SECRET_KEY": startup_checks.DEV_DEFAULT_JWT_SECRET}))
             self.assertTrue(any("shorter" in p for p in self.problems(**env, JWT_SECRET_KEY="short")))
-            self.assertEqual(self.problems(**env, JWT_SECRET_KEY=GOOD_JWT), [])
+            self.assertEqual(self.problems(**env, **{"JWT_SECRET_KEY": GOOD_JWT}), [])
 
     def test_default_secret_constant_matches_config_and_receipt(self):
         import config
@@ -63,10 +63,10 @@ class TestHostedSecrets(unittest.TestCase):
         self.assertIn("DOCUCHAIN_RECEIPT_KEY is not set", self.problems(**base))
         self.assertTrue(any("shorter" in p for p in self.problems(**base, DOCUCHAIN_RECEIPT_KEY="x")))
         self.assertIn("DOCUCHAIN_RECEIPT_KEY must differ from JWT_SECRET_KEY",
-                      self.problems(**base, DOCUCHAIN_RECEIPT_KEY=GOOD_JWT))
+                      self.problems(**base, **{"DOCUCHAIN_RECEIPT_KEY": GOOD_JWT}))
         self.assertIn("JWT_COOKIE_CSRF_PROTECT must stay true",
-                      self.problems(**base, DOCUCHAIN_RECEIPT_KEY=GOOD_RECEIPT, JWT_COOKIE_CSRF_PROTECT="false"))
-        self.assertEqual(self.problems(**base, DOCUCHAIN_RECEIPT_KEY=GOOD_RECEIPT), [])
+                      self.problems(**base, **{"DOCUCHAIN_RECEIPT_KEY": GOOD_RECEIPT}, JWT_COOKIE_CSRF_PROTECT="false"))
+        self.assertEqual(self.problems(**base, **{"DOCUCHAIN_RECEIPT_KEY": GOOD_RECEIPT}), [])
 
     def test_refusal_names_settings_but_never_values(self):
         secret = "s" * 10

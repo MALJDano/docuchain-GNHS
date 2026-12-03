@@ -5,6 +5,16 @@
 env.txt
 backend/env.txt
 
+# Secret-bearing files (any directory)
+env*.txt
+*.env.txt
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+
 # Allow example environment templates
 !.env.example
 !*.env.example
