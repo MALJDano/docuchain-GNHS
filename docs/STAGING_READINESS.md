@@ -53,6 +53,21 @@ Optional: `DOCUCHAIN_MONGO_TIMEOUT_MS` (default 5000), `DOCUCHAIN_PROXY_HOPS` (d
 - Do not set `VITE_ALLOW_REMOTE_API`.
 - Turn on Deployment Protection (Vercel Authentication) so only invited people can open staging.
 
+## 3a. First staging Admin (from your own machine)
+
+`bootstrap_admin.py --staging` creates the first Admin in the staging database. It refuses unless
+`DOCUCHAIN_ENV=staging`, `RENDER` is unset, `DOCUCHAIN_DB_NAME` contains "staging" and is not
+`docuchaindb-v2`, `--confirm-database` repeats that name, the URI uses TLS, the credentials **cannot see
+`docuchaindb-v2`**, and the database is empty or already marked as staging.
+
+```bash
+cd backend
+# Set the three variables in this shell only (do not write them to a file):
+#   DOCUCHAIN_ENV=staging  DOCUCHAIN_DB_NAME=docuchain-staging  MONGO_URI=<cluster connection string of the staging user>
+python bootstrap_admin.py --email <admin email> --staging --confirm-database docuchain-staging
+# The password is asked for twice, hidden. Close the shell afterwards.
+```
+
 ## 4. Enabling requestor sign-in (later, after a delivery test)
 
 1. An Admin creates a synthetic requestor: `POST /api/users/requestors` with an inbox you control.
