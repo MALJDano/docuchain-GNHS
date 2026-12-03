@@ -37,3 +37,14 @@ def _classb_image_guard():
         pytest.fail("class B / quarantined image access attempted (decision D15): "
                     + "; ".join(f"{entry}: {reason}" for entry, reason in refused),
                     pytrace=False)
+
+
+@pytest.fixture(autouse=True)
+def _token_revocation_store():
+    """A fresh in-memory JWT revocation store per test, so unit tests never
+    reach MongoDB through the token blocklist check. Integration tests that
+    need the real store install one with revocation.use_store(...)."""
+    from api.auth import revocation
+    revocation.use_store(revocation.MemoryRevocationStore())
+    yield
+    revocation.use_store(None)

@@ -1,5 +1,5 @@
 from apiflask import APIBlueprint
-from flask_jwt_extended import get_jwt_identity, jwt_required
+from flask_jwt_extended import get_jwt_identity
 
 from api.authz import ADMIN_ROLES, roles_required
 from api.users import service
@@ -13,8 +13,9 @@ bp = APIBlueprint(
 )
 
 @bp.get("")
+@bp.doc(security="bearerAuth")
+@roles_required(ADMIN_ROLES)        # account listing is Admin-only, like create/edit
 @bp.output(GetUserOut(many=True))
-@jwt_required()
 def get_all_users():
     user_id = get_jwt_identity()
 

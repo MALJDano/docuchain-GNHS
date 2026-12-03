@@ -6,6 +6,7 @@ from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from werkzeug.exceptions import HTTPException
 
+from api.auth import revocation
 from api.auth.routes import bp as auth_bp
 from api.requests.routes import bp as requests_bp
 from api.requestor.routes import bp as requestor_bp
@@ -26,6 +27,9 @@ app = APIFlask(
 app.config.from_object(Config)
 print("CORS_ORIGINS:", app.config["CORS_ORIGINS"])
 jwt = JWTManager(app)
+# Server-side logout: a token whose jti was revoked is refused everywhere (401),
+# from a cookie or a manually supplied Bearer header. See api/auth/revocation.py.
+jwt.token_in_blocklist_loader(revocation.is_revoked)
 
 CORS(
     app,
@@ -119,8 +123,10 @@ def handle_unexpected_exception(e):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5001))
 
+    # Local development only (production runs under gunicorn). Loopback only and
+    # no debugger: 0.0.0.0 + debug=True exposed the interactive debugger to the LAN.
     app.run(
-        host="0.0.0.0",
+        host="127.0.0.1",
         port=port,
-        debug=True,
+        debug=False,
     )
