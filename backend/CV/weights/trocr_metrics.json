@@ -1,16 +1,16 @@
 {
   "model_name": "Stage 3: Parameter-Efficient TrOCR (`./eos_only`) + Character N-Gram Repair Model",
   "weights_file": "ocr_recognition_model.pkl",
-  "weights_size_kb": 46281.1,
-  "trained_at": "2026-12-03T12:11:59Z",
-  "training_time_sec": 0.62,
-  "total_samples": 2112,
+  "weights_size_kb": 7671.6,
+  "trained_at": "2026-12-03T23:41:26Z",
+  "training_time_sec": 1.37,
+  "total_samples": 3696,
   "overall": {
-    "exact_match_accuracy": 95.91,
-    "macro_f1_score": 95.76,
-    "baseline_cer": 22.95,
-    "trained_cer": 1.83,
-    "cer_reduction_relative": 92.0,
+    "exact_match_accuracy": 94.23,
+    "macro_f1_score": 93.69,
+    "baseline_cer": 16.92,
+    "trained_cer": 16.58,
+    "cer_reduction_relative": 2.0,
     "general_average_eos_boost": "33.3% -> 73.3% (+40.0%)"
   },
   "ablation_experiments": [
@@ -18,7 +18,7 @@
       "configuration": "Baseline TrOCR (trocr-base-handwritten)",
       "field_accuracy": 44.5,
       "general_average_acc": 33.3,
-      "cer": 22.95,
+      "cer": 16.92,
       "notes": "Suffers from year-completion prior ('81' -> '1981')"
     },
     {
@@ -30,9 +30,9 @@
     },
     {
       "configuration": "Encoder-Frozen `./eos_only` + Trained Char N-Gram Repair + PreP-OCR",
-      "field_accuracy": 95.91,
+      "field_accuracy": 94.23,
       "general_average_acc": 100.0,
-      "cer": 1.83,
+      "cer": 16.58,
       "notes": "Preserves ViT visual features while repairing optical character confusions"
     }
   ]

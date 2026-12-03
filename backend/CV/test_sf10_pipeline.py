@@ -13,9 +13,10 @@ Covers:
 import json
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import cv2
 import numpy as np
@@ -28,6 +29,7 @@ import align_to_reference
 import benchmark_sf10
 import form137_ocr
 import hwr_trocr
+import incremental_train
 import validators
 
 
@@ -470,6 +472,257 @@ class TestPhase7ValidatorsAndHwrCleanup(unittest.TestCase):
         self.assertEqual(hwr_trocr.clean_output("108245090154", field_type="numeric"), "108245090154")
         self.assertEqual(hwr_trocr.clean_output("1990 19911991", field_type="year"), "1990-1991")
         self.assertEqual(hwr_trocr.clean_output("1989 90", field_type="year"), "1989-90")
+
+
+class TestRound3ValidatorsFuzzy(unittest.TestCase):
+    def test_normalize_month_token_and_validate_date(self):
+        self.assertEqual(validators._normalize_month_token("Febuary"), "FEBRUARY")
+        self.assertEqual(validators._normalize_month_token("Janury"), "JANUARY")
+        self.assertEqual(validators._normalize_month_token("Septmber"), "SEPTEMBER")
+        self.assertEqual(validators._normalize_month_token("Novmber"), "NOVEMBER")
+        self.assertEqual(validators._normalize_month_token("Sept."), "SEPTEMBER")
+        self.assertIsNone(validators._normalize_month_token("Maria"))
+
+        res_fixed = validators.validate_date("Febuary 14, 1995")
+        self.assertEqual(res_fixed["value"], "FEBRUARY 14, 1995")
+        self.assertEqual(res_fixed["status"], validators.CORRECTED)
+
+        res_valid = validators.validate_date("OCTOBER 30, 1995")
+        self.assertEqual(res_valid["value"], "OCTOBER 30, 1995")
+        self.assertEqual(res_valid["status"], validators.VALID)
+
+        res_bad = validators.validate_date("Maria 12, 1995")
+        self.assertEqual(res_bad["status"], validators.SUSPICIOUS)
+
+    def test_fuzzy_match_division_and_unknown_place_preservation(self):
+        self.assertIn("LAGUNA", validators.DEPED_DIVISIONS)
+        self.assertIn("CAMARINES SUR", validators.DEPED_DIVISIONS)
+
+        for noisy in ("LUNAAG", "LUNAIER"):
+            matched = validators._fuzzy_match_division(noisy)
+            self.assertIsNotNone(matched)
+            self.assertEqual(matched[0], "LAGUNA")
+
+        cav = validators._fuzzy_match_division("CAVTE")
+        self.assertIsNotNone(cav)
+        self.assertEqual(cav[0], "CAVITE")
+
+        div_res = validators.validate_division("Lunaag")
+        self.assertEqual(div_res["value"], "LAGUNA")
+        self.assertEqual(div_res["status"], validators.CORRECTED)
+
+        for unknown_place in ("Lucena", "Caloocan", "Bataan"):
+            with self.subTest(place=unknown_place):
+                p_res = validators.validate_place(unknown_place)
+                self.assertEqual(p_res["value"], unknown_place)
+                self.assertEqual(p_res["status"], validators.VALID)
+
+    def test_normalize_school_tokens_and_validate_school(self):
+        norm, changed = validators._normalize_school_tokens("Gulod Barngay High Shcool")
+        self.assertTrue(changed)
+        self.assertEqual(norm, "Gulod Barangay High School")
+
+        norm2, changed2 = validators._normalize_school_tokens("Cabuyao Natonal High School")
+        self.assertTrue(changed2)
+        self.assertEqual(norm2, "Cabuyao National High School")
+
+        # Division names like Batangas must not be rewritten into Barangay
+        norm_div, changed_div = validators._normalize_school_tokens("Batangas National High School")
+        self.assertFalse(changed_div)
+        self.assertEqual(norm_div, "Batangas National High School")
+
+        s_res = validators.validate_school("Cabuyao Natonal High School")
+        self.assertEqual(s_res["value"], "Cabuyao National High School")
+        self.assertEqual(s_res["status"], validators.CORRECTED)
+
+
+class TestRound3HwrDefaultsAndStage3Skip(unittest.TestCase):
+    def test_default_finetuned_points_to_round_003(self):
+        self.assertTrue(
+            hwr_trocr._DEFAULT_FINETUNED.replace("\\", "/").endswith("model_store/round_003"),
+            f"Unexpected _DEFAULT_FINETUNED: {hwr_trocr._DEFAULT_FINETUNED}",
+        )
+
+    def _run_hwr_with_mocks(self, model_name, field_type, field_name, decoded_text):
+        captured_kwargs = {}
+
+        class _FakeNoGrad:
+            def __enter__(self):
+                return None
+
+            def __exit__(self, *args):
+                return False
+
+        fake_torch = types.ModuleType("torch")
+        fake_torch.no_grad = lambda: _FakeNoGrad()
+
+        fake_pixel_values = MagicMock()
+        fake_pixel_values.to.return_value = fake_pixel_values
+        fake_proc = MagicMock()
+        fake_proc.return_value = types.SimpleNamespace(pixel_values=fake_pixel_values)
+        fake_proc.batch_decode.return_value = [decoded_text]
+
+        fake_param = types.SimpleNamespace(device="cpu")
+        fake_model = MagicMock()
+        fake_model.parameters.return_value = iter([fake_param])
+
+        def fake_generate(pixel_values, **kwargs):
+            captured_kwargs.update(kwargs)
+            return [[1, 2, 3]]
+
+        fake_model.generate.side_effect = fake_generate
+        mock_repair = MagicMock(return_value={"value": "REPAIRED_MOCK"})
+        fake_corr_mod = types.ModuleType("training.train_ocr_corrector")
+        fake_corr_mod.repair_with_recognition_model = mock_repair
+
+        dummy_crop = np.full((32, 96, 3), 240, dtype=np.uint8)
+        with patch.dict("os.environ", {"RENDER": "", "LIGHTWEIGHT_HWR": "false"}), patch.dict(
+            "sys.modules",
+            {
+                "torch": fake_torch,
+                "training.train_ocr_corrector": fake_corr_mod,
+                "CV.training.train_ocr_corrector": fake_corr_mod,
+            },
+        ), patch.object(hwr_trocr, "load_model", return_value=(fake_proc, fake_model)), patch.object(
+            hwr_trocr, "preprocess_handwritten", return_value=dummy_crop
+        ):
+            out = hwr_trocr.run_hwr(
+                dummy_crop,
+                model_name=model_name,
+                field_type=field_type,
+                field_name=field_name,
+            )
+        return out, captured_kwargs, mock_repair
+
+    def test_run_hwr_finetuned_decoding_defaults_and_skips_stage3(self):
+        out_num, kw_num, rep_num = self._run_hwr_with_mocks(
+            hwr_trocr.FINETUNED_MODEL, "numeric", "general_average", "84.57"
+        )
+        self.assertEqual(out_num["value"], "84.57")
+        self.assertEqual(kw_num["repetition_penalty"], 1.0)
+        self.assertEqual(kw_num["num_beams"], 4)
+        self.assertEqual(kw_num["no_repeat_ngram_size"], 0)
+        self.assertEqual(kw_num["max_new_tokens"], 16)
+        rep_num.assert_not_called()
+
+        _, kw_year, rep_year = self._run_hwr_with_mocks(
+            hwr_trocr.FINETUNED_MODEL, "year", "school_year", "1994-1995"
+        )
+        self.assertEqual(kw_year["repetition_penalty"], 1.0)
+        self.assertEqual(kw_year["num_beams"], 4)
+        self.assertEqual(kw_year["no_repeat_ngram_size"], 3)
+        self.assertEqual(kw_year["max_new_tokens"], 16)
+        rep_year.assert_not_called()
+
+        _, kw_txt, rep_txt = self._run_hwr_with_mocks(
+            hwr_trocr.FINETUNED_MODEL, "text", "school", "GULOD NHS"
+        )
+        self.assertEqual(kw_txt["repetition_penalty"], 1.0)
+        self.assertEqual(kw_txt["num_beams"], 4)
+        self.assertEqual(kw_txt["no_repeat_ngram_size"], 3)
+        self.assertEqual(kw_txt["max_new_tokens"], 28)
+        rep_txt.assert_not_called()
+
+    def test_run_hwr_baseline_invokes_stage3_repair(self):
+        out, kw, rep = self._run_hwr_with_mocks(
+            hwr_trocr.BASELINE_MODEL, "text", "school", "GULOD NHS"
+        )
+        self.assertNotIn("repetition_penalty", kw)
+        rep.assert_called_once()
+        self.assertEqual(out["value"], "REPAIRED_MOCK")
+
+
+class _FakeTensor:
+    """Minimal numpy-backed tensor stub for testing _collate_trocr_batch without PyTorch."""
+
+    def __init__(self, arr):
+        self.arr = np.array(arr, copy=True)
+
+    @property
+    def shape(self):
+        return self.arr.shape
+
+    def new_zeros(self, shape):
+        return _FakeTensor(np.zeros(shape, dtype=self.arr.dtype))
+
+    def clone(self):
+        return _FakeTensor(self.arr.copy())
+
+    def masked_fill_(self, mask, value):
+        self.arr[mask] = value
+        return self
+
+    def __eq__(self, other):
+        return self.arr == other
+
+    def __getitem__(self, key):
+        res = self.arr[key]
+        return _FakeTensor(res) if isinstance(res, np.ndarray) else res
+
+    def __setitem__(self, key, val):
+        self.arr[key] = val.arr if isinstance(val, _FakeTensor) else val
+
+    def tolist(self):
+        return self.arr.tolist()
+
+
+class TestIncrementalTrainHelpers(unittest.TestCase):
+    def test_cached_dataset_caches_after_first_lookup(self):
+        calls = []
+
+        class _SpyDataset:
+            def __len__(self):
+                return 2
+
+            def __getitem__(self, idx):
+                calls.append(idx)
+                return {"idx": idx, "val": idx * 10}
+
+        cds = incremental_train._CachedDataset(_SpyDataset())
+        self.assertEqual(len(cds), 2)
+        self.assertEqual(cds[0]["val"], 0)
+        self.assertEqual(cds[1]["val"], 10)
+        self.assertEqual(cds[0]["val"], 0)
+        self.assertEqual(cds[1]["val"], 10)
+        self.assertEqual(cds[0]["val"], 0)
+        self.assertEqual(calls, [0, 1])
+
+    def test_collate_trocr_batch_builds_shifted_decoder_input_ids(self):
+        try:
+            import torch
+            tensor_fn = torch.tensor
+            modules_patch = {}
+        except ImportError:
+            fake_torch = types.ModuleType("torch")
+            fake_torch.stack = lambda items: _FakeTensor(np.stack([x.arr for x in items], axis=0))
+            tensor_fn = _FakeTensor
+            modules_patch = {"torch": fake_torch}
+
+        features = [
+            {
+                "pixel_values": tensor_fn(np.zeros((3, 4, 4), dtype=np.float32)),
+                "labels": tensor_fn([10, 25, 2, -100, -100]),
+            },
+            {
+                "pixel_values": tensor_fn(np.ones((3, 4, 4), dtype=np.float32)),
+                "labels": tensor_fn([10, 44, 55, 2, -100]),
+            },
+        ]
+
+        with patch.dict("sys.modules", modules_patch):
+            batch = incremental_train._collate_trocr_batch(
+                features, pad_token_id=1, decoder_start_token_id=0
+            )
+
+        self.assertEqual(tuple(batch["pixel_values"].shape), (2, 3, 4, 4))
+        self.assertEqual(
+            batch["labels"].tolist(),
+            [[10, 25, 2, -100, -100], [10, 44, 55, 2, -100]],
+        )
+        self.assertEqual(
+            batch["decoder_input_ids"].tolist(),
+            [[0, 10, 25, 2, 1], [0, 10, 44, 55, 2]],
+        )
 
 
 if __name__ == "__main__":

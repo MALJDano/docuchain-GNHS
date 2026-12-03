@@ -203,6 +203,54 @@ def _load_sf10_train_corpus(base_corpus: List[Tuple[str, str, List[str]]]) -> Li
             merged[key] = (gt, f_type, variants)
             order_keys.append(key)
 
+    # Also ingest verified non-blank labels from sf10_pool/labels.csv (READ-ONLY; never sf10_holdout)
+    pool_csv_path = CV_DIR / "datasets" / "sf10_pool" / "labels.csv"
+    if pool_csv_path.is_file():
+        try:
+            with open(pool_csv_path, "r", encoding="utf-8", newline="") as pf:
+                pool_rows = list(csv.DictReader(pf))
+        except Exception:
+            pool_rows = []
+
+        pool_counts: Dict[Tuple[str, str], int] = {}
+        pool_canon: Dict[Tuple[str, str], str] = {}
+        for row in pool_rows:
+            gt = str(row.get("label") or "").strip()
+            if not gt or gt.startswith("__") or len(gt) < 2:
+                continue
+            f_type = field_to_type.get(row.get("field_name", ""), row.get("data_type", "name"))
+            key = (gt.lower(), f_type)
+            pool_counts[key] = pool_counts.get(key, 0) + 1
+            pool_canon.setdefault(key, gt)
+
+        # Merge recurring 1994 vocabulary + representative names/dates paired with optical perturbations
+        added_pool_names = 0
+        added_pool_dates = 0
+        rng_pool = random.Random(42)
+        for key, count in sorted(pool_counts.items(), key=lambda kv: (-kv[1], kv[0])):
+            gt = pool_canon[key]
+            _, f_type = key
+            if key in merged:
+                if gt not in merged[key][2]:
+                    merged[key][2].append(gt)
+                continue
+            if f_type in ("school", "place", "school_year", "grade", "sex") and count >= 2:
+                pert1 = _Perturb_ocr_string(gt, rng_pool)
+                pert2 = _Perturb_ocr_string(gt, rng_pool)
+                variants = list(dict.fromkeys([gt, pert1, pert2]))
+                merged[key] = (gt, f_type, variants)
+                order_keys.append(key)
+            elif f_type == "name" and added_pool_names < 20:
+                pert = _Perturb_ocr_string(gt, rng_pool)
+                merged[key] = (gt, f_type, list(dict.fromkeys([gt, pert])))
+                order_keys.append(key)
+                added_pool_names += 1
+            elif f_type == "date" and added_pool_dates < 10:
+                pert = _Perturb_ocr_string(gt, rng_pool)
+                merged[key] = (gt, f_type, list(dict.fromkeys([gt, pert])))
+                order_keys.append(key)
+                added_pool_dates += 1
+
     return [merged[k] for k in order_keys]
 
 
@@ -258,7 +306,7 @@ def train_recognition_model(samples_per_entry: int = 24, seed: int = 42, progres
             message=f"Fitting character n-gram recognition & optical repair forest ({len(X_train_txt)} samples)...",
         )
 
-    clf = RandomForestClassifier(n_estimators=160, max_depth=None, n_jobs=-1, random_state=seed)
+    clf = RandomForestClassifier(n_estimators=60, max_depth=28, min_samples_leaf=2, n_jobs=-1, random_state=seed)
     clf.fit(X_train_vec, y_train)
 
     val_preds = clf.predict(X_val_vec)

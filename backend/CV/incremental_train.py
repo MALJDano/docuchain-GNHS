@@ -112,6 +112,39 @@ def _free_cuda_memory():
         pass
 
 
+class _CachedDataset:
+    """Caches deterministic dataset items after epoch 1 to avoid repeating CPU preprocessing."""
+
+    def __init__(self, base_ds):
+        self.base_ds = base_ds
+        self._cache = {}
+
+    def __len__(self):
+        return len(self.base_ds)
+
+    def __getitem__(self, idx):
+        if idx not in self._cache:
+            self._cache[idx] = self.base_ds[idx]
+        return self._cache[idx]
+
+
+def _collate_trocr_batch(features, pad_token_id: int, decoder_start_token_id: int):
+    """Stack pixel_values/labels and build decoder_input_ids so label smoothing works with VisionEncoderDecoderModel."""
+    import torch
+
+    pixel_values = torch.stack([f["pixel_values"] for f in features])
+    labels = torch.stack([f["labels"] for f in features])
+    decoder_input_ids = labels.new_zeros(labels.shape)
+    decoder_input_ids[:, 1:] = labels[:, :-1].clone()
+    decoder_input_ids[:, 0] = decoder_start_token_id
+    decoder_input_ids.masked_fill_(decoder_input_ids == -100, pad_token_id)
+    return {
+        "pixel_values": pixel_values,
+        "labels": labels,
+        "decoder_input_ids": decoder_input_ids,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Registry
 # ---------------------------------------------------------------------------
@@ -244,7 +277,14 @@ def accumulate(sources, holdout_dir):
 # Evaluation (the gate)
 # ---------------------------------------------------------------------------
 
-def evaluate(model_name, holdout_dir, batch_size: int = 16, offline: bool = False):
+def evaluate(
+    model_name,
+    holdout_dir,
+    batch_size: int = 16,
+    offline: bool = False,
+    num_beams: int = 4,
+    no_repeat_ngram_size: int = 3,
+):
     """
     Score a model on the holdout, reusing hwr_accuracy's CER/WER so gate
     numbers are directly comparable to everything else reported.
@@ -278,7 +318,12 @@ def evaluate(model_name, holdout_dir, batch_size: int = 16, offline: bool = Fals
             return
         pixel_values = processor(images=batch_pils, return_tensors="pt").pixel_values.to(device)
         with torch.no_grad():
-            generated_ids = model.generate(pixel_values, max_new_tokens=32)
+            generated_ids = model.generate(
+                pixel_values,
+                max_new_tokens=32,
+                num_beams=num_beams,
+                no_repeat_ngram_size=no_repeat_ngram_size,
+            )
         raw_preds = processor.batch_decode(generated_ids, skip_special_tokens=True)
         for row, raw in zip(batch_rows, raw_preds):
             pred = clean_output(raw.strip(), field_type=FIELD_CLEANUP_TYPES.get(row["field"]))
@@ -385,7 +430,14 @@ def cmd_status(args):
     return 0
 
 
-def _evaluate_isolated(model_name, holdout_dir, batch_size: int = 8, offline: bool = False):
+def _evaluate_isolated(
+    model_name,
+    holdout_dir,
+    batch_size: int = 8,
+    offline: bool = False,
+    num_beams: int = 4,
+    no_repeat_ngram_size: int = 3,
+):
     """
     Run `evaluate()` in a fresh Python subprocess so Windows WDDM CUDA context
     state from training or a prior model never triggers `CUDA error: unknown error`.
@@ -398,6 +450,10 @@ def _evaluate_isolated(model_name, holdout_dir, batch_size: int = 8, offline: bo
         holdout_dir,
         "--batch-size",
         str(batch_size),
+        "--num-beams",
+        str(num_beams),
+        "--no-repeat-ngram-size",
+        str(no_repeat_ngram_size),
         "--json",
     ]
     if offline:
@@ -421,6 +477,8 @@ def cmd_eval(args):
         args.holdout,
         batch_size=args.batch_size,
         offline=_is_offline(getattr(args, "offline", False)),
+        num_beams=getattr(args, "num_beams", 4),
+        no_repeat_ngram_size=getattr(args, "no_repeat_ngram_size", 3),
     )
     if args.json:
         print(json.dumps(res))
@@ -449,10 +507,14 @@ def cmd_train(args):
         return 1
 
     round_no = len(reg["rounds"]) + 1
-    started_from = champion_model(reg)
+    current_champion = champion_model(reg)
+    started_from = BASELINE_MODEL if getattr(args, "from_baseline", False) else current_champion
+    num_beams = max(1, getattr(args, "num_beams", 4))
+    no_repeat_ngram_size = max(0, getattr(args, "no_repeat_ngram_size", 3))
 
     print(f"=== Round {round_no} ===")
-    print(f"Starting from : {started_from}")
+    print(f"Starting from : {started_from}" + (" (--from-baseline)" if getattr(args, "from_baseline", False) else ""))
+    print(f"Champion      : {current_champion}")
     print(f"Holdout       : {holdout}  (never trained on)")
 
     examples, per_source, leaked = accumulate(reg["sources"], holdout)
@@ -496,8 +558,16 @@ def cmd_train(args):
         cfg.eos_token_id = processor.tokenizer.sep_token_id
     model.config.vocab_size = model.config.decoder.vocab_size
     model.generation_config.max_length = 32
-    model.generation_config.num_beams = 1
+    model.generation_config.num_beams = num_beams
+    model.generation_config.no_repeat_ngram_size = no_repeat_ngram_size
     model.generation_config.repetition_penalty = 1.35
+
+    if getattr(args, "freeze_encoder", False):
+        for param in model.encoder.parameters():
+            param.requires_grad = False
+        trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        total = sum(p.numel() for p in model.parameters())
+        print(f"Encoder frozen ({trainable:,} / {total:,} parameters trainable)")
 
     device = ("cuda" if torch.cuda.is_available()
               else "mps" if torch.backends.mps.is_available()
@@ -509,6 +579,12 @@ def cmd_train(args):
     precision = "bf16" if use_bf16 else ("fp16" if use_fp16 else "fp32")
     print(f"Training on {device} ({precision}), {args.epochs} epoch(s), batch={args.batch_size}x{grad_accum} -> {candidate_dir}")
 
+    raw_train_ds = build_torch_dataset(train_examples, processor, augment_images=args.augment)
+    train_ds = raw_train_ds if args.augment else _CachedDataset(raw_train_ds)
+    eval_ds = _CachedDataset(build_torch_dataset(val_examples, processor)) if val_examples else None
+    pad_id = processor.tokenizer.pad_token_id
+    start_id = processor.tokenizer.cls_token_id
+
     trainer = Seq2SeqTrainer(
         model=model,
         args=Seq2SeqTrainingArguments(
@@ -519,6 +595,9 @@ def cmd_train(args):
             eval_accumulation_steps=1,
             num_train_epochs=args.epochs,
             learning_rate=args.learning_rate,
+            label_smoothing_factor=getattr(args, "label_smoothing", 0.1),
+            weight_decay=getattr(args, "weight_decay", 0.05),
+            warmup_ratio=getattr(args, "warmup_ratio", 0.1),
             max_grad_norm=1.0,
             eval_strategy="epoch" if val_examples else "no",
             save_strategy="epoch" if val_examples else "no",
@@ -533,21 +612,26 @@ def cmd_train(args):
             dataloader_pin_memory=(device == "cuda"),
             report_to=[],
         ),
-        train_dataset=build_torch_dataset(train_examples, processor,
-                                           augment_images=args.augment),
-        eval_dataset=(build_torch_dataset(val_examples, processor)
-                       if val_examples else None),
+        train_dataset=train_ds,
+        eval_dataset=eval_ds,
+        data_collator=lambda features: _collate_trocr_batch(
+            features,
+            pad_token_id=pad_id,
+            decoder_start_token_id=start_id,
+        ),
     )
     trainer.train()
 
     os.makedirs(candidate_dir, exist_ok=True)
     trainer.model.config.use_cache = True
     trainer.model.generation_config.use_cache = True
+    trainer.model.generation_config.num_beams = num_beams
+    trainer.model.generation_config.no_repeat_ngram_size = no_repeat_ngram_size
     trainer.save_model(candidate_dir)
     processor.save_pretrained(candidate_dir)
     shutil.rmtree(os.path.join(candidate_dir, "_checkpoints"), ignore_errors=True)
 
-    del trainer, model, processor
+    del trainer, model, processor, train_ds, eval_ds, raw_train_ds
     _free_cuda_memory()
 
     # --- the gate ---------------------------------------------------------
@@ -558,16 +642,26 @@ def cmd_train(args):
     eval_batch_size = getattr(args, "eval_batch_size", 8)
     champion_score = reg["champion_score"]
     if champion_score is None:
-        print(f"  scoring champion ({started_from}) ...")
+        print(f"  scoring champion ({current_champion}) ...")
         champion_score = _evaluate_isolated(
-            started_from, holdout, batch_size=eval_batch_size, offline=offline
+            current_champion,
+            holdout,
+            batch_size=eval_batch_size,
+            offline=offline,
+            num_beams=num_beams,
+            no_repeat_ngram_size=no_repeat_ngram_size,
         )
     else:
         print(f"  champion score on record: {champion_score['char_acc']}%")
 
     print(f"  scoring candidate (round {round_no}) ...")
     candidate_score = _evaluate_isolated(
-        candidate_dir, holdout, batch_size=eval_batch_size, offline=offline
+        candidate_dir,
+        holdout,
+        batch_size=eval_batch_size,
+        offline=offline,
+        num_beams=num_beams,
+        no_repeat_ngram_size=no_repeat_ngram_size,
     )
 
     if candidate_score is None or champion_score is None:
@@ -593,7 +687,7 @@ def cmd_train(args):
         reason = (f"candidate scored {delta:+.2f} points vs champion "
                   f"(needs more than +{args.min_gain}); champion kept")
         print(f"\n  REJECTED: {reason}")
-        print(f"  {started_from} remains the champion. The candidate is kept "
+        print(f"  {current_champion} remains the champion. The candidate is kept "
               f"at {candidate_dir} for inspection; delete it if you don't "
               f"need it (~1.3GB).")
         print("\n  A rejected round is the gate working. It means this data "
@@ -642,6 +736,20 @@ def main():
     p_tr.add_argument("--eval-batch-size", type=int, default=8,
                        help="Batch size for holdout gate evaluation (default: %(default)s)")
     p_tr.add_argument("--learning-rate", type=float, default=5e-5)
+    p_tr.add_argument("--label-smoothing", type=float, default=0.1,
+                       help="Label smoothing factor for Seq2SeqTrainingArguments (default: %(default)s)")
+    p_tr.add_argument("--weight-decay", type=float, default=0.05,
+                       help="Weight decay for Seq2SeqTrainingArguments (default: %(default)s)")
+    p_tr.add_argument("--warmup-ratio", type=float, default=0.1,
+                       help="Linear warmup ratio for Seq2SeqTrainingArguments (default: %(default)s)")
+    p_tr.add_argument("--freeze-encoder", action="store_true",
+                       help="Freeze model.encoder parameters (requires_grad=False) before training")
+    p_tr.add_argument("--from-baseline", action="store_true",
+                       help="Initialize weights from BASELINE_MODEL instead of current champion while gating against champion_score")
+    p_tr.add_argument("--num-beams", type=int, default=4,
+                       help="Beam width for gate evaluation and saved generation_config (default: %(default)s)")
+    p_tr.add_argument("--no-repeat-ngram-size", type=int, default=3,
+                       help="No-repeat n-gram size for gate evaluation and saved generation_config (default: %(default)s)")
     p_tr.add_argument("--val-split", type=float, default=0.15)
     p_tr.add_argument("--holdout", default=None,
                        help="Labelled set used to gate, never trained on "
@@ -662,6 +770,8 @@ def main():
     p_ev.add_argument("model")
     p_ev.add_argument("holdout")
     p_ev.add_argument("--batch-size", type=int, default=8)
+    p_ev.add_argument("--num-beams", type=int, default=4)
+    p_ev.add_argument("--no-repeat-ngram-size", type=int, default=3)
     p_ev.add_argument("--offline", action="store_true")
     p_ev.add_argument("--json", action="store_true")
     p_ev.set_defaults(func=cmd_eval)

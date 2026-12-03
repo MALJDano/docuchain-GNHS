@@ -99,3 +99,4 @@ backend/CV/weights/*.pkl
 replacements*.txt
 backend/CV/datasets/
 backend/CV/model_store/
+backend/CV/model_store_grades/

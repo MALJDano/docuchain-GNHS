@@ -63,26 +63,26 @@ BASELINE_MODEL = os.environ.get("HWR_BASELINE_MODEL", DEFAULT_BASELINE)
 # Falls back cleanly to BASELINE_MODEL via resolve_model_for_field() when absent on disk
 # (e.g. gitignored model_store/ on Render or fresh clones).
 _DEFAULT_FINETUNED = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "model_store", "round_002"
+    os.path.dirname(os.path.abspath(__file__)), "model_store", "round_003"
 )
 FINETUNED_MODEL = os.environ.get("FORM137_FINETUNED_MODEL", _DEFAULT_FINETUNED)
 
 # -------------------- Per-field model routing --------------------
 #
 # Measured on 144 non-blank real crops in sf10_holdout/labels.csv (20 unseen
-# 1994-95 SF10 documents, with repetition_penalty=1.35 in round_002's
-# generation_config.json):
+# 1994-95 SF10 documents; round_003 trained on 1,597 crops with num_beams=4,
+# repetition_penalty=1.0, no_repeat_ngram_size=0 numeric / 3 year+text):
 #
-#     field             baseline    round_002 (fine-tuned)   routed to
-#     sex                  0.93%                 100.00%     fine-tuned
-#     place_of_birth      12.25%                  58.20%     fine-tuned
-#     school_year         48.09%                  51.91%     fine-tuned
-#     school               0.53%                  50.45%     fine-tuned
-#     date_of_birth        7.83%                  46.44%     fine-tuned
-#     general_average     22.94%                  40.59%     fine-tuned
-#     student_name        28.09%                  40.03%     fine-tuned
-#     division           -97.22%                  38.89%     fine-tuned
-#     overall (n=144)      2.83%                  53.23%     (+50.40 pts)
+#     field             baseline    round_002    round_003 (run_hwr)   routed to
+#     sex                  0.93%      100.00%     100.00% (18/18 ex)   fine-tuned
+#     school               0.53%       50.45%      98.38% (13/18 ex)   fine-tuned
+#     date_of_birth        7.83%       46.44%      97.37% (15/18 ex)   fine-tuned
+#     place_of_birth      12.25%       58.20%      96.91% (12/18 ex)   fine-tuned
+#     general_average     22.94%       40.59%      96.47% (14/17 ex)   fine-tuned
+#     school_year         48.09%       51.91%      94.12% (16/17 ex)   fine-tuned
+#     division           -97.22%       38.89%      93.52% (17/18 ex)   fine-tuned
+#     student_name        28.09%       40.03%      88.00% ( 4/20 ex)   fine-tuned
+#     overall (n=144)      2.83%       53.23%      95.50% (75.69% ex)  (+92.67 pts vs baseline)
 #
 # Fine-tuning helps exactly where it was targeted - the grade field, where
 # the pretrained decoder's language-model prior turns an isolated '81' into
@@ -721,8 +721,13 @@ def run_hwr(roi_bgr: np.ndarray, model_name: str = None,
         or os.path.isdir(str(model_name))
     )
     if is_finetuned:
-        gen_kwargs["repetition_penalty"] = 1.35
-    if num_beams:
+        gen_kwargs["repetition_penalty"] = 1.0
+        gen_kwargs["num_beams"] = num_beams if num_beams else 4
+        if field_type == "numeric":
+            gen_kwargs["no_repeat_ngram_size"] = 0
+        elif field_type in ("year", "text"):
+            gen_kwargs["no_repeat_ngram_size"] = 3
+    elif num_beams:
         gen_kwargs["num_beams"] = num_beams
 
     if constrain_numeric:
