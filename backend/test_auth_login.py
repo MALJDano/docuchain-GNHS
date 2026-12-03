@@ -101,14 +101,20 @@ class TestAuthLoginFlow(unittest.TestCase):
             self.assertIn(pattern, root_gitignore)
             self.assertIn(pattern, backend_gitignore)
 
-    def test_frontend_api_client_defaults_to_production_render_backend(self):
-        # H3: the production default lives in apiBaseUrl.js (production builds
-        # only); development must name a local backend explicitly.
-        axios_dir = Path(__file__).resolve().parent.parent / "frontend" / "src" / "shared" / "lib" / "axios"
+    def test_frontend_api_client_has_no_production_backend_fallback(self):
+        # Staging readiness C (replaces the H3 production default): every build
+        # must name its own backend in VITE_API_URL, so a staging or preview
+        # build can never fall back to the production backend. Behaviour is
+        # covered by frontend/src/shared/lib/axios/apiBaseUrl.test.mjs.
+        frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
+        axios_dir = frontend_dir / "src" / "shared" / "lib" / "axios"
         client_js = (axios_dir / "api.client.js").read_text(encoding="utf-8")
         resolver_js = (axios_dir / "apiBaseUrl.js").read_text(encoding="utf-8")
-        self.assertIn("https://docuchain-backend-v2.onrender.com", resolver_js)
+        vite_config = (frontend_dir / "vite.config.js").read_text(encoding="utf-8")
+        self.assertNotIn("onrender.com", resolver_js)
+        self.assertNotIn("PRODUCTION_API_URL", resolver_js)
         self.assertIn("resolveApiBaseUrl(import.meta.env)", client_js)
+        self.assertIn("resolveApiBaseUrl", vite_config)          # the build is refused without VITE_API_URL
 
     def test_env_examples_contain_placeholders_and_no_real_secrets(self):
         # Privacy cleanup (docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md, C4): this
