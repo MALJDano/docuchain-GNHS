@@ -2,8 +2,8 @@
   "model_name": "Form 137 Field & Layout Detector (Dual-Stage RF + Spatial Regressor)",
   "weights_file": "form137_detector.pkl",
   "weights_size_kb": 15873.4,
-  "trained_at": "2026-12-03T12:12:27Z",
-  "training_time_sec": 20.34,
+  "trained_at": "2026-12-03T14:53:32Z",
+  "training_time_sec": 142.98,
   "dataset": {
     "total_samples": 210,
     "train_samples": 168,

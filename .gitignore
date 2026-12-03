@@ -22,3 +22,4 @@ __pycache__/
 backend/CV/training/dataset_yolo/images/
 backend/CV/datasets/
 backend/CV/model_store/
+backend/CV/model_store_grades/

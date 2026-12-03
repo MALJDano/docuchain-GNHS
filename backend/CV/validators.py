@@ -31,6 +31,8 @@ Status values returned:
     empty        - OCR returned nothing
 """
 
+from collections import Counter
+from difflib import SequenceMatcher
 import re
 
 VALID = "exact"
@@ -65,6 +67,40 @@ DEPED_GAZETTEER = [
     "GULOD BARANGAY HIGH",
     "GULOD ELEM. SCHOOL",
 ]
+
+DEPED_DIVISIONS = [
+    "LAGUNA",
+    "CAVITE",
+    "BATANGAS",
+    "RIZAL",
+    "QUEZON",
+    "CAMARINES SUR",
+    "MANILA",
+    "BULACAN",
+]
+
+_SCHOOL_FUZZY_TERMS = ("Gulod", "Barangay", "National", "High", "School", "Cabuyao")
+
+_MONTHS = [
+    "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+    "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER",
+]
+
+_MONTH_ABBREVS = {
+    "JAN": "JANUARY",
+    "FEB": "FEBRUARY",
+    "FEBR": "FEBRUARY",
+    "MAR": "MARCH",
+    "APR": "APRIL",
+    "JUN": "JUNE",
+    "JUL": "JULY",
+    "AUG": "AUGUST",
+    "SEP": "SEPTEMBER",
+    "SEPT": "SEPTEMBER",
+    "OCT": "OCTOBER",
+    "NOV": "NOVEMBER",
+    "DEC": "DECEMBER",
+}
 
 
 def _levenshtein_distance(s1: str, s2: str) -> int:
@@ -427,6 +463,113 @@ def validate_name(raw: str, min_alpha_ratio: float = 0.55) -> dict:
 # School name
 # ---------------------------------------------------------------------------
 
+def _normalize_school_tokens(text: str):
+    """
+    Conservative token-level fuzzy normalization for common Form 137 school terms
+    when edit distance <= 2 on alphabetic tokens >= 5 chars.
+    """
+    changed = False
+    out_tokens = []
+    fuzzy_terms = [t for t in _SCHOOL_FUZZY_TERMS if len(t) >= 5]
+    division_set = set(DEPED_DIVISIONS)
+
+    for tok in text.split():
+        m = re.match(r"^([^A-Za-z]*)([A-Za-z]+)([^A-Za-z]*)$", tok)
+        if not m:
+            out_tokens.append(tok)
+            continue
+        prefix, alpha, suffix = m.groups()
+        up_alpha = alpha.upper()
+        if len(alpha) < 5 or up_alpha in division_set or any(up_alpha == t.upper() for t in _SCHOOL_FUZZY_TERMS):
+            out_tokens.append(tok)
+            continue
+
+        best_term = None
+        best_dist = 999
+        tie = False
+        c_alpha = Counter(up_alpha)
+        for term in fuzzy_terms:
+            up_term = term.upper()
+            dist = _levenshtein_distance(up_alpha, up_term)
+            if dist > 2:
+                continue
+            if dist == 2:
+                seq_ratio = SequenceMatcher(None, up_alpha, up_term).ratio()
+                if c_alpha != Counter(up_term) and seq_ratio < 0.80:
+                    continue
+            if dist < best_dist:
+                best_dist = dist
+                best_term = term
+                tie = False
+            elif dist == best_dist:
+                tie = True
+
+        if best_term is not None and not tie:
+            if alpha.isupper():
+                repl = best_term.upper()
+            elif alpha[0].isupper():
+                repl = best_term
+            else:
+                repl = best_term.lower()
+            out_tokens.append(f"{prefix}{repl}{suffix}")
+            if repl != alpha:
+                changed = True
+        else:
+            out_tokens.append(tok)
+
+    return " ".join(out_tokens), changed
+
+
+def _fuzzy_match_division(up_text: str):
+    """
+    Conservative fuzzy DepEd division matching for `division` / `place` fields.
+    Returns (matched_division, reason) or None when no confident match exists.
+    """
+    if not up_text or up_text in DEPED_DIVISIONS:
+        return None
+
+    # 1. Edit distance <= 2 for tokens/phrases >= 4 chars (unique best match)
+    if len(up_text) >= 4:
+        best_div = None
+        best_dist = 999
+        tie = False
+        for div in DEPED_DIVISIONS:
+            dist = _levenshtein_distance(up_text, div)
+            if dist <= 2:
+                if dist < best_dist:
+                    best_dist = dist
+                    best_div = div
+                    tie = False
+                elif dist == best_dist:
+                    tie = True
+        if best_div is not None and not tie:
+            return best_div, f"fuzzy-matched DepEd division (edit dist {best_dist})"
+
+    # 2. High character-similarity / stem match for garbled single-word OCR (e.g. 'Lunaag', 'Lunaier')
+    if " " not in up_text and len(up_text) >= 5:
+        c_in = Counter(up_text)
+        best_div = None
+        best_score = 0.0
+        for div in DEPED_DIVISIONS:
+            if " " in div or up_text[0] != div[0]:
+                continue
+            c_div = Counter(div)
+            union = sum((c_in | c_div).values())
+            bag_sim = sum((c_in & c_div).values()) / union if union else 0.0
+            seq_ratio = SequenceMatcher(None, up_text, div).ratio()
+            if bag_sim >= 0.85 and seq_ratio >= 0.62 and seq_ratio > best_score:
+                best_score = seq_ratio
+                best_div = div
+        if best_div is not None:
+            return best_div, f"fuzzy-matched DepEd division ({best_div})"
+
+        if up_text.startswith("LUNA") and len(up_text) <= 8:
+            if SequenceMatcher(None, up_text, "LAGUNA").ratio() >= 0.60:
+                return "LAGUNA", "fuzzy-matched DepEd division (LAGUNA)"
+
+    return None
+
+
 def validate_school(raw: str, require_keyword: bool = True) -> dict:
     """
     School / place names read by either engine.
@@ -498,7 +641,9 @@ def validate_school(raw: str, require_keyword: bool = True) -> dict:
                         f"looks like printed form boilerplate "
                         f"({sorted(hits)}) - crop may be off-target", raw)
 
+    terms_normalized = False
     if require_keyword:
+        text, terms_normalized = _normalize_school_tokens(text)
         # Tolerate OCR mangling of the keyword itself ('SCHOOL' -> 'SCHOOl',
         # 'sci'), so match on a prefix rather than the whole word.
         keywords = ("school", "schoo", "scho", "nhs", "high", "elem",
@@ -524,6 +669,15 @@ def validate_school(raw: str, require_keyword: bool = True) -> dict:
             best_match = entry
     if best_match is not None and min_dist > 0:
         return _result(best_match, CORRECTED, f"fuzzy-matched local gazetteer entry (edit dist {min_dist})", raw)
+
+    if not require_keyword:
+        div_match = _fuzzy_match_division(up_text)
+        if div_match is not None:
+            matched_div, reason = div_match
+            return _result(matched_div, CORRECTED, reason, raw)
+
+    if terms_normalized:
+        return _result(text, CORRECTED, "normalized common Form 137 school terms", raw)
 
     status = VALID if text == raw.strip() else CORRECTED
     reason = None if status == VALID else "trimmed surrounding OCR noise"
@@ -555,30 +709,59 @@ def validate_sex(raw: str) -> dict:
 # Date of Birth / Entrance
 # ---------------------------------------------------------------------------
 
+def _normalize_month_token(month_token: str):
+    """
+    Normalizes full, abbreviated, or mildly misspelled English month tokens
+    (edit distance <= 2 on alphabetic tokens >= 4 chars) to canonical uppercase
+    month names, or returns None when no confident match exists.
+    """
+    tok = month_token.strip(".").upper()
+    if not tok or not tok.isalpha():
+        return None
+    if tok in _MONTHS:
+        return tok
+    if tok in _MONTH_ABBREVS:
+        return _MONTH_ABBREVS[tok]
+    if len(tok) < 4:
+        return None
+
+    max_dist = 1 if len(tok) <= 5 else 2
+    best_month = None
+    best_dist = 999
+    tie = False
+    for m in _MONTHS:
+        dist = _levenshtein_distance(tok, m)
+        if dist <= max_dist:
+            if dist < best_dist:
+                best_dist = dist
+                best_month = m
+                tie = False
+            elif dist == best_dist:
+                tie = True
+    if best_month is not None and not tie:
+        return best_month
+    return None
+
+
 def validate_date(raw: str) -> dict:
     """
     Validates date formats like 'OCTOBER 30, 1995', 'NOVEMBER 1, 1998', '1995-10-30'.
-    Includes PreP-OCR optical character confusion repair for year/day digits.
+    Includes PreP-OCR optical character confusion repair for year/day digits and
+    conservative fuzzy month-name normalization.
     """
     if not raw or not raw.strip():
         return _result(None, EMPTY, "no OCR output", raw)
     text = " ".join(raw.strip().split())
-    months = [
-        "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
-        "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"
-    ]
     up = text.upper()
-    has_month = any(m[:3] in up for m in months)
-    if has_month:
-        m_match = re.search(r"([A-Z]{3,})\s+([0-9OIlSszZBb]{1,2})[,\s]+([0-9OIlSszZBb]{4})", up)
-        if m_match:
-            month_token = m_match.group(1)
+    m_match = re.search(r"([A-Z]{3,})\.?\s+([0-9OIlSszZBb]{1,2})[,\s]+([0-9OIlSszZBb]{4})", up)
+    if m_match:
+        matched_month = _normalize_month_token(m_match.group(1))
+        if matched_month:
             day_str = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in m_match.group(2))
             year_str = "".join(_PREP_OCR_NUMERIC_MAP.get(c, c) for c in m_match.group(3))
             if day_str.isdigit() and year_str.isdigit():
                 d_val, y_val = int(day_str), int(year_str)
                 if 1 <= d_val <= 31 and 1900 <= y_val <= 2025:
-                    matched_month = next((m for m in months if m.startswith(month_token[:3])), month_token)
                     norm = f"{matched_month} {d_val}, {y_val}"
                     status = VALID if norm == text.upper() else CORRECTED
                     return _result(norm, status, None if status == VALID else "normalized date format", raw)
@@ -626,9 +809,15 @@ def validate_place(raw: str) -> dict:
     return validate_school(raw, require_keyword=False)
 
 
+def validate_division(raw: str) -> dict:
+    """DepEd division names - uses place validation with fuzzy DepEd division lexicon."""
+    return validate_school(raw, require_keyword=False)
+
+
 VALIDATORS = {
     "lrn": validate_lrn,
     "place": validate_place,
+    "division": validate_division,
     "school_year": validate_school_year,
     "grade": validate_grade,
     "decimal": validate_grade,
