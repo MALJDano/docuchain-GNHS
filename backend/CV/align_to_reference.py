@@ -42,6 +42,8 @@ import numpy as np
 # Below this many RANSAC inliers the homography is not trustworthy.
 # Chosen from the measurements above: 1126 worked, 149 did not.
 MIN_INLIERS = 80 if os.getenv("RENDER") else 400
+MIN_SIFT_INLIERS = 150
+_REF_FEAT_CACHE = {}
 
 
 def _prep_gray(image: np.ndarray, max_dim: int = 1600):
@@ -56,18 +58,57 @@ def _prep_gray(image: np.ndarray, max_dim: int = 1600):
     return gray, scale
 
 
-def compute_alignment(target: np.ndarray, reference: np.ndarray,
-                       max_dim: int = None, n_features: int = None,
-                       ratio: float = 0.75, ransac_thresh: float = 5.0,
-                       seed: int = 42):
-    """
-    Compute the homography mapping target -> reference coordinates.
-    Returns (H, inlier_count). H is None if alignment couldn't be computed.
+def _match_descriptors_homography(
+    kp_t, des_t, kp_r, des_r, s_tgt: float, s_ref: float,
+    norm_type: int, ratio: float = 0.75, ransac_thresh: float = 5.0
+):
+    """Shared Lowe-ratio matcher + RANSAC homography estimator."""
+    if des_t is None or des_r is None or len(kp_t) < 10 or len(kp_r) < 10:
+        return None, 0
 
-    The RNG is seeded because findHomography's RANSAC samples randomly:
-    without a fixed seed, the same image pair yields slightly different
-    homographies (and inlier counts) on every run, which shifts crops
-    between otherwise identical runs and makes results irreproducible.
+    if norm_type == cv2.NORM_L2 and len(des_t) >= 500 and len(des_r) >= 500:
+        matcher = cv2.FlannBasedMatcher({"algorithm": 1, "trees": 5}, {"checks": 50})
+        knn = matcher.knnMatch(np.float32(des_t), np.float32(des_r), k=2)
+    else:
+        matcher = cv2.BFMatcher(norm_type)
+        knn = matcher.knnMatch(des_t, des_r, k=2)
+    good = [pair[0] for pair in knn if len(pair) == 2 and pair[0].distance < ratio * pair[1].distance]
+    if len(good) < 12:
+        return None, 0
+
+    src = np.float32([kp_t[m.queryIdx].pt for m in good]).reshape(-1, 1, 2) / s_tgt
+    dst = np.float32([kp_r[m.trainIdx].pt for m in good]).reshape(-1, 1, 2) / s_ref
+
+    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, ransac_thresh)
+    if H is None:
+        return None, 0
+    return H, int(mask.sum()) if mask is not None else 0
+
+
+def _get_ref_features(g_ref: np.ndarray, method_name: str, detector_factory, use_clahe: bool = False):
+    """Caches reference keypoints/descriptors across repeated calls on the same reference."""
+    fingerprint = round(float(np.mean(g_ref[::16, ::16])), 3) if g_ref.size else 0.0
+    key = (g_ref.shape, fingerprint, method_name, use_clahe)
+    if key not in _REF_FEAT_CACHE:
+        img_in = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(g_ref) if use_clahe else g_ref
+        det = detector_factory()
+        _REF_FEAT_CACHE[key] = det.detectAndCompute(img_in, None)
+    return _REF_FEAT_CACHE[key]
+
+
+def _compute_alignment_with_method(
+    target: np.ndarray,
+    reference: np.ndarray,
+    max_dim: int = None,
+    n_features: int = None,
+    ratio: float = 0.75,
+    ransac_thresh: float = 5.0,
+    seed: int = 42,
+    use_fallback: bool = True,
+):
+    """
+    Internal alignment helper returning `(H, inliers, method)` where `method` is
+    `'orb'`, `'sift'`, or `'akaze'`.
     """
     if max_dim is None:
         max_dim = 800 if os.getenv("RENDER") else 1600
@@ -81,24 +122,61 @@ def compute_alignment(target: np.ndarray, reference: np.ndarray,
 
     orb = cv2.ORB_create(nfeatures=n_features)
     kp_t, des_t = orb.detectAndCompute(g_tgt, None)
-    kp_r, des_r = orb.detectAndCompute(g_ref, None)
-    if des_t is None or des_r is None or len(kp_t) < 10 or len(kp_r) < 10:
-        return None, 0
+    kp_r, des_r = _get_ref_features(g_ref, f"orb_{n_features}", lambda: cv2.ORB_create(nfeatures=n_features))
+    best_H, best_inliers = _match_descriptors_homography(
+        kp_t, des_t, kp_r, des_r, s_tgt, s_ref,
+        cv2.NORM_HAMMING, ratio=ratio, ransac_thresh=ransac_thresh,
+    )
+    best_method = "orb"
 
-    matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
-    knn = matcher.knnMatch(des_t, des_r, k=2)
-    good = [m for m, n in knn if m.distance < ratio * n.distance]
-    if len(good) < 12:
-        return None, 0
+    if use_fallback and not os.getenv("RENDER") and best_inliers < MIN_INLIERS:
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        c_tgt = clahe.apply(g_tgt)
+        for method_name, detector_factory, norm_type in (
+            ("sift", lambda: cv2.SIFT_create(nfeatures=15000), cv2.NORM_L2),
+            ("akaze", lambda: cv2.AKAZE_create(), cv2.NORM_HAMMING),
+        ):
+            try:
+                det = detector_factory()
+                fk_t, fd_t = det.detectAndCompute(c_tgt, None)
+                fk_r, fd_r = _get_ref_features(g_ref, method_name, detector_factory, use_clahe=True)
+                f_H, f_inliers = _match_descriptors_homography(
+                    fk_t, fd_t, fk_r, fd_r, s_tgt, s_ref,
+                    norm_type, ratio=0.80, ransac_thresh=8.0,
+                )
+                if f_H is not None and f_inliers > best_inliers:
+                    best_H, best_inliers, best_method = f_H, f_inliers, method_name
+                if best_method != "orb" and best_inliers >= MIN_SIFT_INLIERS:
+                    break
+            except Exception:
+                continue
 
-    # Scale keypoints back up to full-resolution coordinates
-    src = np.float32([kp_t[m.queryIdx].pt for m in good]).reshape(-1, 1, 2) / s_tgt
-    dst = np.float32([kp_r[m.trainIdx].pt for m in good]).reshape(-1, 1, 2) / s_ref
+    return best_H, best_inliers, best_method
 
-    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, ransac_thresh)
-    if H is None:
-        return None, 0
-    return H, int(mask.sum()) if mask is not None else 0
+
+def compute_alignment(target: np.ndarray, reference: np.ndarray,
+                       max_dim: int = None, n_features: int = None,
+                       ratio: float = 0.75, ransac_thresh: float = 5.0,
+                       seed: int = 42, use_fallback: bool = True):
+    """
+    Compute the homography mapping target -> reference coordinates.
+    Returns (H, inlier_count). H is None if alignment couldn't be computed.
+
+    Tries fast ORB matching first. In local (non-Render) environments, falls back
+    to CLAHE-enhanced SIFT/AKAZE when ORB yields fewer than MIN_INLIERS inliers
+    on creased, shadowed, or low-contrast scans.
+    """
+    best_H, best_inliers, _ = _compute_alignment_with_method(
+        target,
+        reference,
+        max_dim=max_dim,
+        n_features=n_features,
+        ratio=ratio,
+        ransac_thresh=ransac_thresh,
+        seed=seed,
+        use_fallback=use_fallback,
+    )
+    return best_H, best_inliers
 
 
 def homography_sanity(H, shape, max_rotation_deg: float = 20.0,
@@ -164,39 +242,80 @@ def homography_sanity(H, shape, max_rotation_deg: float = 20.0,
     return True, f"rot {rot:.1f}deg, scale {scale:.2f}"
 
 
-def best_alignment(target: np.ndarray, reference: np.ndarray):
+def _best_alignment_with_method(target: np.ndarray, reference: np.ndarray,
+                                min_inliers: int = MIN_INLIERS):
     """
-    Align a photo to the reference, trying all four 90-degree orientations.
-
-    A page photographed in landscape when the reference is portrait does
-    align - ORB finds the features perfectly well - but the homography it
-    produces encodes a 90-degree rotation, which homography_sanity
-    rejects as implausible, so the photo is thrown away. That is the right
-    call for a transform that is genuinely wrong and the wrong call for a
-    page that is merely sideways.
-
-    Rotating the image and re-aligning recovers it properly: the page ends
-    up upright in its own frame, the homography is a small correction, and
-    the regions land where they should. Source photos are scarce enough
-    that discarding one over its orientation is a waste - and a sideways
-    crop is not obviously broken in a dataset listing, it just quietly
-    reads as nonsense.
-
-    Returns (image, H, inliers, why, quarter_turns) or None. The image is
-    the rotated-upright version; it is NOT warped.
+    Align a photo to the reference across 90-degree orientations, returning
+    `(image, H, inliers, why, quarter_turns, method)` or None.
     """
+    tgt_portrait = target.shape[0] > target.shape[1]
+    ref_portrait = reference.shape[0] > reference.shape[1]
+    turns_order = (1, 3, 0, 2) if (tgt_portrait != ref_portrait) else (0, 2, 1, 3)
+
     best = None
-    for k in (0, 1, 2, 3):
+    for k in turns_order:
         cand = target if k == 0 else np.ascontiguousarray(np.rot90(target, k))
-        H, inliers = compute_alignment(cand, reference)
+        H, inliers, method = _compute_alignment_with_method(cand, reference, use_fallback=False)
         if H is None:
             continue
         sane, why = homography_sanity(H, cand.shape)
         if not sane:
             continue
         if best is None or inliers > best[2]:
-            best = (cand, H, inliers, why, k)
+            best = (cand, H, inliers, why, k, method)
+
+    if (best is None or best[2] < min_inliers) and not os.getenv("RENDER"):
+        sift_target = min(min_inliers, MIN_SIFT_INLIERS)
+        for k in turns_order[:2]:
+            cand = target if k == 0 else np.ascontiguousarray(np.rot90(target, k))
+            H, inliers, method = _compute_alignment_with_method(cand, reference, use_fallback=True)
+            if H is None:
+                continue
+            sane, why = homography_sanity(H, cand.shape)
+            if not sane:
+                continue
+            if best is None or inliers > best[2]:
+                best = (cand, H, inliers, why, k, method)
+            if method != "orb" and inliers >= sift_target:
+                break
+
     return best
+
+
+def best_alignment(target: np.ndarray, reference: np.ndarray,
+                   min_inliers: int = MIN_INLIERS):
+    """
+    Align a photo to the reference, trying all four 90-degree orientations.
+    Returns (image, H, inliers, why, quarter_turns) or None.
+    """
+    res = _best_alignment_with_method(target, reference, min_inliers=min_inliers)
+    return res[:5] if res is not None else None
+
+
+def _run_alignment(target: np.ndarray, reference: np.ndarray,
+                   min_inliers: int = MIN_INLIERS, return_mask: bool = False):
+    """Shared orientation-aware alignment worker returning (img, inliers, ok, detail, valid, rot_deg)."""
+    best = _best_alignment_with_method(target, reference, min_inliers=min_inliers)
+    if best is None:
+        _, inliers = compute_alignment(target, reference, use_fallback=False)
+        return target, int(inliers or 0), False, "no plausible transform at any orientation", None, 0
+
+    cand, H, inliers, why, turns, method = best
+    rot_deg = int((turns * 90) % 360)
+    eff_min = min_inliers if method == "orb" else min(min_inliers, MIN_SIFT_INLIERS)
+    if inliers < eff_min:
+        return target, int(inliers), False, f"{inliers} inliers < {eff_min} [{method}]", None, rot_deg
+
+    h, w = reference.shape[:2]
+    aligned = cv2.warpPerspective(cand, H, (w, h))
+    valid = cv2.warpPerspective(
+        np.full(cand.shape[:2], 255, np.uint8), H, (w, h)) if return_mask else None
+    detail = f"{why} [{method}]" + (f", rotated {rot_deg}deg to match" if turns else "")
+
+    covered = (float(np.count_nonzero(valid)) / valid.size) if valid is not None else 1.0
+    if valid is not None and covered < 0.995:
+        detail += f", {100 * (1 - covered):.0f}% of the frame has no image"
+    return aligned, int(inliers), True, detail, valid, rot_deg
 
 
 def align_to_reference(target: np.ndarray, reference: np.ndarray,
@@ -208,51 +327,35 @@ def align_to_reference(target: np.ndarray, reference: np.ndarray,
     Returns (aligned_image, inlier_count, ok); return_detail adds a human
     readable `detail`, and return_mask adds `valid`, a uint8 mask that is
     255 wherever the aligned image actually has source pixels.
-
-    That mask matters. Warping a photo into the reference's frame leaves
-    BLACK wherever the photo had nothing to contribute - which happens
-    whenever the page sits smaller in its frame than the reference does.
-    A field box landing in that black region crops pure black, and a
-    black crop entering a dataset looks like any other row. Callers that
-    cut regions out of the aligned image must check coverage against this
-    mask rather than assuming every pixel is real.
-
-    When ok is False the ORIGINAL target is returned unchanged - a bad warp
-    is worse than no warp, because it silently moves every field somewhere
-    wrong. Callers must surface ok=False and NOT crop from the result: an
-    unaligned page yields crops of blank paper and table gridlines, which
-    look like a recognition failure rather than the alignment failure they
-    actually are.
     """
-    def pack(img, inliers, ok, detail, valid):
-        out = (img, inliers, ok)
-        if return_detail:
-            out = out + (detail,)
-        if return_mask:
-            out = out + (valid,)
-        return out
+    aligned, inliers, ok, detail, valid, _ = _run_alignment(
+        target, reference, min_inliers=min_inliers, return_mask=return_mask
+    )
+    out = (aligned, inliers, ok)
+    if return_detail:
+        out = out + (detail,)
+    if return_mask:
+        out = out + (valid,)
+    return out
 
-    best = best_alignment(target, reference)
-    if best is None:
-        H, inliers = compute_alignment(target, reference)
-        return pack(target, inliers if inliers else 0, False,
-                    "no plausible transform at any orientation", None)
 
-    cand, H, inliers, why, turns = best
-    if inliers < min_inliers:
-        return pack(target, inliers, False,
-                    f"{inliers} inliers < {min_inliers}", None)
-
-    h, w = reference.shape[:2]
-    aligned = cv2.warpPerspective(cand, H, (w, h))
-    valid = cv2.warpPerspective(
-        np.full(cand.shape[:2], 255, np.uint8), H, (w, h)) if return_mask else None
-    detail = why + (f", rotated {turns * 90}deg to match" if turns else "")
-
-    covered = (float(np.count_nonzero(valid)) / valid.size) if valid is not None else 1.0
-    if valid is not None and covered < 0.995:
-        detail += f", {100 * (1 - covered):.0f}% of the frame has no image"
-    return pack(aligned, inliers, True, detail, valid)
+def align_to_reference_auto_orient(target: np.ndarray, reference: np.ndarray,
+                                   min_inliers: int = MIN_INLIERS,
+                                   return_detail: bool = False,
+                                   return_mask: bool = False):
+    """
+    Orientation-aware alignment wrapper returning `(aligned_image, inliers, ok, rotation_deg)`
+    plus optional `detail` and `valid` mask.
+    """
+    aligned, inliers, ok, detail, valid, rot_deg = _run_alignment(
+        target, reference, min_inliers=min_inliers, return_mask=return_mask
+    )
+    out = (aligned, inliers, ok, rot_deg)
+    if return_detail:
+        out = out + (detail,)
+    if return_mask:
+        out = out + (valid,)
+    return out
 
 
 if __name__ == "__main__":

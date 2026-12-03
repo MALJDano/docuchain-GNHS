@@ -46,6 +46,10 @@ TEMPLATE_CONFIGS = {
         "regions_file": "regions_2015_tight.json",
         "image_stem": "IMG_0958",
     },
+    "1994": {
+        "regions_file": "regions_1994.json",
+        "image_stem": "IMG_1782",
+    },
 }
 
 DETECTION_CLASSES = [
@@ -137,8 +141,8 @@ def create_synthetic_template_canvas(
 
     regions = load_template_regions(template_year)
     # Base paper tone per era
-    if template_year == "1983":
-        base_color = (198, 222, 236)  # Aged yellowish cellulose (BGR)
+    if template_year in ("1983", "1994"):
+        base_color = (198, 222, 236) if template_year == "1983" else (212, 224, 232)  # Aged cellulose (BGR)
     elif template_year in ("2007", "2008"):
         base_color = (224, 232, 238)  # Warm off-white archival paper
     else:

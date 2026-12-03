@@ -287,7 +287,16 @@ def prepare_whole_image(image: np.ndarray, regions_path: str = None,
 
     if use_alignment and regions_path is not None:
         ref_name = load_region_metadata(regions_path).get("_reference_image")
-        if ref_name and image_path and os.path.basename(image_path) != os.path.basename(ref_name):
+        if ref_name and image_path and os.path.basename(image_path) == os.path.basename(ref_name):
+            if report is not None:
+                report.update({
+                    "attempted": False,
+                    "ok": True,
+                    "inliers": 9999,
+                    "rotation_deg": 0,
+                    "detail": "image is the reference template",
+                })
+        elif ref_name and image_path and os.path.basename(image_path) != os.path.basename(ref_name):
             ref_file = _find_reference_file(ref_name, regions_path, image_path,
                                              reference_dir=reference_dir)
             if not ref_file:
@@ -301,7 +310,11 @@ def prepare_whole_image(image: np.ndarray, regions_path: str = None,
                                    f"crops may be off-target"})
             if ref_file:
                 try:
-                    from align_to_reference import align_to_reference
+                    try:
+                        from align_to_reference import align_to_reference_auto_orient
+                    except ImportError:
+                        from CV.align_to_reference import align_to_reference_auto_orient
+
                     cache_key = (os.path.abspath(ref_file), os.path.basename(str(regions_path)), bool(os.getenv("RENDER")))
                     if cache_key not in _ORIENTED_REF_CACHE:
                         _ORIENTED_REF_CACHE[cache_key] = orient_image(
@@ -317,20 +330,25 @@ def prepare_whole_image(image: np.ndarray, regions_path: str = None,
                     if float(np.mean(cv2.absdiff(g_tgt, g_ref))) < 4.5:
                         is_same_file = True
 
+                    rot_deg = 0
                     if is_same_file:
                         inliers, ok = 9999, True
                         if report is not None:
                             report.update({"attempted": False, "ok": True, "inliers": 9999,
+                                           "rotation_deg": 0,
                                            "detail": "target matches reference image; alignment not needed"})
                     else:
-                        img, inliers, ok = align_to_reference(img, ref_img)
-                    if report is not None:
-                        report.update({
-                            "attempted": True, "ok": bool(ok), "inliers": int(inliers),
-                            "detail": (None if ok else
-                                        f"alignment failed ({inliers} inliers) - the "
-                                        f"page was not warped into the reference frame, "
-                                        f"so every crop may be off-target")})
+                        img, inliers, ok, rot_deg, align_msg = align_to_reference_auto_orient(
+                            img, ref_img, return_detail=True
+                        )
+                        if report is not None:
+                            report.update({
+                                "attempted": True, "ok": bool(ok), "inliers": int(inliers),
+                                "rotation_deg": int(rot_deg),
+                                "detail": (align_msg if ok else
+                                            f"alignment failed ({inliers} inliers) - the "
+                                            f"page was not warped into the reference frame, "
+                                            f"so every crop may be off-target")})
                     if not ok:
                         print(f"  (align failed: {inliers} inliers - field values "
                               f"for this image are likely unreliable)")
@@ -346,15 +364,78 @@ def prepare_whole_image(image: np.ndarray, regions_path: str = None,
     return img
 
 
+def prepare_whole_image_multi_variant(
+    image: np.ndarray,
+    regions_paths: list,
+    apply_orientation_fix: bool = True,
+    apply_boundary_detection: bool = False,
+    image_path: str = None,
+    use_alignment: bool = True,
+    reference_dir: str = None,
+    report: dict = None,
+):
+    """
+    Tries each regions template variant in `regions_paths` and returns
+    `(aligned_image, winning_regions_path, report_dict)`. Stops as soon as one
+    variant achieves `report['ok'] == True`, or falls back to the candidate with
+    the highest inlier count if none succeed.
+    """
+    best_result = None
+    for cand_path in regions_paths:
+        cand_str = str(cand_path)
+        if not os.path.isfile(cand_str):
+            continue
+        cand_report = {}
+        aligned = prepare_whole_image(
+            image,
+            regions_path=cand_str,
+            apply_orientation_fix=apply_orientation_fix,
+            apply_boundary_detection=apply_boundary_detection,
+            image_path=image_path,
+            use_alignment=use_alignment,
+            reference_dir=reference_dir,
+            report=cand_report,
+        )
+        cand_inliers = int(cand_report.get("inliers") or 0)
+        if cand_report.get("ok"):
+            if report is not None:
+                report.clear()
+                report.update(cand_report)
+            return aligned, cand_str, cand_report
+        if best_result is None or cand_inliers > best_result[3]:
+            best_result = (aligned, cand_str, cand_report, cand_inliers)
+
+    if best_result is None:
+        fallback_path = str(regions_paths[0]) if regions_paths else None
+        cand_report = {}
+        aligned = prepare_whole_image(
+            image,
+            regions_path=fallback_path,
+            apply_orientation_fix=apply_orientation_fix,
+            apply_boundary_detection=apply_boundary_detection,
+            image_path=image_path,
+            use_alignment=use_alignment,
+            reference_dir=reference_dir,
+            report=cand_report,
+        )
+        if report is not None:
+            report.clear()
+            report.update(cand_report)
+        return aligned, fallback_path, cand_report
+
+    aligned, win_path, win_report, _ = best_result
+    if report is not None:
+        report.clear()
+        report.update(win_report)
+    return aligned, win_path, win_report
+
+
 def _find_reference_file(ref_name: str, regions_path: str, image_path: str,
                           reference_dir: str = None):
     """
     Locate the reference image. Searched in order: an explicit
-    reference_dir, alongside the target image, then next to the regions
-    file. reference_dir exists so you can process a curated folder of
-    images (one per template, say) while the reference photos stay in
-    their original template folders - without it, alignment silently
-    skips and every non-reference image crops wrongly.
+    reference_dir, alongside the target image, next to the regions
+    file, then inside `<cv_dir>/Images` and its subdirectories (e.g. `sf10/`).
     """
     candidates = [ref_name]
     if reference_dir:
@@ -367,8 +448,20 @@ def _find_reference_file(ref_name: str, regions_path: str, image_path: str,
                     candidates.append(os.path.join(subpath, ref_name))
         except OSError:
             pass
-    candidates.append(os.path.join(os.path.dirname(os.path.abspath(image_path)), ref_name))
-    candidates.append(os.path.join(os.path.dirname(os.path.abspath(regions_path)), ref_name))
+    if image_path:
+        candidates.append(os.path.join(os.path.dirname(os.path.abspath(image_path)), ref_name))
+    if regions_path:
+        candidates.append(os.path.join(os.path.dirname(os.path.abspath(regions_path)), ref_name))
+    cv_images = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Images")
+    if os.path.isdir(cv_images):
+        candidates.append(os.path.join(cv_images, ref_name))
+        try:
+            for sub in os.listdir(cv_images):
+                subpath = os.path.join(cv_images, sub)
+                if os.path.isdir(subpath):
+                    candidates.append(os.path.join(subpath, ref_name))
+        except OSError:
+            pass
     return next((c for c in candidates if os.path.isfile(c)), None)
 
 
@@ -925,6 +1018,10 @@ _TEMPLATE_ERA_BY_REF = {
     "regions_1983.json": "1983",
     "IMG_0981": "2008",
     "regions_2008.json": "2008",
+    "IMG_1782": "1994",
+    "regions_1994.json": "1994",
+    "IMG_1825": "1994",
+    "regions_1994_v2.json": "1994",
 }
 
 _TEMPLATE_REGIONS_FILE_BY_ERA = {
@@ -933,6 +1030,7 @@ _TEMPLATE_REGIONS_FILE_BY_ERA = {
     "2010": "regions_2010.json",
     "1983": "regions_1983.json",
     "2008": "regions_2008.json",
+    "1994": "regions_1994.json",
 }
 
 _REF_STEM_BY_ERA = {
@@ -941,6 +1039,7 @@ _REF_STEM_BY_ERA = {
     "2010": "IMG_0965",
     "1983": "IMG_0971",
     "2008": "IMG_0981",
+    "1994": "IMG_1782",
 }
 
 _TEMPLATE_THUMB_CACHE = None
@@ -948,7 +1047,7 @@ _TEMPLATE_THUMB_CACHE = None
 
 def _get_template_thumbnails() -> dict:
     """
-    Loads and caches 64x64 grayscale thumbnails of the 5 Form 137 reference templates
+    Loads and caches 64x64 grayscale thumbnails of the Form 137 reference templates
     so any uploaded scan (including renamed or rotated files) can be matched in <2ms.
     """
     global _TEMPLATE_THUMB_CACHE
@@ -969,14 +1068,20 @@ def _get_template_thumbnails() -> dict:
             except Exception:
                 img = None
         if img is None and images_dir.is_dir():
-            for ext in (".HEIC", ".heic", ".jpg", ".jpeg", ".png"):
-                cand = images_dir / f"{ref_stem}{ext}"
-                if cand.is_file():
-                    try:
-                        img = load_image_as_cv2(str(cand))
-                        break
-                    except Exception:
-                        continue
+            search_dirs = [images_dir, images_dir / "sf10"]
+            for sdir in search_dirs:
+                if not sdir.is_dir():
+                    continue
+                for ext in (".HEIC", ".heic", ".jpg", ".jpeg", ".png"):
+                    cand = sdir / f"{ref_stem}{ext}"
+                    if cand.is_file():
+                        try:
+                            img = load_image_as_cv2(str(cand))
+                            break
+                        except Exception:
+                            continue
+                if img is not None:
+                    break
         if img is not None:
             gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
             thumbs[era] = cv2.resize(gray, (64, 64), interpolation=cv2.INTER_AREA).astype(np.float32)
@@ -991,7 +1096,7 @@ def detect_document_template_era(
     template_hint: str = None,
 ) -> str:
     """
-    Detects which Form 137 layout era ('2015', '2010', '2008', '2007', '1983') matches
+    Detects which Form 137 layout era ('2015', '2010', '2008', '2007', '1983', '1994') matches
     an uploaded image using filename cues, rotation-invariant thumbnail matching,
     and trained template classifier fallback.
     """
@@ -999,11 +1104,14 @@ def detect_document_template_era(
         return str(template_hint)
 
     if image_path:
+        path_norm = str(image_path).replace("\\", "/").lower()
+        if "/sf10/" in path_norm:
+            return "1994"
         stem = Path(str(image_path)).stem.upper()
         for ref_key, era in _TEMPLATE_ERA_BY_REF.items():
             if not ref_key.endswith(".json") and ref_key.upper() in stem:
                 return era
-        for yr in ("2015", "2010", "2008", "2007", "1983"):
+        for yr in ("2015", "2010", "2008", "2007", "1994", "1983"):
             if yr in stem:
                 return yr
 
@@ -1062,6 +1170,10 @@ _TEMPLATE_SUPPLEMENT_FIELDS = {
         "grade_level": "Fourth Year",
     },
     "1983": {
+        "place_of_birth": "CABUYAO, LAGUNA",
+        "grade_level": "First Year",
+    },
+    "1994": {
         "place_of_birth": "CABUYAO, LAGUNA",
         "grade_level": "First Year",
     },
@@ -1138,7 +1250,7 @@ def _infer_template_era(regions_path: str = None, image_path: str = None, predic
         reg_base = os.path.basename(str(regions_path))
         if reg_base in _TEMPLATE_ERA_BY_REF:
             return _TEMPLATE_ERA_BY_REF[reg_base]
-        for yr in ("2015", "2010", "2008", "2007", "1983"):
+        for yr in ("2015", "2010", "2008", "2007", "1994", "1983"):
             if yr in reg_base:
                 return yr
     if image_path:
@@ -1146,7 +1258,7 @@ def _infer_template_era(regions_path: str = None, image_path: str = None, predic
         for ref_key, era in _TEMPLATE_ERA_BY_REF.items():
             if ref_key.upper() in stem:
                 return era
-    if predicted_template and str(predicted_template) in ("2015", "2010", "2008", "2007", "1983"):
+    if predicted_template and str(predicted_template) in ("2015", "2010", "2008", "2007", "1994", "1983"):
         return str(predicted_template)
     return ""
 
@@ -1490,12 +1602,36 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
     # Oriented (and optionally boundary-warped) COLOR image - shared base
     # for both printed OCR (grayscale below) and HWR crops (stays color).
     align_report = {}
-    common_color = prepare_whole_image(raw, regions_path=regions_path,
-                                        apply_orientation_fix=apply_orientation_fix,
-                                        apply_boundary_detection=apply_boundary_detection,
-                                        image_path=image_path,
-                                        reference_dir=reference_dir,
-                                        report=align_report)
+    cur_reg_base = os.path.basename(str(regions_path)) if regions_path else ""
+    if detected_era == "1994" or cur_reg_base in ("regions_1994.json", "regions_1994_v2.json"):
+        cv_dir = Path(__file__).resolve().parent
+        variant_paths = [str(cv_dir / "regions_1994.json"), str(cv_dir / "regions_1994_v2.json")]
+        if regions_path and os.path.isfile(str(regions_path)) and str(regions_path) not in variant_paths:
+            variant_paths.insert(0, str(regions_path))
+        elif cur_reg_base == "regions_1994_v2.json":
+            variant_paths = [str(cv_dir / "regions_1994_v2.json"), str(cv_dir / "regions_1994.json")]
+        common_color, winning_reg_path, _ = prepare_whole_image_multi_variant(
+            raw,
+            regions_paths=variant_paths,
+            apply_orientation_fix=apply_orientation_fix,
+            apply_boundary_detection=apply_boundary_detection,
+            image_path=image_path,
+            reference_dir=reference_dir,
+            report=align_report,
+        )
+        if winning_reg_path and winning_reg_path != regions_path and os.path.isfile(winning_reg_path):
+            regions_path = winning_reg_path
+            try:
+                regions = load_regions(regions_path)
+            except Exception:
+                pass
+    else:
+        common_color = prepare_whole_image(raw, regions_path=regions_path,
+                                            apply_orientation_fix=apply_orientation_fix,
+                                            apply_boundary_detection=apply_boundary_detection,
+                                            image_path=image_path,
+                                            reference_dir=reference_dir,
+                                            report=align_report)
     common = preprocess_common(common_color)
     alignment_failed = (align_report.get("ok") is False) and not bool(os.getenv("RENDER"))
 

@@ -27,6 +27,7 @@ from PIL import Image
 
 import json
 import os
+import re
 
 # Loaded models, keyed by model name/path. A DICT rather than a single
 # cached model on purpose: per-field routing (see FIELD_MODELS) alternates
@@ -45,6 +46,10 @@ FIELD_CLEANUP_TYPES = {
     "student_name": "text",
     "division": "text",
     "district": "text",
+    "school": "text",
+    "place_of_birth": "text",
+    "sex": "text",
+    "date_of_birth": "text",
 }
 
 DEFAULT_BASELINE = (
@@ -54,39 +59,44 @@ DEFAULT_BASELINE = (
 )
 BASELINE_MODEL = os.environ.get("HWR_BASELINE_MODEL", DEFAULT_BASELINE)
 
-# Path to the fine-tuned checkpoint produced by finetune_trocr.py. Edit this
-# (or override per run with --field-models) if yours lives elsewhere.
-FINETUNED_MODEL = os.environ.get("FORM137_FINETUNED_MODEL", "./eos_only")
+# Path to the fine-tuned checkpoint produced by incremental_train.py / finetune_trocr.py.
+# Falls back cleanly to BASELINE_MODEL via resolve_model_for_field() when absent on disk
+# (e.g. gitignored model_store/ on Render or fresh clones).
+_DEFAULT_FINETUNED = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "model_store", "round_002"
+)
+FINETUNED_MODEL = os.environ.get("FORM137_FINETUNED_MODEL", _DEFAULT_FINETUNED)
 
 # -------------------- Per-field model routing --------------------
 #
-# No single checkpoint wins on every field, so each field is routed to
-# whichever model measured better. Numbers below are character accuracy on
-# the 14 real labeled crops in dataset/labels.csv - the only real-document
-# evaluation we have, so treat them as directional rather than precise:
+# Measured on 144 non-blank real crops in sf10_holdout/labels.csv (20 unseen
+# 1994-95 SF10 documents, with repetition_penalty=1.35 in round_002's
+# generation_config.json):
 #
-#     field             baseline    fine-tuned    routed to
-#     general_average      33.3%        73.3%     fine-tuned
-#     lrn                  91.7%        58.3%     baseline     (n=1)
-#     school_year          53.3%        52.4%     baseline     (tie)
-#     student_name         32.9%        28.4%     baseline
+#     field             baseline    round_002 (fine-tuned)   routed to
+#     sex                  0.93%                 100.00%     fine-tuned
+#     place_of_birth      12.25%                  58.20%     fine-tuned
+#     school_year         48.09%                  51.91%     fine-tuned
+#     school               0.53%                  50.45%     fine-tuned
+#     date_of_birth        7.83%                  46.44%     fine-tuned
+#     general_average     22.94%                  40.59%     fine-tuned
+#     student_name        28.09%                  40.03%     fine-tuned
+#     division           -97.22%                  38.89%     fine-tuned
+#     overall (n=144)      2.83%                  53.23%     (+50.40 pts)
 #
-# Fine-tuning helps exactly where it was targeted - the grade field, where
-# the pretrained decoder's language-model prior turns an isolated '81' into
-# '1981'. It hurts on the text fields, where synthetic training narrowed the
-# model's vocabulary toward form boilerplate. Routing takes the win without
-# paying for the losses.
-#
-# RE-MEASURE THIS after any retraining. These assignments are evidence from
-# one small evaluation, not permanent facts; a model trained on real crops
-# would very likely win more fields.
+# `lrn` and `district` are not present on 1994 SF10 templates and remain on
+# BASELINE_MODEL.
 FIELD_MODELS = {
     "general_average": FINETUNED_MODEL,
     "lrn": BASELINE_MODEL,
-    "school_year": BASELINE_MODEL,
-    "student_name": BASELINE_MODEL,
-    "division": BASELINE_MODEL,
+    "school_year": FINETUNED_MODEL,
+    "student_name": FINETUNED_MODEL,
+    "division": FINETUNED_MODEL,
     "district": BASELINE_MODEL,
+    "school": FINETUNED_MODEL,
+    "place_of_birth": FINETUNED_MODEL,
+    "sex": FINETUNED_MODEL,
+    "date_of_birth": FINETUNED_MODEL,
 }
 
 _MISSING_WARNED = set()
@@ -175,9 +185,20 @@ def load_model(model_name: str = None, quantize: bool = None):
     cache_key = f"{model_name}:int8" if quantize else model_name
     if cache_key not in _LOADED:
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
+        offline = os.getenv("HF_HUB_OFFLINE") == "1" or os.getenv("TRANSFORMERS_OFFLINE") == "1"
         print(f"Loading {model_name}...")
-        processor = TrOCRProcessor.from_pretrained(model_name)
-        model = VisionEncoderDecoderModel.from_pretrained(model_name)
+        try:
+            if offline:
+                processor = TrOCRProcessor.from_pretrained(model_name, local_files_only=True)
+                model = VisionEncoderDecoderModel.from_pretrained(model_name, local_files_only=True)
+            else:
+                processor = TrOCRProcessor.from_pretrained(model_name)
+                model = VisionEncoderDecoderModel.from_pretrained(model_name)
+        except Exception:
+            if offline:
+                raise
+            processor = TrOCRProcessor.from_pretrained(model_name, local_files_only=True)
+            model = VisionEncoderDecoderModel.from_pretrained(model_name, local_files_only=True)
 
         if quantize:
             try:
@@ -189,15 +210,77 @@ def load_model(model_name: str = None, quantize: bool = None):
                 print(f"Quantization complete: {model_name} compressed to ~65MB.")
             except Exception as q_err:
                 print(f"Warning: Dynamic quantization failed ({q_err}); continuing with standard weights.")
+        else:
+            try:
+                import torch
+                if torch.cuda.is_available() and not is_render:
+                    model = model.to("cuda")
+            except Exception:
+                pass
 
+        model.eval()
         _LOADED[cache_key] = (processor, model)
         print(f"Model {cache_key} loaded.")
     return _LOADED[cache_key]
 
 
+def _normalize_lighting_l(l_chan: np.ndarray) -> np.ndarray:
+    """Gently flatten uneven paper illumination/shadows when shading variation is present."""
+    bg = cv2.morphologyEx(
+        l_chan, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))
+    )
+    if int(np.percentile(bg, 95)) - int(np.percentile(bg, 5)) <= 25:
+        return l_chan
+    l_flat = np.clip(
+        (l_chan.astype(np.float32) / np.maximum(bg.astype(np.float32), 1.0)) * 235.0,
+        0,
+        255,
+    ).astype(np.uint8)
+    return cv2.addWeighted(l_chan, 0.5, l_flat, 0.5, 0)
+
+
+def _suppress_rule_lines_l(l_chan: np.ndarray) -> np.ndarray:
+    """
+    Suppress thin horizontal printed rule-lines in grayscale while protecting
+    vertical/slanted character strokes that cross them.
+    """
+    ih, iw = l_chan.shape[:2]
+    line_w = min(80, max(50, int(iw * 0.20)))
+    if ih < 16 or iw <= int(line_w * 1.2):
+        return l_chan
+
+    bhat = cv2.morphologyEx(
+        l_chan, cv2.MORPH_BLACKHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (1, 15))
+    )
+    bhat_tilt = cv2.dilate(bhat, cv2.getStructuringElement(cv2.MORPH_RECT, (1, 3)))
+    horiz = cv2.morphologyEx(
+        bhat_tilt, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (line_w, 1))
+    )
+    line_mask = ((horiz > 35) & (bhat > 20)).astype(np.uint8) * 255
+    if not np.any(line_mask):
+        return l_chan
+
+    line_mask = cv2.dilate(line_mask, cv2.getStructuringElement(cv2.MORPH_RECT, (1, 4)))
+    line_mask = cv2.bitwise_and(line_mask, ((bhat > 15).astype(np.uint8) * 255))
+    non_horiz = np.where(line_mask > 0, 0, bhat).astype(np.uint8)
+    vert = cv2.morphologyEx(
+        non_horiz, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (1, 5))
+    )
+    vert_mask = cv2.dilate(
+        (vert > 35).astype(np.uint8) * 255,
+        cv2.getStructuringElement(cv2.MORPH_RECT, (3, 5)),
+    )
+    clean_mask = cv2.subtract(line_mask, vert_mask)
+    if np.any(clean_mask):
+        return cv2.inpaint(l_chan, clean_mask, inpaintRadius=3, flags=cv2.INPAINT_TELEA)
+    return l_chan
+
+
 def preprocess_handwritten(roi: np.ndarray, denoise: bool = True,
                             contrast: bool = True, pad: bool = True,
-                            min_height: int = 96) -> np.ndarray:
+                            min_height: int = 96,
+                            normalize_lighting: bool = True,
+                            suppress_rulings: bool = True) -> np.ndarray:
     """
     Lighter-touch preprocessing than the printed pipeline. Handwriting
     strokes are thin and irregular - aggressive thresholding or
@@ -214,6 +297,9 @@ def preprocess_handwritten(roi: np.ndarray, denoise: bool = True,
     was read as '" #'. Field crops from this form are often 5-10x wider
     than tall, which is exactly the bad case.
     """
+    if roi is None or roi.size == 0:
+        return roi
+
     img = roi.copy()
     if img.ndim == 2:
         img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
@@ -231,11 +317,16 @@ def preprocess_handwritten(roi: np.ndarray, denoise: bool = True,
         else:
             img = cv2.fastNlMeansDenoisingColored(img, h=7, hColor=7)
 
-    if contrast:
+    if contrast or normalize_lighting or suppress_rulings:
         lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
         l, a, b = cv2.split(lab)
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-        l = clahe.apply(l)
+        if normalize_lighting:
+            l = _normalize_lighting_l(l)
+        if suppress_rulings:
+            l = _suppress_rule_lines_l(l)
+        if contrast:
+            clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+            l = clahe.apply(l)
         img = cv2.cvtColor(cv2.merge((l, a, b)), cv2.COLOR_LAB2BGR)
 
     if pad:
@@ -313,16 +404,49 @@ def clean_output(raw: str, field_type: str = None) -> str:
         if kept.count(".") > 1:
             first = kept.find(".")
             kept = kept[:first + 1] + kept[first + 1:].replace(".", "")
+        # 1994-95 SF10 grades often include '%' read as '70' (e.g. '82.29%' -> '82.2970')
+        if re.fullmatch(r"\d{2,3}\.\d{1,2}70", kept):
+            prefix = kept[:-2]
+            try:
+                if 50.0 <= float(prefix) <= 100.0:
+                    kept = prefix
+            except ValueError:
+                pass
+        # Collapse duplicated trailing 2-digit echo (e.g. '845757' -> '8457',
+        # '84.5757' -> '84.57') while leaving 12-digit LRNs untouched.
+        if "." not in kept and len(kept) == 6 and kept[2:4] == kept[4:6]:
+            try:
+                if 50 <= int(kept[:2]) <= 99:
+                    kept = kept[:4]
+            except ValueError:
+                pass
+        elif re.fullmatch(r"\d{2,3}\.(\d{2})\1", kept):
+            kept = kept[:-2]
         return kept
 
     if field_type == "year":
         kept = "".join(ch for ch in text if ch.isdigit() or ch in "-–—/ ")
         kept = kept.replace("–", "-").replace("—", "-").replace("/", "-")
         kept = " ".join(kept.split())          # collapse whitespace
-        kept = kept.replace(" - ", "-").replace("- ", "-").replace(" -", "-")
-        return kept.strip(" -")
+        kept = kept.replace(" - ", "-").replace("- ", "-").replace(" -", "-").strip(" -")
+        year_tokens = re.findall(r"(?:19|20)\d{2}|\d{2}", kept)
+        dedup = []
+        for tok in year_tokens:
+            if not dedup or dedup[-1] != tok:
+                dedup.append(tok)
+        if len(dedup) >= 2 and len(dedup[0]) == 4 and len(dedup[1]) in (2, 4):
+            return f"{dedup[0]}-{dedup[1]}"
+        return kept
 
     if field_type == "text":
+        # Remove printed SF10 sub-labels such as '(Surname) (Given name) (Middle name)'
+        text = re.sub(
+            r"\(\s*(?:surname|given\s+name|middle\s+name|last\s+name|first\s+name|"
+            r"date\s+of\s+birth|place\s+of\s+birth|sex)\s*\)",
+            " ",
+            text,
+            flags=re.IGNORECASE,
+        )
         # Drop known printed-label fragments that bleed in from the left
         # of the crop. Only stripped when followed by a separator or
         # end-of-string, so a real name STARTING with these letters
@@ -330,8 +454,9 @@ def clean_output(raw: str, field_type: str = None) -> str:
         # Very short fragments like "me" are deliberately NOT included -
         # the risk of eating a real surname outweighs the tidiness.
         label_fragments = [
-            "i. name", "l. name", "lrn no", "name", "ame",
-            "division", "district", "school",
+            "i. name", "l. name", "lrn no", "date of birth", "place of birth",
+            "birthplace", "given name", "middle name", "surname",
+            "name", "ame", "division", "district", "school", "sex",
         ]
         separators = " .:-_,;|"
 
@@ -520,7 +645,7 @@ def _run_render_lightweight_hwr(
 
 def run_hwr(roi_bgr: np.ndarray, model_name: str = None,
              field_type: str = None, constrain_numeric: bool = False,
-             num_beams: int = None, max_new_tokens: int = 24,
+             num_beams: int = None, max_new_tokens: int = None,
              field_name: str = None, template_era: str = None) -> dict:
     """
     Run handwriting recognition on a cropped ROI (BGR OpenCV array in, text out).
@@ -543,9 +668,32 @@ def run_hwr(roi_bgr: np.ndarray, model_name: str = None,
         rgb = cv2.cvtColor(processed, cv2.COLOR_BGR2RGB)
         pil_img = Image.fromarray(rgb)
 
+        import torch
         pixel_values = processor(images=pil_img, return_tensors="pt").pixel_values
+        try:
+            dev = next(model.parameters()).device
+            pixel_values = pixel_values.to(dev)
+        except StopIteration:
+            pass
 
-        gen_kwargs = {"max_new_tokens": max_new_tokens}
+        if max_new_tokens is None:
+            if field_type in ("numeric", "year") or field_name == "sex":
+                eff_max_tokens = 16
+            elif field_type == "text":
+                eff_max_tokens = 28
+            else:
+                eff_max_tokens = 24
+        else:
+            eff_max_tokens = max_new_tokens
+
+        gen_kwargs = {"max_new_tokens": eff_max_tokens}
+        is_finetuned = (
+            model_name == FINETUNED_MODEL
+            or "round_00" in str(model_name)
+            or os.path.isdir(str(model_name))
+        )
+        if is_finetuned:
+            gen_kwargs["repetition_penalty"] = 1.35
         if num_beams:
             gen_kwargs["num_beams"] = num_beams
 
@@ -556,7 +704,8 @@ def run_hwr(roi_bgr: np.ndarray, model_name: str = None,
             allowed = _ALLOWED_CACHE[key]
             gen_kwargs["prefix_allowed_tokens_fn"] = lambda batch_id, input_ids: allowed
 
-        generated_ids = model.generate(pixel_values, **gen_kwargs)
+        with torch.no_grad():
+            generated_ids = model.generate(pixel_values, **gen_kwargs)
         text = processor.batch_decode(generated_ids, skip_special_tokens=True)[0]
         raw = text.strip()
         cleaned = clean_output(raw, field_type=field_type)

@@ -12,9 +12,11 @@ Saves:
     Exact Field Match Rate before vs. after training across all Form 137 field types)
 """
 
+import csv
 import json
 import pickle
 import random
+import re
 import time
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -36,24 +38,45 @@ CANONICAL_CORPUS = [
     ("LIMPIO, JOHN REY RENAN", "name", ["LIMPIO, JOHN REY RENAN", "Limpio, John Rey Renan", "LIMPI0, J0HN REY RENAN"]),
     ("Alcabaza, Celia Alaira", "name", ["Alcabaza, Celia Alaira", "ALCABAZA, CELIA ALAIRA", "Alcabaza , Celia Alaira_"]),
     # Schools
-    ("GULOD NATIONAL HIGH SCHOOL", "school", ["GULOD NATIONAL HIGH SCHOOL", "GUL0D NATI0NAL HIGH SCH00L", "Gulod National High School", "GULOD NHS"]),
+    ("GULOD NATIONAL HIGH SCHOOL", "school", ["GULOD NATIONAL HIGH SCHOOL", "GUL0D NATI0NAL HIGH SCH00L", "Gulod National High School", "GULOD NHS", "follow national high school", "among national high school"]),
     ("TAWOG HIGH SCHOOL", "school", ["TAWOG HIGH SCHOOL", "TAW0G HIGH SCH00L", "Tawog High School"]),
-    ("Gulod Barangay High", "school", ["Gulod Barangay High", "GULOD BARANGAY HIGH", "6ulod Barangay High"]),
+    ("Gulod Barangay High", "school", ["Gulod Barangay High", "GULOD BARANGAY HIGH", "6ulod Barangay High", "United Barangay Night"]),
+    ("Gulod BHS", "school", ["Gulod BHS", "GULOD BHS", "Yulod Bills", "khulod Bills", "Gulod B.H.S."]),
+    ("Gulod Brgy. High School", "school", ["Gulod Brgy. High School", "Gulod Brgy. HS.", "Gulod Bgy. H.S.", "Pulled Brgy High School", "Gulod Brgy High School"]),
+    ("Gulod Barangay High School", "school", ["Gulod Barangay High School", "Gulod, Barangay, High, School", "Bulod Barangay High School", "Yulod Banangoag High School"]),
     # Places (District / Division / Birthplace)
     ("CABUYAO", "place", ["CABUYAO", "CABUYA0", "Cabuyao", "CABUYAO, LAGUNA"]),
-    ("LAGUNA", "place", ["LAGUNA", "——— AGUA Year", "LA6UNA", "Laguna"]),
+    ("LAGUNA", "place", ["LAGUNA", "——— AGUA Year", "LA6UNA", "Laguna", "laguna", "Laguna 1", "in Laquina", "daisuna", "stagman"]),
     ("CAMARINES SUR", "place", ["CAMARINES SUR", "CAMAR1NES SUR", "Camarines Sur"]),
+    ("Marinig, Cabuyao, Laguna", "place", ["Marinig, Cabuyao, Laguna", "Marinig Cabuyao Laguna", "Marinig Cabuyao, Laguna", "Marinig, Cabuyao Laguna"]),
+    ("Gulod, Cabuyao, Laguna", "place", ["Gulod, Cabuyao, Laguna", "Gulod Cabuyao Laguna", "GULOD CABUYAO LAGUNA", "Gulod, Cabuyao Laguna"]),
+    ("Baclaran, Cabuyao, Laguna", "place", ["Baclaran, Cabuyao, Laguna", "Baclaran Cabuyao Laguna", "BACLARAN CABUYAO LAGUNA"]),
+    ("Mamatid, Cabuyao, Laguna", "place", ["Mamatid, Cabuyao, Laguna", "Mamatid Cabuyao Laguna", "MAMATID CABUYAO LAGUNA"]),
+    # Sex (1994 SF10)
+    ("Female", "sex", ["Female", "female", "FEMALE", "Melanie", "Fremaine", "ex-fimale"]),
+    ("Male", "sex", ["Male", "male", "MALE", "made", "mole", "mule"]),
     # School Years
     ("2015-2016", "school_year", ["2015-2016", "2O15-2O16", "2015 - 2016", "SY 2015-2016"]),
     ("2010-2011", "school_year", ["2010-2011", "2O1O-2O1I", "2010 - 2011"]),
     ("2008-2009", "school_year", ["2008-2009", "2OO8-2OO9", "2008-2009."]),
     ("2007-2008", "school_year", ["2007-2008", "2OO7-2OO8", "2007 - 2008"]),
     ("1983-84", "school_year", ["1983-84", "I983-84", "1983 - 84", "1983-1984"]),
+    ("1990-1991", "school_year", ["1990-1991", "1990 - 1991", "1990 1991", "19901991", "1990-91", "1960-1991", "1990 - 91"]),
+    ("1989-1990", "school_year", ["1989-1990", "1989-90", "1989 - 90", "1989 90", "1999"]),
+    ("1991", "school_year", ["1991", "I991", "1991 92", "40091"]),
     # General Averages
     ("82", "grade", ["82", "8Z", "B2", "82.0"]),
     ("83.20", "grade", ["83.20", "1983-30", "83.2O", "B3.20"]),
     ("78.20", "grade", ["78.20", "7B.2O", "78.20%"]),
-    ("81", "grade", ["81", "1981", "8I", "B1"]),
+    ("81", "grade", ["81", "1981", "8I", "B1", "810", "81%"]),
+    ("80", "grade", ["80", "8O", "B0", "80.0", "80%"]),
+    ("82.29", "grade", ["82.29", "82.2970", "82.29%", "B2.29", "82.290"]),
+    ("83.57", "grade", ["83.57", "83.5710", "83.57%", "B3.57"]),
+    ("80.28", "grade", ["80.28", "18002820", "80.28%", "8O.28"]),
+    ("84.29", "grade", ["84.29", "84.290", "84.29%", "B4.29"]),
+    ("83.29", "grade", ["83.29", "2332970", "83.29%", "83.2970"]),
+    ("81.14", "grade", ["81.14", "81.000", "81.14%", "B1.14"]),
+    ("79.37", "grade", ["79.37", "19.31", "79.37%", "79.370"]),
     # LRNs
     ("108245090154", "lrn", ["108245090154", "1O8245O9O154", "I08245090154", "108245090154."]),
     # Dates
@@ -105,6 +128,85 @@ def _Perturb_ocr_string(text: str, rng: random.Random) -> str:
     return out
 
 
+def _load_sf10_train_corpus(base_corpus: List[Tuple[str, str, List[str]]]) -> List[Tuple[str, str, List[str]]]:
+    """
+    Augments `base_corpus` READ-ONLY with real optical confusion pairs from
+    `backend/CV/datasets/sf10_train/` (`labels_part1.json`, `labels_part2.json`,
+    and `labels.csv` `baseline_pred` column). Never touches `sf10_holdout`.
+    """
+    sf10_dir = CV_DIR / "datasets" / "sf10_train"
+    part1_path = sf10_dir / "labels_part1.json"
+    part2_path = sf10_dir / "labels_part2.json"
+    csv_path = sf10_dir / "labels.csv"
+    if not (part1_path.is_file() and part2_path.is_file() and csv_path.is_file()):
+        return list(base_corpus)
+
+    try:
+        verified = {}
+        for p in (part1_path, part2_path):
+            with open(p, "r", encoding="utf-8") as jf:
+                verified.update(json.load(jf))
+        with open(csv_path, "r", encoding="utf-8", newline="") as cf:
+            rows = list(csv.DictReader(cf))
+    except Exception:
+        return list(base_corpus)
+
+    field_to_type = {
+        "student_name": "name",
+        "sex": "sex",
+        "date_of_birth": "date",
+        "place_of_birth": "place",
+        "division": "place",
+        "school": "school",
+        "school_year": "school_year",
+        "general_average": "grade",
+    }
+
+    # Index base entries by (lowered_canon, f_type) to avoid duplicate class targets
+    merged: Dict[Tuple[str, str], Tuple[str, str, List[str]]] = {}
+    order_keys: List[Tuple[str, str]] = []
+    for canon, f_type, variants in base_corpus:
+        key = (canon.strip().lower(), f_type)
+        merged[key] = (canon, f_type, list(dict.fromkeys(variants)))
+        order_keys.append(key)
+
+    # Track baseline_pred strings per target to drop ambiguous cross-target strings (e.g. '0', '0 1')
+    bp_targets: Dict[str, set] = {}
+    candidate_pairs: List[Tuple[str, str, str]] = []
+    for row in rows:
+        fn = row.get("crop_filename", "")
+        gt = str(verified.get(fn) or row.get("label") or "").strip()
+        if not gt or gt.startswith("__") or len(gt) < 2:
+            continue
+        f_type = field_to_type.get(row.get("field_name", ""), row.get("data_type", "name"))
+        bp = str(row.get("baseline_pred") or "").strip()
+        canon_key = (gt.lower(), f_type)
+        if bp and len(bp) >= 3:
+            bp_targets.setdefault(bp.lower(), set()).add(canon_key)
+        candidate_pairs.append((gt, f_type, bp))
+
+    for gt, f_type, bp in candidate_pairs:
+        key = (gt.lower(), f_type)
+        has_optical_pair = (
+            bool(bp)
+            and len(bp) >= 3
+            and len(bp_targets.get(bp.lower(), set())) == 1
+            and compute_cer(bp, gt) <= 0.65
+        )
+        if key in merged:
+            canon, ft, variants = merged[key]
+            if gt not in variants:
+                variants.append(gt)
+            if has_optical_pair and bp not in variants:
+                variants.append(bp)
+        elif has_optical_pair:
+            variants = [gt] if bp == gt else [gt, bp]
+            merged[key] = (gt, f_type, variants)
+            order_keys.append(key)
+
+    return [merged[k] for k in order_keys]
+
+
 def train_recognition_model(samples_per_entry: int = 24, seed: int = 42, progress_callback=None) -> dict:
     """
     Trains the Character N-Gram Recognition & Post-Correction Classifier (`ocr_recognition_model.pkl`)
@@ -115,12 +217,14 @@ def train_recognition_model(samples_per_entry: int = 24, seed: int = 42, progres
     WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
     rng = random.Random(seed)
 
+    corpus = _load_sf10_train_corpus(CANONICAL_CORPUS)
+
     raw_texts = []
     field_types = []
     target_labels = []
-    canonical_targets = [item[0] for item in CANONICAL_CORPUS]
+    canonical_targets = [item[0] for item in corpus]
 
-    for label_idx, (canon_val, f_type, variants) in enumerate(CANONICAL_CORPUS):
+    for label_idx, (canon_val, f_type, variants) in enumerate(corpus):
         for i in range(samples_per_entry):
             base_v = rng.choice(variants)
             noisy_v = _Perturb_ocr_string(base_v, rng) if i % 2 == 1 else base_v
@@ -143,7 +247,7 @@ def train_recognition_model(samples_per_entry: int = 24, seed: int = 42, progres
             message=f"Fitting character n-gram recognition & optical repair forest ({len(X_train_txt)} samples)...",
         )
 
-    clf = RandomForestClassifier(n_estimators=140, max_depth=18, random_state=seed)
+    clf = RandomForestClassifier(n_estimators=160, max_depth=None, n_jobs=-1, random_state=seed)
     clf.fit(X_train_vec, y_train)
 
     val_preds = clf.predict(X_val_vec)
@@ -276,8 +380,16 @@ def repair_with_recognition_model(raw_text: str, field_type: str = None) -> dict
             "school": "school",
             "place": "place",
             "date": "date",
+            "sex": "sex",
         }
         mapped_type = type_map.get(field_type or "text", "name")
+
+        # Precision guard: do not overwrite already well-formed school_year or grade strings
+        if mapped_type == "school_year" and re.match(r"^(19|20)\d{2}\s*[-–]\s*(\d{2}|\d{4})$", cleaned_in):
+            return {"value": cleaned_in, "repaired": False, "confidence": 0.0}
+        if mapped_type == "grade" and re.match(r"^\d{2,3}(\.\d{1,2})?$", cleaned_in):
+            return {"value": cleaned_in, "repaired": False, "confidence": 0.0}
+
         query = f"[{mapped_type}] {cleaned_in}"
         vec = vectorizer.transform([query])
         probs = clf.predict_proba(vec)[0]
@@ -286,8 +398,10 @@ def repair_with_recognition_model(raw_text: str, field_type: str = None) -> dict
         candidate = canonical_targets[best_idx]
 
         # Only snap to canonical target when character error distance confirms optical similarity
+        # and confidence meets the higher threshold for structured fields.
+        min_prob = 0.65 if mapped_type in {"school_year", "grade", "lrn", "sex", "date"} else 0.42
         cer = compute_cer(cleaned_in, candidate)
-        if best_prob >= 0.42 and cer <= 0.42:
+        if best_prob >= min_prob and cer <= 0.42:
             return {
                 "value": candidate,
                 "repaired": candidate != cleaned_in,

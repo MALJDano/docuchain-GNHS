@@ -13,8 +13,12 @@ backend/env.txt
 
 # Python virtual environment & cache
 .venv
+.venv-train
+backend/.venv-train/
 __pycache__/
 *.pyc
 
-# Dataset images
+# Dataset images & intermediate training artifacts
 backend/CV/training/dataset_yolo/images/
+backend/CV/datasets/
+backend/CV/model_store/

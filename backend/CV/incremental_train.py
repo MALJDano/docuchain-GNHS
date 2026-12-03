@@ -61,14 +61,55 @@ worth gating on is performance on real documents the model has not seen.
 
 import argparse
 import csv
+import gc
 import json
 import os
 import shutil
+import subprocess
+import sys
 from datetime import datetime, timezone
+
+CV_DIR = os.path.dirname(os.path.abspath(__file__))
+if CV_DIR not in sys.path:
+    sys.path.insert(0, CV_DIR)
 
 STORE_DIR = "model_store"
 REGISTRY = "registry.json"
 BASELINE_MODEL = "microsoft/trocr-base-handwritten"
+
+
+def _is_offline(offline_flag: bool = False) -> bool:
+    return (
+        offline_flag
+        or os.getenv("HF_HUB_OFFLINE") == "1"
+        or os.getenv("TRANSFORMERS_OFFLINE") == "1"
+    )
+
+
+def _load_trocr(model_name: str, offline: bool = False):
+    """Load TrOCR processor and model, honoring HF_HUB_OFFLINE / local cache."""
+    from transformers import TrOCRProcessor, VisionEncoderDecoderModel
+
+    local_only = _is_offline(offline)
+    try:
+        processor = TrOCRProcessor.from_pretrained(model_name, local_files_only=local_only)
+        model = VisionEncoderDecoderModel.from_pretrained(model_name, local_files_only=local_only)
+    except Exception:
+        if local_only:
+            raise
+        processor = TrOCRProcessor.from_pretrained(model_name, local_files_only=True)
+        model = VisionEncoderDecoderModel.from_pretrained(model_name, local_files_only=True)
+    return processor, model
+
+
+def _free_cuda_memory():
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:
+        pass
 
 
 # ---------------------------------------------------------------------------
@@ -203,32 +244,65 @@ def accumulate(sources, holdout_dir):
 # Evaluation (the gate)
 # ---------------------------------------------------------------------------
 
-def evaluate(model_name, holdout_dir):
+def evaluate(model_name, holdout_dir, batch_size: int = 16, offline: bool = False):
     """
     Score a model on the holdout, reusing hwr_accuracy's CER/WER so gate
     numbers are directly comparable to everything else reported.
 
+    Runs batched GPU inference on CUDA when available (clearing VRAM afterwards)
+    so 160+ holdout crops evaluate quickly on an 8 GB RTX 3070 without OOM.
     Returns {"char_acc", "exact_match", "n"} as percentages, or None when
     the holdout has no usable rows.
     """
     import cv2
+    import torch
+    from PIL import Image
     from hwr_accuracy import normalize, compute_cer
-    from hwr_trocr import run_hwr, FIELD_CLEANUP_TYPES
+    from hwr_trocr import preprocess_handwritten, clean_output, FIELD_CLEANUP_TYPES
 
     rows, _ = read_source(holdout_dir)
     if not rows:
         return None
 
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    processor, model = _load_trocr(model_name, offline=offline)
+    model = model.to(device)
+    model.eval()
+
     cers, exact = [], 0
-    for row in rows:
-        img = cv2.imread(row["image_path"])
-        if img is None:
-            continue
-        pred = run_hwr(img, model_name=model_name,
-                        field_type=FIELD_CLEANUP_TYPES.get(row["field"]))["value"]
-        ref, hyp = normalize(row["text"]), normalize(pred)
-        cers.append(compute_cer(ref, hyp))
-        exact += (ref == hyp)
+    batch_rows, batch_pils = [], []
+
+    def _flush():
+        nonlocal exact
+        if not batch_rows:
+            return
+        pixel_values = processor(images=batch_pils, return_tensors="pt").pixel_values.to(device)
+        with torch.no_grad():
+            generated_ids = model.generate(pixel_values, max_new_tokens=32)
+        raw_preds = processor.batch_decode(generated_ids, skip_special_tokens=True)
+        for row, raw in zip(batch_rows, raw_preds):
+            pred = clean_output(raw.strip(), field_type=FIELD_CLEANUP_TYPES.get(row["field"]))
+            ref, hyp = normalize(row["text"]), normalize(pred)
+            cers.append(compute_cer(ref, hyp))
+            exact += (ref == hyp)
+        batch_rows.clear()
+        batch_pils.clear()
+
+    try:
+        for row in rows:
+            img = cv2.imread(row["image_path"])
+            if img is None:
+                continue
+            processed = preprocess_handwritten(img)
+            rgb = cv2.cvtColor(processed, cv2.COLOR_BGR2RGB)
+            batch_rows.append(row)
+            batch_pils.append(Image.fromarray(rgb))
+            if len(batch_rows) >= batch_size:
+                _flush()
+        _flush()
+    finally:
+        del model, processor
+        _free_cuda_memory()
 
     if not cers:
         return None
@@ -311,6 +385,50 @@ def cmd_status(args):
     return 0
 
 
+def _evaluate_isolated(model_name, holdout_dir, batch_size: int = 8, offline: bool = False):
+    """
+    Run `evaluate()` in a fresh Python subprocess so Windows WDDM CUDA context
+    state from training or a prior model never triggers `CUDA error: unknown error`.
+    """
+    cmd = [
+        sys.executable,
+        os.path.abspath(__file__),
+        "eval",
+        model_name,
+        holdout_dir,
+        "--batch-size",
+        str(batch_size),
+        "--json",
+    ]
+    if offline:
+        cmd.append("--offline")
+    env = os.environ.copy()
+    if offline:
+        env["HF_HUB_OFFLINE"] = "1"
+        env["TRANSFORMERS_OFFLINE"] = "1"
+    proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"Isolated eval failed for {model_name}:\n{proc.stderr or proc.stdout}"
+        )
+    last_line = [ln for ln in proc.stdout.strip().splitlines() if ln.strip()][-1]
+    return json.loads(last_line)
+
+
+def cmd_eval(args):
+    res = evaluate(
+        args.model,
+        args.holdout,
+        batch_size=args.batch_size,
+        offline=_is_offline(getattr(args, "offline", False)),
+    )
+    if args.json:
+        print(json.dumps(res))
+    else:
+        print(res)
+    return 0
+
+
 def cmd_champion(args):
     print(champion_model(load_registry(args.store)))
     return 0
@@ -361,13 +479,16 @@ def cmd_train(args):
               "validation loss will be optimistic)")
         train_examples, val_examples = _split_by_row(examples, args.val_split, 42)
 
-    from transformers import (TrOCRProcessor, VisionEncoderDecoderModel,
-                               Seq2SeqTrainer, Seq2SeqTrainingArguments)
+    from transformers import Seq2SeqTrainer, Seq2SeqTrainingArguments
     import torch
 
+    offline = _is_offline(getattr(args, "offline", False))
+    if offline:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
     print(f"\nLoading {started_from}...")
-    processor = TrOCRProcessor.from_pretrained(started_from)
-    model = VisionEncoderDecoderModel.from_pretrained(started_from)
+    processor, model = _load_trocr(started_from, offline=offline)
 
     for cfg in (model.config, model.generation_config):
         cfg.decoder_start_token_id = processor.tokenizer.cls_token_id
@@ -376,29 +497,40 @@ def cmd_train(args):
     model.config.vocab_size = model.config.decoder.vocab_size
     model.generation_config.max_length = 32
     model.generation_config.num_beams = 1
+    model.generation_config.repetition_penalty = 1.35
 
     device = ("cuda" if torch.cuda.is_available()
               else "mps" if torch.backends.mps.is_available()
               else "cpu")
+    use_bf16 = device == "cuda" and torch.cuda.is_bf16_supported()
+    use_fp16 = device == "cuda" and not use_bf16
+    grad_accum = max(1, getattr(args, "grad_accum", 2))
     candidate_dir = os.path.join(args.store, f"round_{round_no:03d}")
-    print(f"Training on {device}, {args.epochs} epoch(s) -> {candidate_dir}")
+    precision = "bf16" if use_bf16 else ("fp16" if use_fp16 else "fp32")
+    print(f"Training on {device} ({precision}), {args.epochs} epoch(s), batch={args.batch_size}x{grad_accum} -> {candidate_dir}")
 
     trainer = Seq2SeqTrainer(
         model=model,
         args=Seq2SeqTrainingArguments(
             output_dir=os.path.join(candidate_dir, "_checkpoints"),
             per_device_train_batch_size=args.batch_size,
-            per_device_eval_batch_size=args.batch_size,
+            per_device_eval_batch_size=min(args.batch_size, 2),
+            gradient_accumulation_steps=grad_accum,
+            eval_accumulation_steps=1,
             num_train_epochs=args.epochs,
             learning_rate=args.learning_rate,
+            max_grad_norm=1.0,
             eval_strategy="epoch" if val_examples else "no",
-            save_strategy="epoch",
+            save_strategy="epoch" if val_examples else "no",
             save_total_limit=1,
             logging_steps=25,
-            predict_with_generate=True,
+            predict_with_generate=False,
             load_best_model_at_end=bool(val_examples),
             metric_for_best_model="eval_loss" if val_examples else None,
-            fp16=(device == "cuda"),
+            bf16=use_bf16,
+            fp16=use_fp16,
+            dataloader_num_workers=0,
+            dataloader_pin_memory=(device == "cuda"),
             report_to=[],
         ),
         train_dataset=build_torch_dataset(train_examples, processor,
@@ -409,24 +541,34 @@ def cmd_train(args):
     trainer.train()
 
     os.makedirs(candidate_dir, exist_ok=True)
-    model.save_pretrained(candidate_dir)
+    trainer.model.config.use_cache = True
+    trainer.model.generation_config.use_cache = True
+    trainer.save_model(candidate_dir)
     processor.save_pretrained(candidate_dir)
     shutil.rmtree(os.path.join(candidate_dir, "_checkpoints"), ignore_errors=True)
+
+    del trainer, model, processor
+    _free_cuda_memory()
 
     # --- the gate ---------------------------------------------------------
     print(f"\n=== Gate: scoring on {holdout} ===")
     print("Both models are scored on crops neither has trained on. Training "
           "loss is not evidence - this is.\n")
 
+    eval_batch_size = getattr(args, "eval_batch_size", 8)
     champion_score = reg["champion_score"]
     if champion_score is None:
         print(f"  scoring champion ({started_from}) ...")
-        champion_score = evaluate(started_from, holdout)
+        champion_score = _evaluate_isolated(
+            started_from, holdout, batch_size=eval_batch_size, offline=offline
+        )
     else:
         print(f"  champion score on record: {champion_score['char_acc']}%")
 
     print(f"  scoring candidate (round {round_no}) ...")
-    candidate_score = evaluate(candidate_dir, holdout)
+    candidate_score = _evaluate_isolated(
+        candidate_dir, holdout, batch_size=eval_batch_size, offline=offline
+    )
 
     if candidate_score is None or champion_score is None:
         print("  Could not score - holdout has no usable labelled rows.")
@@ -494,7 +636,11 @@ def main():
 
     p_tr = sub.add_parser("train", help="Run a training round, then gate it")
     p_tr.add_argument("--epochs", type=int, default=4)
-    p_tr.add_argument("--batch-size", type=int, default=4)
+    p_tr.add_argument("--batch-size", type=int, default=2)
+    p_tr.add_argument("--grad-accum", type=int, default=4,
+                       help="Gradient accumulation steps (default: %(default)s)")
+    p_tr.add_argument("--eval-batch-size", type=int, default=8,
+                       help="Batch size for holdout gate evaluation (default: %(default)s)")
     p_tr.add_argument("--learning-rate", type=float, default=5e-5)
     p_tr.add_argument("--val-split", type=float, default=0.15)
     p_tr.add_argument("--holdout", default=None,
@@ -508,7 +654,17 @@ def main():
     p_tr.add_argument("--augment", action="store_true",
                        help="Train-time augmentation. Measured harmful on this "
                             "project's data; off by default.")
+    p_tr.add_argument("--offline", action="store_true",
+                       help="Force HuggingFace local-cache offline mode (HF_HUB_OFFLINE=1)")
     p_tr.set_defaults(func=cmd_train)
+
+    p_ev = sub.add_parser("eval", help="Evaluate a model on a holdout directory")
+    p_ev.add_argument("model")
+    p_ev.add_argument("holdout")
+    p_ev.add_argument("--batch-size", type=int, default=8)
+    p_ev.add_argument("--offline", action="store_true")
+    p_ev.add_argument("--json", action="store_true")
+    p_ev.set_defaults(func=cmd_eval)
 
     p_st = sub.add_parser("status", help="Show champion, sources and round history")
     p_st.set_defaults(func=cmd_status)

@@ -1,0 +1,94 @@
+{
+    "_fixed_rotation": 0,
+    "_raw_aspect": "landscape",
+    "_reference_image": "IMG_1782.HEIC",
+    "_template_name": "DECS Form 137-A (1994-95 / SF10)",
+    "student_name": {
+        "coordinates": [
+            0.144,
+            0.136,
+            0.318,
+            0.158
+        ],
+        "type": "handwritten",
+        "unit": "fraction",
+        "data_type": "name"
+    },
+    "sex": {
+        "coordinates": [
+            0.155,
+            0.158,
+            0.205,
+            0.173
+        ],
+        "type": "handwritten",
+        "unit": "fraction",
+        "data_type": "sex"
+    },
+    "date_of_birth": {
+        "coordinates": [
+            0.496,
+            0.149,
+            0.638,
+            0.170
+        ],
+        "type": "handwritten",
+        "unit": "fraction",
+        "data_type": "date"
+    },
+    "place_of_birth": {
+        "coordinates": [
+            0.252,
+            0.152,
+            0.436,
+            0.171
+        ],
+        "type": "handwritten",
+        "unit": "fraction",
+        "data_type": "place"
+    },
+    "division": {
+        "coordinates": [
+            0.358,
+            0.132,
+            0.448,
+            0.153
+        ],
+        "type": "handwritten",
+        "unit": "fraction",
+        "data_type": "place"
+    },
+    "school": {
+        "coordinates": [
+            0.533,
+            0.130,
+            0.735,
+            0.152
+        ],
+        "type": "handwritten",
+        "unit": "fraction",
+        "data_type": "school"
+    },
+    "school_year": {
+        "coordinates": [
+            0.666,
+            0.163,
+            0.737,
+            0.184
+        ],
+        "type": "handwritten",
+        "unit": "fraction",
+        "data_type": "school_year"
+    },
+    "general_average": {
+        "coordinates": [
+            0.790,
+            0.160,
+            0.880,
+            0.184
+        ],
+        "type": "handwritten",
+        "unit": "fraction",
+        "data_type": "grade"
+    }
+}
