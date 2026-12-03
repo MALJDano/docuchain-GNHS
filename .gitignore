@@ -66,3 +66,22 @@ backend/CV/checkpoints/
 backend/.venv-*/
 # Local research/benchmark outputs (may contain document-derived data)
 backend/CV/research_runs/
+
+# Privacy cleanup 2026-12-02 (docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md §9).
+# Note: .gitignore does not stop GitHub web uploads or `git add -f`; the
+# server-side check is .github/workflows/privacy-checks.yml.
+crop_*.png
+backend/CV/check*.png
+# Trained weights may memorize training data; keep them out of Git.
+backend/CV/weights/*.pkl
+*.pkl
+*.pt
+*.pth
+*.onnx
+# Ground-truth transcriptions of real records stay outside the repository;
+# only the synthetic placeholder file is tracked.
+**/ground_truth*.json
+!backend/CV/ground_truth.json
+# Operator-held denylists for tools/privacy/scan_record_values.py
+*denylist*.txt
+replacements*.txt

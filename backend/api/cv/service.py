@@ -187,14 +187,19 @@ def extract_form137(
 
     if reference_dir is None:
         reference_dir = REFERENCE_DIR
+    reference_dir = Path(reference_dir)
 
-    if not reference_dir.exists():
-        raise HTTPError(
-            500,
-            message=(
-                "The Form 137 reference image directory does not exist: "
-                f"{reference_dir}"
-            ),
+    # A missing reference directory is a HANDLED state, not a server error.
+    # The registration references were photographs of real student records
+    # and are being removed (docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md, D1/D2);
+    # verified blank structural references do not exist yet. Without them
+    # the pipeline reports 'unknown_template' (auto) or 'unregistered'
+    # (explicit template) and the client offers manual entry. The path is
+    # not logged or returned: it is server layout, not useful to the client.
+    if not reference_dir.is_dir():
+        logger.warning(
+            "Form 137 reference images are not installed; template registration "
+            "is unavailable and pages fall back to manual entry"
         )
 
     # ---------------------------------------------------------

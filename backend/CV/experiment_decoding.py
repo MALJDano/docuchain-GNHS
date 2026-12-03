@@ -42,20 +42,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # Known correct values for the 5-document test set. Fields absent from a
 # template are simply not listed - an absent field is not an OCR failure.
 GROUND_TRUTH = {
-    "IMG_0958": {"general_average": "82", "school_year": "2015-2016",
-                  "lrn": "108245090154", "student_name": "ZABANAL, PEARLY",
-                  "school": "GULOD NATIONAL HIGH SCHOOL"},
-    "IMG_0961": {"general_average": "83.20", "school_year": "2007-2008",
-                  "student_name": "NAELGA, ROWEGINE MAYAO",
-                  "school": "GULOD NHS"},
-    "IMG_0965": {"general_average": "78.20", "school_year": "2010-2011",
-                  "student_name": "LIMPIO, JOHN REY RENAN",
-                  "school": "GULOD NATIONAL HIGH SCHOOL"},
-    "IMG_0971": {"general_average": "81", "school_year": "1983-84",
-                  "student_name": "Alcabaza, Celia Alaira",
-                  "school": "Gulod Barangay High"},
-    "IMG_0981": {"student_name": "NAELGA, ROWEGINE M.",
-                  "school_year": "2008-2009", "school": "TAWOG HIGH SCHOOL"},
+    "IMG_0958": {"general_average": "82", "school_year": "2000-2001",
+                  "lrn": "000000000001", "student_name": "SYNTHETIC, STUDENT ALPHA",
+                  "school": "SYNTHETIC NATIONAL HIGH SCHOOL"},
+    "IMG_0961": {"general_average": "83.20", "school_year": "2001-2002",
+                  "student_name": "SYNTHETIC, STUDENT BRAVO",
+                  "school": "SYNTHETIC SECONDARY SCHOOL"},
+    "IMG_0965": {"general_average": "78.20", "school_year": "2002-2003",
+                  "student_name": "SYNTHETIC, STUDENT CHARLIE",
+                  "school": "SYNTHETIC NATIONAL HIGH SCHOOL"},
+    "IMG_0971": {"general_average": "81", "school_year": "2003-04",
+                  "student_name": "SYNTHETIC, STUDENT DELTA",
+                  "school": "SYNTHETIC HIGH SCHOOL"},
+    "IMG_0981": {"student_name": "SYNTHETIC, STUDENT ECHO",
+                  "school_year": "2004-2005", "school": "SYNTHETIC ACADEMY"},
 }
 
 # Only numeric-ish fields are worth constraining; a name must be able to

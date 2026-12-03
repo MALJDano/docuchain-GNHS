@@ -11,6 +11,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 import numpy as np
 import cv2
 
@@ -30,6 +31,7 @@ from form137_ocr import (
     preprocess_typewriter,
 )
 from table_extract import extract_subjects_open_grid, clean_subject_name
+import validators
 from validators import (
     validate_lrn,
     validate_grade,
@@ -153,14 +155,17 @@ class TestHistoricalEnhancement(unittest.TestCase):
         self.assertEqual(_levenshtein_distance("CABUYAO", "CABYAO"), 1)
         self.assertEqual(_levenshtein_distance("LAGUNA", "LAGUNAA"), 1)
 
-        # Faded photocopy misread of 'TAWOG HIGH SCHOOL' -> 'TAWOG HIG SCHOL' (edit distance 2)
-        faded_school = "TAWOG HIG SCHOL"
+        # Faded photocopy misread of a gazetteer entry (edit distance 2). The
+        # gazetteer is patched with a SYNTHETIC school so this test does not
+        # depend on reference-list contents (privacy cleanup 2026-12-02).
+        faded_school = "SYNTHETIC HIG SCHOL"
         # Gazetteer near-matches are suggestions only: the recognized text is
         # never overwritten with a reference-list entry.
-        school_res = validate_school(faded_school)
+        with mock.patch.object(validators, "DEPED_GAZETTEER", ["SYNTHETIC HIGH SCHOOL", "CAMARINES SUR"]):
+            school_res = validate_school(faded_school)
         self.assertEqual(school_res["status"], "corrected")
         self.assertIsNone(school_res["value"])
-        self.assertEqual(school_res["suggestion"], "TAWOG HIGH SCHOOL")
+        self.assertEqual(school_res["suggestion"], "SYNTHETIC HIGH SCHOOL")
         self.assertEqual(school_res["raw"], faded_school)
 
         # Faded photocopy misread of division 'CAMARINES SUR' -> 'CAMARINES SR' (edit distance 1)

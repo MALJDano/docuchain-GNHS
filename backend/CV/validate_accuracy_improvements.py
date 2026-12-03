@@ -44,7 +44,8 @@ from validators import (
     rank_and_arbitrate_candidates,
 )
 
-# Ground truth from RESULTS.md & manual registrar transcription
+# Ground truth from RESULTS.md & manual registrar transcription  (values replaced with SYNTHETIC placeholders, privacy cleanup 2026-12-02;
+# the source photographs are being destroyed, so this benchmark can no longer be re-run)
 GROUND_TRUTH = {
     "1983": {
         "file": "backend/CV/Images/IMG_0971.HEIC",
@@ -52,8 +53,8 @@ GROUND_TRUTH = {
         "condition": "Faded graphite pencil, yellowed lignin paper, fold creases",
         "truth": {
             "general_average": "81",
-            "school_year": "1983-84",
-            "student_name": "Alcabaza Celia Alaira",
+            "school_year": "2003-04",
+            "student_name": "SYNTHETIC, STUDENT DELTA",
         },
     },
     "2008": {
@@ -61,8 +62,8 @@ GROUND_TRUTH = {
         "regions": "backend/CV/regions_2008.json",
         "condition": "Degraded light photocopy, soft focus blur, broken character strokes",
         "truth": {
-            "student_name": "NAELGA ROWEGINE M.",
-            "school_year": "2008-2009",
+            "student_name": "SYNTHETIC, STUDENT ECHO",
+            "school_year": "2004-2005",
         },
     },
     "2007": {
@@ -70,8 +71,8 @@ GROUND_TRUTH = {
         "regions": "backend/CV/regions_2007.json",
         "condition": "Original document with handwriting",
         "truth": {
-            "student_name": "NAELGA ROWEGINE MAYAO",
-            "school_year": "2007-2008",
+            "student_name": "SYNTHETIC, STUDENT BRAVO",
+            "school_year": "2001-2002",
             "general_average": "83.20",
         },
     },
@@ -80,10 +81,10 @@ GROUND_TRUTH = {
         "regions": "backend/CV/regions_2010.json",
         "condition": "Clean photocopy with faded school header",
         "truth": {
-            "school": "GULOD NATIONAL HIGH SCHOOL",
+            "school": "SYNTHETIC NATIONAL HIGH SCHOOL",
             "general_average": "78.20",
-            "school_year": "2010-2011",
-            "student_name": "LIMPIO, JOHN REY RENAN",
+            "school_year": "2002-2003",
+            "student_name": "SYNTHETIC, STUDENT CHARLIE",
         },
     },
     "2015": {
@@ -91,10 +92,10 @@ GROUND_TRUTH = {
         "regions": "backend/CV/regions_2015_tight.json",
         "condition": "Modern clean document",
         "truth": {
-            "student_name": "ZABANAL, PEARLY",
-            "lrn": "108245090154",
+            "student_name": "SYNTHETIC, STUDENT ALPHA",
+            "lrn": "000000000001",
             "general_average": "82",
-            "school_year": "2015-2016",
+            "school_year": "2000-2001",
         },
     },
 }
@@ -220,10 +221,10 @@ def run_benchmark():
     val_test_cases = [
         # (Field Type, Raw Degraded OCR, Expected Ground Truth, Function)
         ("1983 General Average (TrOCR year hallucination)", "1981", "81", validate_grade),
-        ("1983 School Year (Truncated dash format)", "1983-84", "1983-84", validate_school_year),
+        ("1983 School Year (Truncated dash format)", "2003-04", "2003-04", validate_school_year),
         ("2007 General Average (OCR 'O'/'S' digit confusion)", "8O.5", "80.5", validate_grade),
         ("2010 School Name (Faded photocopy dropped characters)", "GULOD NATONAL HIGH SCHOL", "GULOD NATIONAL HIGH SCHOOL", validate_school),
-        ("2015 LRN (PreP-OCR Optical Confusion: 'O'->'0', 'S'->'5')", "10824S09OI54", "108245090154", validate_lrn),
+        ("2015 LRN (PreP-OCR Optical Confusion: 'O'->'0', 'S'->'5')", "000000S00OI1", "000000500011", validate_lrn),
         ("2008 Student Name (Prose hallucination rejection)", "Attendance 400 000 Illinois", None, validate_name),
     ]
 

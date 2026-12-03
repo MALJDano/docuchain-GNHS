@@ -1,0 +1,53 @@
+# Gitleaks configuration for DocuChain (used by .github/workflows/privacy-checks.yml
+# and locally: gitleaks dir . --config .gitleaks.toml --redact).
+# Extends the default rules with project-specific secrets. See
+# docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md §2.4 and tools/privacy/README.md.
+title = "docuchain"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "uri-with-credentials"
+description = "Connection URI with an embedded user:password (MongoDB, Postgres, MySQL, Redis, AMQP, SMTP, HTTP)"
+regex = '''(?i)\b(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|rediss?|amqps?|smtps?|https?|ftp)://[^\s:/@'"<>]{1,64}:[^\s@'"<>]{3,128}@[^\s'"<>]+'''
+keywords = ["://"]
+
+[[rules]]
+id = "docuchain-secret-assignment"
+description = "Assignment of a DocuChain secret-bearing setting"
+regex = '''(?i)\b(JWT_SECRET(?:_KEY)?|DOCUCHAIN_RECEIPT_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|HF_TOKEN|SECRET_KEY|MONGO(?:DB)?_URI|DATABASE_URL|SMTP_PASS(?:WORD)?|MAIL_PASSWORD|CLOUDINARY_URL|RENDER_API_KEY|VERCEL_TOKEN|ADMIN_PASSWORD|BOOTSTRAP_ADMIN_PASSWORD)\s*[:=]\s*['"]?([^\s'"#]{8,})'''
+secretGroup = 2
+keywords = ["key", "secret", "uri", "url", "pass", "token"]
+
+[[rules]]
+id = "jwt-literal"
+description = "Literal JSON Web Token"
+regex = '''\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'''
+keywords = ["eyj"]
+
+[[rules]]
+id = "render-vercel-token"
+description = "Render / Vercel style tokens"
+regex = '''\b(rnd_[A-Za-z0-9]{20,}|vercel_[A-Za-z0-9]{20,})\b'''
+keywords = ["rnd_", "vercel_"]
+
+# Placeholders in example files and code reading settings from the environment.
+[[allowlists]]
+description = "placeholders and environment lookups"
+regexTarget = "line"
+regexes = [
+  '''(?i)<(username|password|user|cluster|db|host)[^>]*>''',
+  '''(?i)change[-_ ]?this|your[-_][a-z-]*here|replace[-_]?me|placeholder''',
+  '''(?i)os\.environ|getenv\(|process\.env|import\.meta\.env|getattr\(Config''',
+]
+
+[[allowlists]]
+description = "generated / vendored / reviewed paths"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.venv[^/]*/''',
+  '''package-lock\.json$''',
+  '''^docs/artifacts/''',
+  '''^tools/privacy/allowed_12digit\.sha256$''',
+]

@@ -1,0 +1,61 @@
+# Privacy and secret checks (docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md §9).
+# Server-side on purpose: the student photographs arrived through GitHub web
+# uploads, which bypass any local hook.
+#
+# Until the approved history rewrite runs, the OLD history still contains a
+# leaked env file and student data, so Gitleaks scans the current tree and the
+# commits of the push/PR only - never the whole history.
+name: privacy-checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      # From the official release checksums file (gitleaks_8.30.1_checksums.txt).
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Repository policy (forbidden files, binaries, size, LRN-shaped numbers, synthetic ground truth)
+        run: python tools/privacy/policy_check.py
+
+      - name: Install Gitleaks (pinned, checksum-verified, job-local)
+        run: |
+          set -euo pipefail
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
+
+      - name: Gitleaks - current tree
+        run: |
+          # Images and weights pending removal are binary; Gitleaks skips them.
+          "$RUNNER_TEMP/gitleaks" dir . --config .gitleaks.toml --redact --no-banner
+
+      - name: Gitleaks - commits in this push / pull request
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            range="${{ github.event.before }}..${{ github.sha }}"
+          else
+            range="${{ github.sha }}~1..${{ github.sha }}"
+          fi
+          "$RUNNER_TEMP/gitleaks" git . --config .gitleaks.toml --redact --no-banner --log-opts="$range"

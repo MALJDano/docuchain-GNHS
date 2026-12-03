@@ -12,7 +12,7 @@ from api.landing.service import DEFAULT_CONTENT
 class LandingTests(unittest.TestCase):
     def setUp(self):
         self.app = APIFlask(__name__)
-        self.app.config.update(TESTING=True, JWT_SECRET_KEY="landing-test-secret-key-long-enough")
+        self.app.config.update(TESTING=True, JWT_SECRET_KEY="landing-test-secret-key-long-enough")  # gitleaks:allow (test placeholder, not a credential)
         JWTManager(self.app)
         self.app.register_blueprint(bp)
         self.client = self.app.test_client()

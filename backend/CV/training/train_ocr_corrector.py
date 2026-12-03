@@ -32,37 +32,40 @@ WEIGHTS_DIR = Path(os.environ.get("DOCUCHAIN_WEIGHTS_DIR", str(CV_DIR / "weights
 
 # Canonical Form 137 vocabulary & optical confusion pairs observed across 1983-2015 templates
 CANONICAL_CORPUS = [
+    # SYNTHETIC values only (privacy cleanup 2026-12-02): the original corpus was
+    # built from real, now-expired student records. The confusion PATTERNS
+    # (O/0, I/1, Z/2, B/8, S/5, G/6, stray punctuation, label prefixes) are kept.
     # Student Names
-    ("ZABANAL, PEARLY", "name", ["ZABANAL, PEARLY", "Zapanal , Pearly .", "ame ZABANAL, PEARLY", "ZABANAL PEARLY_"]),
-    ("NAELGA, ROWEGINE MAYAO", "name", ["NAELGA, ROWEGINE MAYAO", "NAELGA, ROWEGINE M.", "Naelga , Rowegine Mayao", "NAEL6A, R0WEGINE MAYA0"]),
-    ("LIMPIO, JOHN REY RENAN", "name", ["LIMPIO, JOHN REY RENAN", "Limpio, John Rey Renan", "LIMPI0, J0HN REY RENAN"]),
-    ("Alcabaza, Celia Alaira", "name", ["Alcabaza, Celia Alaira", "ALCABAZA, CELIA ALAIRA", "Alcabaza , Celia Alaira_"]),
+    ("SYNTHETIC, STUDENT ALPHA", "name", ["SYNTHETIC, STUDENT ALPHA", "SYNTHET1C , STUDENT .", "ame SYNTHETIC, STUDENT ALPHA", "SYNTHETIC, STUDENT ALPHA_"]),
+    ("SYNTHETIC, STUDENT BRAVO", "name", ["SYNTHETIC, STUDENT BRAVO", "SYNTHETIC , STUDENT BRAV0", "SYNTHETIC,STUDENT BRAVO", "SYNTHETIC, STUDENT BRAVO"]),
+    ("SYNTHETIC, STUDENT CHARLIE", "name", ["SYNTHETIC, STUDENT CHARLIE", "SYNTHETIC, STUDENT CHARL1E", "SYNTHET1C, 5TUDENT CHARLIE"]),
+    ("SYNTHETIC, STUDENT DELTA", "name", ["SYNTHETIC, STUDENT DELTA", "SYNTHETIC , STUDENT DELTA", "SYNTHETIC, STUDENT DELTA_"]),
     # Schools
-    ("GULOD NATIONAL HIGH SCHOOL", "school", ["GULOD NATIONAL HIGH SCHOOL", "GUL0D NATI0NAL HIGH SCH00L", "Gulod National High School", "GULOD NHS"]),
-    ("TAWOG HIGH SCHOOL", "school", ["TAWOG HIGH SCHOOL", "TAW0G HIGH SCH00L", "Tawog High School"]),
-    ("Gulod Barangay High", "school", ["Gulod Barangay High", "GULOD BARANGAY HIGH", "6ulod Barangay High"]),
+    ("SYNTHETIC NATIONAL HIGH SCHOOL", "school", ["SYNTHETIC NATIONAL HIGH SCHOOL", "SYNTHET1C NATI0NAL HIGH SCH00L", "SYNTHETIC NATIONAL HIGH SCHOOL", "SYNTHETIC SECONDARY SCHOOL"]),
+    ("SYNTHETIC ACADEMY", "school", ["SYNTHETIC ACADEMY", "SYNTHET1C ACADEMY", "SYNTHETIC ACADEMY"]),
+    ("SYNTHETIC HIGH SCHOOL", "school", ["SYNTHETIC HIGH SCHOOL", "SYNTHETIC HIGH SCHOOL", "5ynthetic Hi6h School"]),
     # Places (District / Division / Birthplace)
     ("CABUYAO", "place", ["CABUYAO", "CABUYA0", "Cabuyao", "CABUYAO, LAGUNA"]),
     ("LAGUNA", "place", ["LAGUNA", "——— AGUA Year", "LA6UNA", "Laguna"]),
     ("CAMARINES SUR", "place", ["CAMARINES SUR", "CAMAR1NES SUR", "Camarines Sur"]),
     # School Years
-    ("2015-2016", "school_year", ["2015-2016", "2O15-2O16", "2015 - 2016", "SY 2015-2016"]),
-    ("2010-2011", "school_year", ["2010-2011", "2O1O-2O1I", "2010 - 2011"]),
-    ("2008-2009", "school_year", ["2008-2009", "2OO8-2OO9", "2008-2009."]),
-    ("2007-2008", "school_year", ["2007-2008", "2OO7-2OO8", "2007 - 2008"]),
-    ("1983-84", "school_year", ["1983-84", "I983-84", "1983 - 84", "1983-1984"]),
+    ("2000-2001", "school_year", ["2000-2001", "2OOO-2OO1", "2000 - 2001", "SY 2000-2001"]),
+    ("2002-2003", "school_year", ["2002-2003", "2OO2-2OO3", "2002 - 2003"]),
+    ("2004-2005", "school_year", ["2004-2005", "2OO4-2OO5", "2004-2005."]),
+    ("2001-2002", "school_year", ["2001-2002", "2OO1-2OO2", "2001 - 2002"]),
+    ("2003-04", "school_year", ["2003-04", "2OO3-04", "2003 - 04", "2003-2004"]),
     # General Averages
     ("82", "grade", ["82", "8Z", "B2", "82.0"]),
     ("83.20", "grade", ["83.20", "1983-30", "83.2O", "B3.20"]),
     ("78.20", "grade", ["78.20", "7B.2O", "78.20%"]),
     ("81", "grade", ["81", "1981", "8I", "B1"]),
     # LRNs
-    ("108245090154", "lrn", ["108245090154", "1O8245O9O154", "I08245090154", "108245090154."]),
+    ("000000000001", "lrn", ["000000000001", "OOOOOOOOOOO1", "00000000000I", "000000000001."]),
     # Dates
-    ("AUGUST 23, 2003", "date", ["AUGUST 23, 2003", "AUGUST 23, 2OO3", "August 23, 2003"]),
-    ("OCTOBER 30, 1995", "date", ["OCTOBER 30, 1995", "0CTOBER 3O, 1995", "October 30, 1995"]),
-    ("NOVEMBER 1, 1998", "date", ["NOVEMBER 1, 1998", "N0VEMBER I, 1998", "November 1, 1998"]),
-    ("November 20, 1970", "date", ["November 20, 1970", "NOVEMBER 20, 1970", "November 2O, I97O"]),
+    ("May 5, 1994", "date", ["May 5, 1994", "MAY 5, I994", "May S, 1994"]),
+    ("March 3, 1992", "date", ["March 3, 1992", "MARCH 3, 199Z", "March 3, 1992"]),
+    ("April 4, 1993", "date", ["April 4, 1993", "April 4, 1993", "Apri1 4, I993"]),
+    ("January 1, 1990", "date", ["January 1, 1990", "JANUARY 1, 199O", "January 1, 1990"]),
 ]
 
 

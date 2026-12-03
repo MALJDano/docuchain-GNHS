@@ -5,6 +5,7 @@ Unit & Integration Tests for Auth Config, Login Token Flow, and /api/auth/me
 """
 
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -12,6 +13,45 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from config import Config
+
+
+# Keys whose example values must be placeholders.
+_SECRET_KEYS = ("MONGO_URI", "JWT_SECRET_KEY", "GEMINI_API_KEY", "DOCUCHAIN_RECEIPT_KEY",
+                "SECRET_KEY", "API_KEY", "PASSWORD", "TOKEN")
+_PLACEHOLDER = re.compile(r"(?i)(<[^>]+>|change[-_ ]?this|your[-_]|example|placeholder|xxx|replace[-_]?me|^$)")
+
+
+def env_example_problems(content: str) -> list:
+    """
+    Shape check for .env.example files. Returns 'KEY: reason' strings and
+    never echoes a value. A secret-bearing key passes only when it is empty
+    or visibly a placeholder; a URI passes only when it carries no
+    credentials, or placeholder credentials and a placeholder/local host.
+    """
+    problems = []
+    for raw in content.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = (part.strip() for part in line.split("=", 1))
+        value = value.strip("'\"")
+        if not any(marker in key.upper() for marker in _SECRET_KEYS):
+            continue
+        if re.search(r"AIza[0-9A-Za-z_-]{20,}", value):
+            problems.append(f"{key}: looks like a Google API key")
+            continue
+        uri = re.match(r"(?i)^[a-z][a-z0-9+.-]*://(?:([^:@/]*):([^@/]*)@)?([^/?#]*)", value)
+        if uri:
+            user, password, host = uri.groups()
+            if password is not None:
+                if not (_PLACEHOLDER.search(user or "") and _PLACEHOLDER.search(password)):
+                    problems.append(f"{key}: URI carries non-placeholder credentials")
+                elif not (_PLACEHOLDER.search(host) or host.startswith(("localhost", "127.0.0.1"))):
+                    problems.append(f"{key}: URI points at a non-placeholder host")
+            continue
+        if not _PLACEHOLDER.search(value):
+            problems.append(f"{key}: value is not an obvious placeholder")
+    return problems
 
 
 class TestAuthLoginFlow(unittest.TestCase):
@@ -71,20 +111,48 @@ class TestAuthLoginFlow(unittest.TestCase):
         self.assertIn("resolveApiBaseUrl(import.meta.env)", client_js)
 
     def test_env_examples_contain_placeholders_and_no_real_secrets(self):
-        backend_example = (Path(__file__).resolve().parent / ".env.example").read_text(
-            encoding="utf-8"
-        )
-        root_example = (Path(__file__).resolve().parent.parent / ".env.example").read_text(
-            encoding="utf-8"
-        )
-
-        for content in [backend_example, root_example]:
+        # Privacy cleanup (docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md, C4): this
+        # test used to embed the leaked production values to assert they were
+        # absent - which published them again. It now checks by SHAPE only:
+        # every secret-bearing key must hold an obvious placeholder.
+        backend_dir = Path(__file__).resolve().parent
+        for path in (backend_dir / ".env.example", backend_dir.parent / ".env.example"):
+            content = path.read_text(encoding="utf-8")
             self.assertIn("MONGO_URI=", content)
             self.assertIn("JWT_SECRET_KEY=", content)
-            # Ensure actual compromised credentials are never in example templates
-            self.assertNotIn("***REMOVED-CREDENTIAL***", content)
-            self.assertNotIn("***REMOVED-CREDENTIAL***", content)
-            self.assertNotIn("***REMOVED-CREDENTIAL***", content)
+            self.assertEqual(env_example_problems(content), [], str(path.name))
+
+    def test_env_example_checker_rejects_realistic_credentials(self):
+        # Clearly SYNTHETIC fixtures, assembled at runtime so that secret
+        # scanners do not mistake this file for a leak. None of them is, or
+        # was ever, a real credential.
+        fake_host = "cluster-synthetic." + "q1w2e3" + ".mongodb.net"
+        fake_uri = "mongodb+srv://" + "synthetic_user" + ":" + "Synth3tic" + "Pass" + "@" + fake_host + "/db"
+        fake_jwt = "synthetic" + "-jwt-" + "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+        fake_google = "AI" + "za" + "SyNTHETIC" + "0" * 26
+        content = "\n".join([
+            "MONGO_URI=" + fake_uri,
+            "JWT_SECRET_KEY=" + fake_jwt,
+            "GEMINI_API_KEY=" + fake_google,
+        ])
+        problems = env_example_problems(content)
+        self.assertEqual(sorted(p.split(":")[0] for p in problems),
+                         ["GEMINI_API_KEY", "JWT_SECRET_KEY", "MONGO_URI"])
+        # Problems name the key and the reason, never the value.
+        for p in problems:
+            self.assertNotIn("Synth3tic", p)
+            self.assertNotIn("a1b2c3d4", p)
+
+    def test_env_example_checker_accepts_placeholders(self):
+        # Placeholder lines (gitleaks:allow - these are the shapes we WANT).
+        content = "\n".join([
+            "MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/docuchain",
+            "MONGO_URI_LOCAL=" + "mongodb://localhost:27017/docuchain",
+            "JWT_SECRET_KEY=" + "change-this-to-a-secure-random-secret",
+            "GEMINI_API_KEY=" + "your-gemini-api-key-here",
+            "DOCUCHAIN_RECEIPT_KEY=",
+        ])
+        self.assertEqual(env_example_problems(content), [])
 
 
 if __name__ == "__main__":

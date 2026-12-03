@@ -70,18 +70,16 @@ _PREP_OCR_NUMERIC_MAP = {
 
 # Local institutional gazetteer for fuzzy dictionary verification
 DEPED_GAZETTEER = [
+    # Institution-level reference names only. Entries that were taken from
+    # individual (now-expired) student records - other high schools and
+    # elementary schools - were removed in the privacy cleanup of 2026-12-02.
+    # Extend from an authorized, non-record source (e.g. an official DepEd
+    # school list), never from transcribed records.
     "GULOD NATIONAL HIGH SCHOOL",
-    "GULOD NHS",
     "CABUYAO",
     "LAGUNA",
     "CALAMBA",
     "CAMARINES SUR",
-    "SAN ROQUE ELEM. SCH.",
-    "SAN ROQUE ELEMENTARY SCHOOL",
-    "MARINIG SOUTH ELEM.",
-    "TAWOG HIGH SCHOOL",
-    "GULOD BARANGAY HIGH",
-    "GULOD ELEM. SCHOOL",
 ]
 
 
@@ -418,7 +416,7 @@ def validate_school(raw: str, require_keyword: bool = True) -> dict:
     contains an institution word - SCHOOL, NHS, HIGH, ELEMENTARY, ACADEMY,
     COLLEGE. Requiring one catches hallucinations that are otherwise
     indistinguishable from a name: TrOCR returned 'million union' for
-    'GULOD NHS' and it passed every other check (alphabetic, two real
+    'SYNTHETIC HIGH SCHOOL' and it passed every other check (alphabetic, two real
     words, no prose markers, no boilerplate). Shape alone cannot separate
     those; domain knowledge can.
 
@@ -547,7 +545,7 @@ def validate_sex(raw: str) -> dict:
 
 def validate_date(raw: str) -> dict:
     """
-    Validates date formats like 'OCTOBER 30, 1995', 'NOVEMBER 1, 1998', '1995-10-30'.
+    Validates date formats like 'January 1, 1990', '03/03/1992', '2000-01-31'.
     Includes PreP-OCR optical character confusion repair for year/day digits.
     """
     if not raw or not raw.strip():

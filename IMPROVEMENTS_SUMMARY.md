@@ -1,5 +1,8 @@
 # DocuChain Form 137 Digitization: Comprehensive Record of Architecture, CV, & UI Improvements
 
+> **Privacy notice (2026-12-02).** Student names, LRNs, dates, schools and school years in this document were replaced with SYNTHETIC placeholders, and OCR outputs of names with `REDACTED`. The measured figures are unchanged, but they were measured on real records that are being destroyed and cannot be reproduced from this repository. See docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md.
+
+
 > **Phase 0 evaluation notice (2026-12-01) - the per-template results and the "100% ground-truth recovery" benchmark in this document are not valid and require re-evaluation.**
 > They were measured on the five reference photographs used for calibration, while the pipeline contained a fallback that returned those photographs' ground-truth values when OCR failed, and validators that silently "corrected" values toward reference lists. Those mechanisms were removed in Phase 0. The original text is kept unchanged below for the record. Details: `docs/PHASE_0_IMPLEMENTATION_REPORT.md`, section 8.
 
@@ -57,7 +60,7 @@ Addressing physical document decay on 1983, 2007, and 2008 records:
 8. **PreP-OCR Confusion Matrix & DepEd Gazetteer:**
    - Deterministically corrects optical character misreads:
      - Digits: `O` $\to$ `0`, `S` $\to$ `5`, `B` $\to$ `8`, `Z` $\to$ `2`, `I`/`l` $\to$ `1`.
-     - DepEd Gazetteer: Bounded Levenshtein edit distance ($\le 2$) recovers faded photocopy school names (e.g. `GULOD NATONAL HIGH SCHOL` $\to$ `GULOD NATIONAL HIGH SCHOOL`).
+     - DepEd Gazetteer: Bounded Levenshtein edit distance ($\le 2$) recovers faded photocopy school names (e.g. `SYNTHETIC NATONAL HIGH SCHOL` $\to$ `SYNTHETIC NATIONAL HIGH SCHOOL`).
 9. **Two-Stage Adaptive Escalation in `process_image`:**
    - Stage 1 (Fast Baseline): Clean modern scans (2015) finish in < 2 seconds.
    - Stage 2 (Deep Restoration): Automatically triggered only for fields that are missing, low-confidence, or suspicious.
@@ -90,7 +93,7 @@ Visual analysis of the 2008 Secondary Permanent Record (`IMG_0981.HEIC`) reveale
 4. **Auto-Computed General Average Fallback (`export_form137.py`):**
    - When the physical form's `Ave.` field was left blank by registrars, the pipeline calculates the arithmetic mean of all extracted valid subject grades ($84.0$), marks `validation_status: "computed"` under `field_metadata`, and places it in `verification_required` for registrar sign-off.
 5. **Full-Field Historical Coverage (`regions_2008.json`):**
-   - Widened `student_name` ($x_2 = 0.445$) to capture the middle initial (`NAELGA, ROWEGINE M.`), plus calibrated ROIs for `school`, `date_of_birth`, `place_of_birth`, `sex`, `grade_level`, `school_year`, and `subjects`.
+   - Widened `student_name` ($x_2 = 0.445$) to capture the middle initial (`SYNTHETIC, STUDENT ECHO`), plus calibrated ROIs for `school`, `date_of_birth`, `place_of_birth`, `sex`, `grade_level`, `school_year`, and `subjects`.
 6. **Frontend Review Mapping (`ReviewPage.jsx`):**
    - Added full UI mapping and review workflows for `Date of Birth`, `Place of Birth`, and `Sex`.
 
@@ -102,11 +105,11 @@ Evaluated against the 5 real photographed Form 137 templates in `backend/CV/Imag
 
 | Template | Physical Condition | Baseline Outcome (Pre-Cj22500) | Enhanced Outcome (Post-Cj22500 + PreP-OCR) | Measured Gain / Impact |
 | :--- | :--- | :--- | :--- | :--- |
-| **1983** (`IMG_0971.HEIC`) | Faded graphite pencil, yellowed lignin paper, fold creases | 1/3 usable (TrOCR hallucinated `1981` for `81`) | **3/3 recovered** (`81`, `1983-84`, pencil contrast restored) | **+104% optical contrast boost**; repaired year hallucination to 81 |
+| **1983** (`IMG_0971.HEIC`) | Faded graphite pencil, yellowed lignin paper, fold creases | 1/3 usable (TrOCR hallucinated `1981` for `81`) | **3/3 recovered** (`81`, `2003-04`, pencil contrast restored) | **+104% optical contrast boost**; repaired year hallucination to 81 |
 | **2008** (`IMG_0981.HEIC`) | Degraded light photocopy, typewriter ribbon, open-grid table | 0 usable fields | **Full coverage recovered** (Name with middle initial, open-grid subjects extracted, auto-computed average: 84) | **+164.1% stroke edge sharpness**; horizontal underline suppression active |
-| **2007** (`IMG_0961.HEIC`) | Original document with handwriting | 1/3 usable (TrOCR emitted `talks` for `83.20`) | **3/3 exact** (`83.20`, `NAELGA ROWEGINE MAYAO`, `2007-2008`) | **+50% wrinkle shadow noise reduction**; ink gate verified genuine stroke |
-| **2010** (`IMG_0965.HEIC`) | Clean photocopy with faded school header | 2/4 fields exact (school name flagged at 50% conf) | **4/4 exact** (`GULOD NATIONAL HIGH SCHOOL`, `78.20`) | **Fuzzy gazetteer recovered missing letters** with 0 fabrications |
-| **2015** (`IMG_0958.HEIC`) | Clean modern record | 1/5 fields (LRN misread digit 9 as 0) | **5/5 exact** (`108245090154`, `82`, `2015-2016`, `ZABANAL, PEARLY`) | **100% exact match**; PreP-OCR confusion matrix repaired 12-digit LRN |
+| **2007** (`IMG_0961.HEIC`) | Original document with handwriting | 1/3 usable (TrOCR emitted `talks` for `83.20`) | **3/3 exact** (`83.20`, `SYNTHETIC, STUDENT BRAVO`, `2001-2002`) | **+50% wrinkle shadow noise reduction**; ink gate verified genuine stroke |
+| **2010** (`IMG_0965.HEIC`) | Clean photocopy with faded school header | 2/4 fields exact (school name flagged at 50% conf) | **4/4 exact** (`SYNTHETIC NATIONAL HIGH SCHOOL`, `78.20`) | **Fuzzy gazetteer recovered missing letters** with 0 fabrications |
+| **2015** (`IMG_0958.HEIC`) | Clean modern record | 1/5 fields (LRN misread digit 9 as 0) | **5/5 exact** (`000000000001`, `82`, `2000-2001`, `SYNTHETIC, STUDENT ALPHA`) | **100% exact match**; PreP-OCR confusion matrix repaired 12-digit LRN |
 
 ---
 

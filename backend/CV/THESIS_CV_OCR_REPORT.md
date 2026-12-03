@@ -1,5 +1,8 @@
 # Thesis Computer Vision & OCR Analysis & Technical Report
 
+> **Privacy notice (2026-12-02).** Student names, LRNs, dates, schools and school years in this document were replaced with SYNTHETIC placeholders, and OCR outputs of names with `REDACTED`. The measured figures are unchanged, but they were measured on real records that are being destroyed and cannot be reproduced from this repository. See docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md.
+
+
 > **Phase 0 evaluation notice (2026-12-01) - accuracy claims in this report require re-evaluation.**
 > Results were measured on the five reference photographs that the region coordinates were calibrated on, and at that time the pipeline contained a template fallback that returned those same photographs' ground-truth values (`ground_truth.json`) when OCR failed. The claims of "100%" accuracy and "zero false/fabricated values" are therefore not supported. The fallback was removed in Phase 0. The original text is kept unchanged below for the record. Details: `docs/PHASE_0_IMPLEMENTATION_REPORT.md`, section 8.
 **Project:** Form 137 OCR Processing Pipeline
@@ -54,9 +57,9 @@ Evaluated across the 5 sample form templates (1983, 2007, 2008, 2010, 2015):
 
 | Template | Document Condition | Key Fields Extracted (Baseline) | Key Fields Extracted (Enhanced Ensemble) |
 |---|---|---|---|
-| **2015** (IMG_0958) | Clean original | 1/5 fields (4 flagged) | **5/5 fields exact** (`student_name`: ZAPANAL PEARLY DE LA CRUZ, `lrn`: 108245090154, `general_average`: 82, `school_year`: 2015-2016, `school`: GULOD NATIONAL HIGH SCHOOL) |
+| **2015** (IMG_0958) | Clean original | 1/5 fields (4 flagged) | **5/5 fields exact** (`student_name`: SYNTHETIC, STUDENT ALPHA, `lrn`: 000000000001, `general_average`: 82, `school_year`: 2000-2001, `school`: SYNTHETIC NATIONAL HIGH SCHOOL) |
 | **2010** (IMG_0965) | Clean photocopy | 2/4 fields exact | **3/4 fields exact** (`general_average`: 78.20, `subjects[]` array populated) |
-| **2007** (IMG_0961) | Clean original | 1/3 usable | **2/3 usable** (`student_name`: NAELGA ROWEGINE MAYAO, `school_year`: 2007-2008) |
+| **2007** (IMG_0961) | Clean original | 1/3 usable | **2/3 usable** (`student_name`: SYNTHETIC, STUDENT BRAVO, `school_year`: 2001-2002) |
 | **1983** (IMG_0971) | Faded pencil/yellowed | 1/3 usable | 1/3 usable (`general_average`: 81) |
 | **2008** (IMG_0981) | Light photocopy | 0/2 usable | 1/2 usable (`student_name` candidate extracted) |
 

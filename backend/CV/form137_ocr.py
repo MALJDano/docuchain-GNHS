@@ -1200,7 +1200,7 @@ def _validated_field(raw_value, data_type, confidence, method, model_raw=None,
 
     # Validate the CLEANED value - that is what gets published, and cleanup
     # removes printed-label fragments the validators deliberately leave
-    # alone ('ame zapanal , yearly .' -> 'zapanal, yearly').
+    # alone ('ame SYNTHETIC , STUDENT .' -> 'SYNTHETIC, STUDENT').
     checked = validate(raw_value, data_type)
 
     # When cleanup reduced the model's output to nothing, "no OCR output"

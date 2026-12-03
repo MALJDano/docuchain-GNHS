@@ -52,9 +52,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 # Filipino surnames and given names, so synthetic names resemble the real
-# distribution rather than generic English ones.
+# distribution rather than generic English ones. The pools are independent
+# placeholder lists: entries once copied from real student records were
+# replaced in the privacy cleanup of 2026-12-02, and
+# backend/test_privacy_cleanup.py checks that no pool token matches a real record.
 SURNAMES = [
-    "ZABANAL", "NAELGA", "LIMPIO", "ALCABAZA", "DELA CRUZ", "SANTOS",
+    "LAZARO", "SORIANO", "DE GUZMAN", "PADILLA", "DELA CRUZ", "SANTOS",
     "REYES", "MENDOZA", "GARCIA", "BAUTISTA", "OCAMPO", "RAMOS",
     "AQUINO", "VILLANUEVA", "CASTRO", "FLORES", "RIVERA", "TORRES",
     "GONZALES", "DOMINGO", "NAVARRO", "SALAZAR", "PASCUAL", "MARQUEZ",
@@ -62,14 +65,14 @@ SURNAMES = [
 ]
 
 GIVEN_NAMES = [
-    "PEARLY", "ROWEGINE", "JOHN REY RENAN", "CELIA", "JUAN", "MARIA",
+    "ALLAN", "LORNA", "RONALD", "TERESITA", "JUAN", "MARIA",
     "JOSE", "ANA", "PEDRO", "ROSA", "MIGUEL", "CARMEN", "ANGELO",
     "JASMINE", "MARK", "GRACE", "PAOLO", "KRISTINE", "DANIEL", "ALTHEA",
     "FRANCIS", "MICHELLE", "RAFAEL", "BEA", "NOEL", "IVY", "RENATO",
 ]
 
 MIDDLE_NAMES = [
-    "DE LA CRUZ", "MAYAO", "ALAIRA", "SANTOS", "REYES", "M.", "A.",
+    "DE LA CRUZ", "PANGILINAN", "DIMAANO", "SANTOS", "REYES", "M.", "A.",
     "B.", "C.", "GARCIA", "LOPEZ", "TAN", "SY", "VELASCO",
 ]
 

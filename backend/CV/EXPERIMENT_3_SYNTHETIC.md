@@ -78,7 +78,7 @@ The failure mode is specific and points at the cause:
 | `83.20` | `1983203320` | `18383832020` |
 
 **The model repeats fragments and loses structure.** It still perceives
-the content - `81` appears inside `810102`, `NAELGA` survives as `NAGAGA`
+the content - `81` appears inside `810102`, and a surname (redacted) survives as a misspelled fragment
 - so the vision encoder is intact. What degraded is the decoder's sense of
 where a sequence ends.
 

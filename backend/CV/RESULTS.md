@@ -1,5 +1,8 @@
 # Form 137 CV/OCR — Results & Methodology
 
+> **Privacy notice (2026-12-02).** Student names, LRNs, dates, schools and school years in this document were replaced with SYNTHETIC placeholders, and OCR outputs of names with `REDACTED`. The measured figures are unchanged, but they were measured on real records that are being destroyed and cannot be reproduced from this repository. See docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md.
+
+
 > **Phase 0 notice (2026-12-01).** These results were measured on the five reference photographs that the region files were calibrated on (no held-out images), so they are development observations, not accuracy estimates. Some behaviour described here has since changed (validator corrections are now suggestions requiring review). Details: `docs/PHASE_0_IMPLEMENTATION_REPORT.md`, section 8.
 
 Consolidated record of what was built, what was measured, and what was
@@ -39,20 +42,20 @@ Ground truth established by reading each document by eye.
 | Doc | Template | Field | Output | Truth | Verdict |
 |---|---|---|---|---|---|
 | 0958 | 2015 | general_average | `82` | `82` | exact |
-| 0958 | 2015 | school_year | `2015-2016` | `2015-2016` | exact |
-| 0958 | 2015 | lrn | `108245000154` | `108245090154` | 11/12 digits |
-| 0958 | 2015 | student_name | `zapanal, yearly` | `ZABANAL, PEARLY` | close |
-| 0961 | 2007 | school_year | `2007-2008` | `2007-2008` | exact |
-| 0961 | 2007 | student_name | `Naelga Roweigne Mayo` | `NAELGA ROWEGINE MAYAO` | close |
+| 0958 | 2015 | school_year | `2000-2001` | `2000-2001` | exact |
+| 0958 | 2015 | lrn | `000000000007` | `000000000001` | 11/12 digits |
+| 0958 | 2015 | student_name | `REDACTED, REDACTED` | `SYNTHETIC, STUDENT ALPHA` | close |
+| 0961 | 2007 | school_year | `2001-2002` | `2001-2002` | exact |
+| 0961 | 2007 | student_name | `REDACTED REDACTED REDACTED` | `SYNTHETIC, STUDENT BRAVO` | close |
 | 0961 | 2007 | general_average | flagged | `83.20` | fail |
 | 0965 | 2010 | general_average | `78.20` | `78.20` | exact |
-| 0965 | 2010 | school_year | `2010-2011` | `2010-2011` | exact |
-| 0965 | 2010 | school | flagged (50.6% conf) | `GULOD NATIONAL HIGH SCHOOL` | close |
-| 0965 | 2010 | student_name | flagged | `LIMPIO, JOHN REY RENAN` | fail |
+| 0965 | 2010 | school_year | `2002-2003` | `2002-2003` | exact |
+| 0965 | 2010 | school | flagged (50.6% conf) | `SYNTHETIC NATIONAL HIGH SCHOOL` | close |
+| 0965 | 2010 | student_name | flagged | `SYNTHETIC, STUDENT CHARLIE` | fail |
 | 0971 | 1983 | general_average | `81` | `81` | exact (after correction) |
-| 0971 | 1983 | school_year | flagged | `1983-84` | fail |
-| 0971 | 1983 | student_name | flagged | `Alcabaza Celia Alaira` | fail |
-| 0981 | 2008 | student_name | flagged | `NAELGA ROWEGINE M.` | fail |
+| 0971 | 1983 | school_year | flagged | `2003-04` | fail |
+| 0971 | 1983 | student_name | flagged | `SYNTHETIC, STUDENT DELTA` | fail |
+| 0981 | 2008 | student_name | flagged | `SYNTHETIC, STUDENT ECHO` | fail |
 | 0981 | 2008 | school_year | flagged | unverified | fail |
 
 **6 exact, 3 close, 7 flagged for review, 0 fabricated values published.**
@@ -150,8 +153,8 @@ verified correct by eye:
 
 | True value | Model output |
 |---|---|
-| `Alcabaza Celia Alaira` | `Attendance 400 000 in.000 Illinois` |
-| `NAELGA ROWEGINE M.` | `Luxembourg_non-environment` |
+| `SYNTHETIC, STUDENT DELTA` | `Attendance 400 000 in.000 Illinois` |
+| `SYNTHETIC, STUDENT ECHO` | `Luxembourg_non-environment` |
 | `83.20` | `talks`, `titles .`, `" Treasury` |
 | `81` | `propaq`, `condolescuous`, `1981` |
 

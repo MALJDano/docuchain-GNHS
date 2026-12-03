@@ -14,8 +14,12 @@ Maps to docs/PHASE_0_IMPLEMENTATION_REPORT.md section "Regression tests":
 (G - unauthorized API requests - is in backend/test_phase0_security.py.)
 
 Every fixture is SYNTHETIC: generated pages containing no personal data.
-The only real files touched are the reference photographs that registration
-needs (read, never modified); tests needing them skip if they are absent.
+No real photograph is used (privacy cleanup decision D15: class B documents,
+including the former registration reference photos, must not be used for
+testing). Template classification and registration run against generated
+structural references (synthetic_references.SyntheticReferences), which also
+make any attempt to load a file under backend/CV/Images fail the test. The
+results are the same whether or not the real photo folders are present.
 
 The core assertion everywhere: nothing that is not on the page may appear in
 the output, no confidence may be invented, and nothing is marked verified.
@@ -39,8 +43,10 @@ import numpy as np
 
 import form137_ocr
 import hwr_trocr
+import template_selection
 from export_form137 import SIMPLE_FIELDS, to_target_schema
 from form137_ocr import _validated_field, process_image
+from synthetic_references import ClassBImageAccess, SyntheticReferences
 from template_selection import assess_page_content, classify_template
 from validators import needs_review, validate_grade, validate_school
 
@@ -72,8 +78,13 @@ DIGITS_PAGE_TEXTS = (("85", (300, 400)), ("72", (1000, 400)))
 
 
 class _TempDirCase(unittest.TestCase):
+    """Temp folder plus synthetic references installed for every test (D15)."""
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="phase0_")
+        self.refs = SyntheticReferences()
+        self.refs.__enter__()
+        self.addCleanup(self.refs.__exit__, None, None, None)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -91,12 +102,14 @@ class _TempDirCase(unittest.TestCase):
 
     # --- shared integrity assertions -----------------------------------------
     def assert_nothing_fabricated(self, result, allowed=ON_PAGE):
+        """allowed=None: the page carries arbitrary text, so values are not
+        compared against a list; every other integrity check still applies."""
         for name, field in result["fields"].items():
             value = field.get("value")
             if isinstance(value, list):
                 self.assertEqual(value, [], f"{name}: unexpected table rows")
                 continue
-            if value:
+            if value and allowed is not None:
                 self.assertIn(value, allowed, f"{name}: value not present on the page")
             self.assertNotEqual(field.get("extraction_status"), "verified", name)
             self.assertEqual(field.get("verification_status"), "unverified", name)
@@ -236,26 +249,43 @@ class TestD_UnreadableHandwriting(_TempDirCase):
 
 
 class TestE_IncorrectTemplate(_TempDirCase):
-    def test_explicit_wrong_template_is_reported_as_mismatch(self):
-        if not (CV_DIR / "Images" / "IMG_0961.HEIC").exists():
-            self.skipTest("2007 reference image not present")
-        regions_path = str(CV_DIR / "regions_2007.json")
-        res = process_image(self.save("grid.png", _page(DIGITS_PAGE_TEXTS, grid=True)), {},
-                            regions_path=regions_path, enable_hwr=True,
-                            reference_dir=str(CV_DIR / "Images"))
+    def _assert_mismatch(self, res, allowed=ON_PAGE):
         self.assertEqual(res["document"]["status"], "template_mismatch")
+        # Registration against the (synthetic) 2007 reference was attempted and failed.
+        self.assertTrue(res["document"]["alignment"]["attempted"])
+        self.assertFalse(res["document"]["alignment"]["ok"])
         # The explicit choice is respected, not swapped for another template.
         self.assertEqual(res["document"]["regions_file"], "regions_2007.json")
         self.assertEqual(res["document"]["template_selection"]["mode"], "explicit_template")
         for name, field in res["fields"].items():
             self.assertTrue(field["needs_review"], name)
-        self.assert_nothing_fabricated(res)
+        self.assert_nothing_fabricated(res, allowed=allowed)
         self.assert_nothing_published(res)
+
+    def test_explicit_wrong_template_is_reported_as_mismatch(self):
+        regions_path = str(CV_DIR / "regions_2007.json")
+        res = process_image(self.save("grid.png", _page(DIGITS_PAGE_TEXTS, grid=True)), {},
+                            regions_path=regions_path, enable_hwr=True)
+        self._assert_mismatch(res)
+
+    def test_page_of_another_template_is_not_forced_into_the_chosen_one(self):
+        # A page that registers perfectly to the synthetic 2015 reference,
+        # submitted with the 2007 template chosen explicitly.
+        regions_path = str(CV_DIR / "regions_2007.json")
+        res = process_image(self.save("other.png", self.refs.page("2015")), {},
+                            regions_path=regions_path, enable_hwr=True)
+        # The page is covered in random synthetic tokens: whatever the engines
+        # read stays flagged and unpublished (checked by _assert_mismatch).
+        self._assert_mismatch(res, allowed=None)
 
     def test_auto_mode_never_forces_the_closest_template(self):
         for img in (_page(grid=True), _page(DIGITS_PAGE_TEXTS),
                     (np.random.RandomState(0).rand(1200, 1600, 3) * 255).astype(np.uint8)):
             cls = classify_template(img)
+            # Evidence was measured against every installed reference ...
+            self.assertEqual(cls["missing_references"], [])
+            self.assertEqual(set(cls["evidence"]), set(template_selection.TEMPLATE_REGISTRY))
+            # ... and none was forced.
             self.assertIn(cls["status"], ("unknown", "ambiguous"))
             self.assertIsNone(cls["template"])
 
@@ -330,17 +360,13 @@ class TestH_ExplicitRegions(_TempDirCase):
 class TestPositiveControl_ValuesWithEvidenceArePublished(_TempDirCase):
     """
     The Phase 0 changes must not stop a properly registered page from
-    producing values. The 2015 reference photograph (copied to a neutral
-    filename, auto mode) registers; the OCR engine is mocked to return a
-    SYNTHETIC school name, so no real value is involved.
+    producing values. The synthetic 2015 reference page (saved under a
+    neutral filename, auto mode) is classified and registers; the OCR engine
+    is mocked to return a SYNTHETIC school name, so no real value is involved.
     """
 
     def test_registered_page_publishes_validated_engine_output(self):
-        ref = CV_DIR / "Images" / "IMG_0958.HEIC"
-        if not ref.exists():
-            self.skipTest("2015 reference image not present")
-        path = os.path.join(self.tmp, "page.HEIC")
-        shutil.copyfile(ref, path)
+        path = self.save("page.png", self.refs.page("2015"))
         trocr_missing = {"value": "", "raw": None, "confidence": None, "engine": "trocr",
                          "engine_status": "unavailable", "error": "mocked", "confidence_source": None}
         with patch.object(form137_ocr, "_is_tesseract_available", return_value=True), \
@@ -348,10 +374,11 @@ class TestPositiveControl_ValuesWithEvidenceArePublished(_TempDirCase):
                              return_value={"value": "SAMPLE NATIONAL HIGH SCHOOL", "confidence": 95.0}), \
                 patch.object(form137_ocr, "get_easyocr_reader", return_value=None), \
                 patch.object(hwr_trocr, "run_hwr", return_value=trocr_missing):
-            res = process_image(path, {}, regions_path=None, enable_hwr=True,
-                                reference_dir=str(CV_DIR / "Images"), auto_restore=False)
+            res = process_image(path, {}, regions_path=None, enable_hwr=True, auto_restore=False)
         self.assertEqual(res["document"]["status"], "processed")
         self.assertEqual(res["document"]["template_era"], "2015")
+        self.assertEqual(res["document"]["template_selection"]["mode"], "auto")
+        self.assertTrue(res["document"]["geometry"]["registered"])
         school = res["fields"]["school"]
         self.assertEqual(school["extraction_status"], "extracted")
         self.assertEqual(school["value"], "SAMPLE NATIONAL HIGH SCHOOL")
@@ -362,6 +389,30 @@ class TestPositiveControl_ValuesWithEvidenceArePublished(_TempDirCase):
         # The same text cannot be a grade: that field stays unpublished.
         self.assertIsNone(schema["general_average"])
         self.assertIn("general_average", schema["verification_required"])
+
+
+class TestSyntheticReferenceIsolation(_TempDirCase):
+    """The fixture itself: no real photograph can reach these tests (D15)."""
+
+    def test_reference_lookups_return_only_synthetic_files(self):
+        images_dir = (CV_DIR / "Images").resolve()
+        for template, cfg in template_selection.TEMPLATE_REGISTRY.items():
+            found = template_selection._find_reference(cfg["reference_stem"], str(images_dir))
+            self.assertEqual(found, self.refs.reference_path(template))
+            regions_file = str(CV_DIR / cfg["regions_file"])
+            ref_name = form137_ocr.load_region_metadata(regions_file)["_reference_image"]
+            found = form137_ocr._find_reference_file(ref_name, regions_file, str(images_dir / "x.png"),
+                                         reference_dir=str(images_dir))
+            self.assertEqual(found, self.refs.reference_path(template))
+            self.assertNotIn(images_dir, Path(found).resolve().parents)
+
+    def test_loading_a_real_photo_location_fails_the_test(self):
+        # Paths are checked before any file is opened; these names do not exist.
+        for bad in (CV_DIR / "Images" / "__never_opened__.png",
+                    Path(self.tmp) / "__never_opened__.HEIC",
+                    CV_DIR / "__never_opened__" / "check.png"):
+            with self.assertRaises(ClassBImageAccess, msg=str(bad)):
+                form137_ocr.load_image_as_cv2(str(bad))
 
 
 class TestI_GroundTruthIsolation(_TempDirCase):

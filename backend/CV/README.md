@@ -246,7 +246,7 @@ and LRNs — do not expose beyond localhost without access control.
 - **1983 and 2008 documents fail** — faded pencil and light photocopy.
   Crops are verified correct; both engines fail on them.
 - **TrOCR hallucinates rather than degrading.** On uncertain input it
-  returns fluent, unrelated English (`Alcabaza Celia Alaira` came back as
+  returns fluent, unrelated English (`SYNTHETIC, STUDENT DELTA` came back as
   `Attendance 400 000 in.000 Illinois`). This is why the validation layer
   exists.
 - **Isolated 2-digit grades become years** (`81` → `1981`). Survived every

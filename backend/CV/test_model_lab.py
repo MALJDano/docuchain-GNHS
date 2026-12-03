@@ -11,11 +11,13 @@ Tests:
 5. Model Lab Engine status, production pipeline toggle (`active_config.json`), and annotated playground prediction
 """
 
+import contextlib
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -65,6 +67,7 @@ from training.train_yolo_detector import (
     train_detector_model,
 )
 from validators import rank_and_arbitrate_candidates
+from synthetic_references import SyntheticReferences
 
 
 _PRODUCTION_WEIGHTS = (Path(__file__).resolve().parent / "weights").resolve()
@@ -212,9 +215,30 @@ class TestThesisModelLab(unittest.TestCase):
         self.assertFalse(get_active_config()["use_trained_models_in_production"])
         self.assertFalse(status["metrics_validity"]["valid_for_real_documents"])
 
-        # Test playground prediction on a synthetic Form 137 image
+        # Test playground prediction on a synthetic Form 137 image.
+        # Registration runs against a GENERATED 2015 reference
+        # (synthetic_references.py, privacy cleanup decision D15 / Q-T2): the
+        # fallback to backend/CV/Images is removed and any load from there, of
+        # a HEIC file or of check.png fails the test, whether or not the real
+        # photo folders are present.
         canvas = create_synthetic_template_canvas("2015", width=480, height=640)
-        with tempfile.TemporaryDirectory() as tmp_dir:
+        registrations = []
+
+        def _spy(module):
+            original = module.register_document
+
+            def spy(*args, **kwargs):
+                out = original(*args, **kwargs)
+                registrations.append(out["report"])
+                return out
+            return mock.patch.object(module, "register_document", spy)
+
+        with SyntheticReferences(templates=["2015"]) as refs, \
+                tempfile.TemporaryDirectory() as tmp_dir, contextlib.ExitStack() as stack:
+            # The fixture has imported both module names by now.
+            for name in ("form137_ocr", "CV.form137_ocr"):
+                if name in sys.modules:
+                    stack.enter_context(_spy(sys.modules[name]))
             img_path = os.path.join(tmp_dir, "sample_2015.png")
             cv2.imwrite(img_path, canvas)
             playground_out = predict_with_trained_models(
@@ -225,6 +249,23 @@ class TestThesisModelLab(unittest.TestCase):
                 playground_out["annotated_image"].startswith("data:image/png;base64,")
             )
             self.assertGreater(playground_out["detected_fields_count"], 0)
+
+            # Registration used the synthetic reference, and only that.
+            synthetic_ref = refs.reference_path("2015")
+            self.assertTrue(refs.lookups, "no reference lookup happened")
+            for requested, found in refs.lookups:
+                self.assertEqual(found, synthetic_ref, requested)
+            self.assertIn(synthetic_ref, refs.loaded)
+            self.assertEqual(len(registrations), 1)
+            self.assertTrue(registrations[0]["attempted"] or registrations[0]["ok"],
+                            "registration against the synthetic reference did not run")
+            # No real reference path was accessed.
+            images_dir = (Path(__file__).resolve().parent / "Images").resolve()
+            for path in refs.loaded:
+                resolved = Path(path).resolve()
+                self.assertNotIn(images_dir, resolved.parents, path)
+                self.assertNotIn(resolved.suffix.lower(), (".heic", ".heif"), path)
+                self.assertTrue(path in (img_path, synthetic_ref), path)
 
 
 if __name__ == "__main__":

@@ -5,21 +5,27 @@ Test Suite for Form 137 OCR Pipeline
 Validators, target-schema shaping, and a structural end-to-end check.
 
 All personal values in this file are SYNTHETIC (agents.md section 13). The
-end-to-end test runs on a reference photograph but asserts only structure
-and integrity properties - it does not embed or compare against the
-student's real values.
+end-to-end test runs on a generated synthetic page registered against a
+generated synthetic reference (synthetic_references.py); no real photograph
+is used (privacy cleanup decision D15). It asserts only structure and
+integrity properties.
 """
 
 import unittest
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 # Add backend/CV to path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import cv2
+
 from form137_ocr import load_regions, process_image
 from export_form137 import to_target_schema
+from synthetic_references import SyntheticReferences
 from validators import validate_lrn, validate_school_year, validate_grade, validate_name
 
 CV_DIR = Path(__file__).resolve().parent
@@ -51,16 +57,15 @@ class TestForm137Pipeline(unittest.TestCase):
 
     def test_end_to_end_reference_image_structure(self):
         """
-        Runs the full pipeline on the 2015 reference photo. Asserts integrity
-        properties only: the page is processed with the explicit template,
-        nothing is marked verified, and every published value is an
+        Runs the full pipeline (real OCR/HWR engines, nothing mocked) on the
+        synthetic 2015 page with the explicit 2015 template. Asserts integrity
+        properties only: the page registers, it is processed with the explicit
+        template, nothing is marked verified, and every published value is an
         extracted (not fabricated or review-pending) reading.
         """
-        img_path = CV_DIR / "Images" / "IMG_0958.HEIC"
         reg_path = CV_DIR / "regions_2015_tight.json"
-
-        if not img_path.exists() or not reg_path.exists():
-            self.skipTest("Sample image or region file missing")
+        if not reg_path.exists():
+            self.skipTest("region file missing")
 
         try:
             import transformers  # noqa: F401
@@ -68,11 +73,17 @@ class TestForm137Pipeline(unittest.TestCase):
         except ImportError:
             self.skipTest("TrOCR dependencies (torch, transformers) not installed")
 
-        regions = load_regions(str(reg_path))
-        res = process_image(str(img_path), regions, regions_path=str(reg_path), enable_hwr=True,
-                            reference_dir=str(CV_DIR / "Images"))
+        tmp = tempfile.mkdtemp(prefix="pipeline_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with SyntheticReferences() as refs:
+            img_path = os.path.join(tmp, "page.png")
+            cv2.imwrite(img_path, refs.page("2015"))
+            regions = load_regions(str(reg_path))
+            res = process_image(img_path, regions, regions_path=str(reg_path), enable_hwr=True)
         schema = to_target_schema(res)
 
+        self.assertTrue(res["document"]["geometry"]["registered"])
+        self.assertEqual(set(res["fields"]), set(regions))
         self.assertEqual(res["document"]["template_selection"]["mode"], "explicit_regions")
         for name, field in res["fields"].items():
             self.assertEqual(field["verification_status"], "unverified", name)

@@ -173,30 +173,32 @@ class TestCvResilience(unittest.TestCase):
 
     def test_detect_document_template_era_uses_pixels_not_filenames(self):
         """
-        Each reference photo is copied to a NEUTRAL filename before detection,
-        so a pass proves classification comes from image content. The old
-        implementation matched 'IMG_0958' etc. in the filename first.
-        """
-        import shutil
-        import tempfile
-        from CV.form137_ocr import detect_document_template_era
+        Each template's page is saved under a NEUTRAL filename and, separately,
+        under a MISLEADING one (another template's reference name), so a pass
+        proves classification comes from image content. The old implementation
+        matched 'IMG_0958' etc. in the filename first.
 
-        expected = {
-            "IMG_0958.HEIC": "2015",
-            "IMG_0961.HEIC": "2007",
-            "IMG_0965.HEIC": "2010",
-            "IMG_0971.HEIC": "1983",
-            "IMG_0981.HEIC": "2008",
-        }
-        images_dir = BACKEND_DIR / "CV" / "Images"
-        missing = [f for f in expected if not (images_dir / f).exists()]
-        if missing:
-            self.skipTest(f"reference images not present: {missing}")
-        with tempfile.TemporaryDirectory() as tmp:
-            for i, (fname, era) in enumerate(expected.items()):
-                neutral = os.path.join(tmp, f"page_{i}.HEIC")
-                shutil.copyfile(images_dir / fname, neutral)
-                self.assertEqual(detect_document_template_era(image_path=neutral), era, fname)
+        Pages and references are synthetic (CV/synthetic_references.py,
+        privacy cleanup decision D15): the pages are perturbed copies (rotated,
+        scaled, shifted, noisy) of generated references, not real photographs.
+        """
+        import tempfile
+        import cv2
+        from CV.form137_ocr import detect_document_template_era
+        from CV.synthetic_references import TEMPLATE_STEMS, SyntheticReferences, perturb
+
+        eras = list(TEMPLATE_STEMS)
+        with SyntheticReferences() as refs, tempfile.TemporaryDirectory() as tmp:
+            for i, era in enumerate(eras):
+                page = perturb(refs.page(era), seed=i)
+                wrong_era = eras[(i + 1) % len(eras)]
+                neutral = os.path.join(tmp, f"page_{i}.png")
+                misleading = os.path.join(tmp, f"{TEMPLATE_STEMS[wrong_era]}.png")
+                for path in (neutral, misleading):
+                    cv2.imwrite(path, page)
+                    self.assertEqual(detect_document_template_era(image_path=path), era,
+                                     os.path.basename(path))
+                    os.remove(path)
 
     @patch("api.cv.service.process_image")
     @patch("api.cv.service.to_target_schema")

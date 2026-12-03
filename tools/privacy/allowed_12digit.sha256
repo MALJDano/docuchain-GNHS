@@ -1,0 +1,14 @@
+# SHA-256 of 12-digit numbers reviewed on 2026-12-02 and found UNRELATED to any
+# real student record (edit distance >= 8 from the real LRN, no shared prefix).
+# Values are not listed on purpose. Format: <sha256>  <where it occurs>
+1088501c1229ad6c7ab50ddfdccb0047277405c73c022563641e7dff73f4e003  frontend mock records (placeholder names)
+2a33349e7e606a8ad2e30e3c84521f9377450cf09083e162e0a9b1480ce0f972  backend/CV/test_historical_enhancement.py, backend/CV/test_ocr_path_optimization.py, backend/CV/test_pipeline.py, frontend mock records (placeholder names)
+39d8b874e059ec279fff7583b801dc1bb6c893eb8166073f5f45e55ed91d7c27  frontend mock records (placeholder names)
+45ce4283c515297dcaea7810b336a7cb86c9bd9a957db26654574306c14a4fc5  backend/CV/EXPERIMENT_3_SYNTHETIC.md
+4ae130323c4be79155c1deaf40e98ac8ae66c6577875545afa66bd42f5ed2985  frontend mock records (placeholder names)
+5a0d8d0237e386cd8907878919f808c2778dd8eee104347438adfa64f5b9c547  frontend mock records (placeholder names)
+7c76794e30e41cbb8037bb4265d0d763ed45d5cb8655e377f9e45a2d37ff227f  frontend mock records (placeholder names)
+96904f24a93806f87faa640ac47f73c8cd676a3837964919fd81d0329e8d3cbe  frontend mock records (placeholder names)
+e809a1a2809fa5399f66e8213b2d3f33f12e8e611df0da49867f7563aa6fb90f  frontend mock records (placeholder names)
+edb4e5cd7ebe13a766317a3c454078caf982958190a198c16ad023767582ebb1  backend/CV/hwr_trocr.py
+f1baafb72e1cc8b1f857f9ed9f448249a7c5ee5116fe4dbbe69823744e3dc940  frontend mock records (placeholder names)

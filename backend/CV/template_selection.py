@@ -210,7 +210,17 @@ def classify_template(image_bgr: np.ndarray, reference_dir: str = None) -> dict:
     ranked = sorted(evidence.items(), key=lambda kv: -kv[1])
     base = {"evidence": evidence, "missing_references": missing,
             "thresholds": {"min_inliers": MIN_CLASSIFY_INLIERS, "ambiguity_ratio": AMBIGUITY_RATIO}}
-    if not ranked or ranked[0][1] < MIN_CLASSIFY_INLIERS:
+    if not ranked:
+        # No reference is installed for any template (privacy cleanup D1/D2:
+        # the reference photos were real student records; no verified blank
+        # structural reference exists yet). Same status as any unidentified
+        # page - nothing is read - but the reason says why.
+        return {**base, "status": "unknown", "template": None,
+                "references_available": False,
+                "reason": ("no verified structural reference is installed for any supported "
+                           "template, so automatic template identification and registration "
+                           "are unavailable; enter the record manually")}
+    if ranked[0][1] < MIN_CLASSIFY_INLIERS:
         best = ranked[0] if ranked else (None, 0)
         return {**base, "status": "unknown", "template": None,
                 "reason": (f"no supported template registered: best was {best[0]} with "

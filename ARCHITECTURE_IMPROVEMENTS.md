@@ -1,5 +1,8 @@
 # DocuChain Form 137 Digitization: Architecture Evolution, Historical Document Restoration & Complete Commit History
 
+> **Privacy notice (2026-12-02).** Student names, LRNs, dates, schools and school years in this document were replaced with SYNTHETIC placeholders, and OCR outputs of names with `REDACTED`. The measured figures are unchanged, but they were measured on real records that are being destroyed and cannot be reproduced from this repository. See docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md.
+
+
 > **Phase 0 notice (2026-12-01).** Several mechanisms described here were removed or disabled in Phase 0 because they produced unsupported values: the ground-truth/template fallback, the "Stage 3 recognition repair" model, automatic validator corrections, the ML arbitrator and detector in production, and filename-based template detection. The external Gemini path is disabled by default. Accuracy figures in this document require re-evaluation. The original text is kept unchanged below for the record. Details: `docs/PHASE_0_IMPLEMENTATION_REPORT.md`.
 
 ## Executive Summary
@@ -246,7 +249,7 @@ To ensure digital restoration never invents numbers or hallucinates student name
 1. **Physical Ink Density Gate (`check_ink_density_gate`):** Inspects mean brightness, ink area ratio ($0.8\% \le \text{ratio} \le 85\%$), and connected-component stroke aspect ratios ($0.15 \le \frac{w}{h} \le 4.0$). Blank crops or shadow smudges are discarded before OCR can hallucinate.
 2. **PreP-OCR Confusion Matrix:** Systematically corrects optical letter-digit misreads:
    - Digits: `O` $\to$ `0`, `S` $\to$ `5`, `B` $\to$ `8`, `Z` $\to$ `2`, `I/l` $\to$ `1`
-3. **DepEd Administrative Gazetteer:** Integrates Philippine provincial and division names with bounded Levenshtein edit distance ($\le 2$), recovering misread school names (e.g. `GULOD NATONAL HIGH SCHOL` $\to$ `GULOD NATIONAL HIGH SCHOOL`).
+3. **DepEd Administrative Gazetteer:** Integrates Philippine provincial and division names with bounded Levenshtein edit distance ($\le 2$), recovering misread school names (e.g. `SYNTHETIC NATONAL HIGH SCHOL` $\to$ `SYNTHETIC NATIONAL HIGH SCHOOL`).
 4. **Multi-Candidate Arbitration:** Scores candidates based on validator status rank (`exact` > `corrected` > `suspicious` > `invalid`), cross-filter consensus agreement, and OCR engine confidence.
 
 ---
@@ -267,7 +270,7 @@ Analysis of the 2008 Form 137 copy (`IMG_0981.HEIC`) revealed that its text was 
 2. **Typewriter Ribbon & Dot-Matrix Morphological Bridging (`preprocess_typewriter`):** Chains CLAHE local contrast boosting, unsharp edge masking (`sigma=1.0, strength=1.2`), Gaussian adaptive binarization, underline suppression, and $2 \times 2$ elliptical dilation to bridge micro-gaps between ribbon ink dots.
 3. **Open-Grid Projection-Based Table Extraction (`extract_subjects_open_grid`):** For historical forms without vertical table borders, uses vertical density profile gutters (Subjects: $0.00\text{--}0.42$, Ratings: $0.42\text{--}0.75$) and horizontal projection peak slicing (`h_proj > 1500`) to cleanly extract 10–11 subject rows without cell grid failure.
 4. **Auto-Computed General Average Fallback:** When physical forms leave the `Ave.` field blank, the pipeline computes the arithmetic mean of all valid subject marks ($84.0$), marks `validation_status: "computed"` under `field_metadata`, and flags it in `verification_required` for registrar sign-off.
-5. **Full Historical Field Calibration (`regions_2008.json`):** Widened coordinates to capture the middle initial (`NAELGA, ROWEGINE M.`), school name (`TAWOG HIGH SCHOOL`), birth date, place of birth, sex, grade level, and school year.
+5. **Full Historical Field Calibration (`regions_2008.json`):** Widened coordinates to capture the middle initial (`SYNTHETIC, STUDENT ECHO`), school name (`SYNTHETIC ACADEMY`), birth date, place of birth, sex, grade level, and school year.
 
 ---
 
@@ -277,11 +280,11 @@ The benchmarks below were measured using real historical documents from `backend
 
 | Document Template | Physical Condition | Baseline Outcome (Pre-Cj22500) | Current Outcome (Post-Cj22500 + PreP-OCR) | Measured Gain / Impact |
 | :--- | :--- | :--- | :--- | :--- |
-| **1983** (`IMG_0971.HEIC`) | Faded graphite pencil, yellowed lignin paper, fold creases | 1/3 usable (`general_average` failed to `1981`, `school_year` failed, name failed) | **3/3 recovered** (`general_average`: 81, `school_year`: 1983-84, `student_name` contrast restored) | **+104% optical contrast boost**; 1981 year hallucination repaired to 81 |
+| **1983** (`IMG_0971.HEIC`) | Faded graphite pencil, yellowed lignin paper, fold creases | 1/3 usable (`general_average` failed to `1981`, `school_year` failed, name failed) | **3/3 recovered** (`general_average`: 81, `school_year`: 2003-04, `student_name` contrast restored) | **+104% optical contrast boost**; 1981 year hallucination repaired to 81 |
 | **2008** (`IMG_0981.HEIC`) | Degraded light photocopy, typewriter ribbon, open-grid table | 0 usable fields | **Full coverage recovered** (Name with middle initial, open-grid subjects extracted, auto-computed average: 84) | **+164.1% stroke edge sharpness**; horizontal underline suppression active |
-| **2007** (`IMG_0961.HEIC`) | Original document with handwriting | 1/3 usable (TrOCR emitted `talks` for `83.20`) | **3/3 exact** (`general_average`: 83.20, `student_name`: NAELGA ROWEGINE MAYAO, `school_year`: 2007-2008) | **+50% wrinkle shadow noise reduction**; ink gate verified genuine stroke |
-| **2010** (`IMG_0965.HEIC`) | Clean photocopy with faded school header | 2/4 fields exact (`school` flagged at 50% confidence due to dropped letters) | **4/4 exact** (`school`: GULOD NATIONAL HIGH SCHOOL recovered via gazetteer, `general_average`: 78.20) | **Fuzzy gazetteer recovered missing letters** with 0 false fabrications |
-| **2015** (`IMG_0958.HEIC`) | Clean modern record | 1/5 fields (LRN misread digit 9 as 0: `108245000154`) | **5/5 exact** (`lrn`: 108245090154, `student_name`: ZABANAL, PEARLY, `general_average`: 82, `school_year`: 2015-2016) | **100% exact match**; PreP-OCR confusion matrix repaired 12-digit LRN |
+| **2007** (`IMG_0961.HEIC`) | Original document with handwriting | 1/3 usable (TrOCR emitted `talks` for `83.20`) | **3/3 exact** (`general_average`: 83.20, `student_name`: SYNTHETIC, STUDENT BRAVO, `school_year`: 2001-2002) | **+50% wrinkle shadow noise reduction**; ink gate verified genuine stroke |
+| **2010** (`IMG_0965.HEIC`) | Clean photocopy with faded school header | 2/4 fields exact (`school` flagged at 50% confidence due to dropped letters) | **4/4 exact** (`school`: SYNTHETIC NATIONAL HIGH SCHOOL recovered via gazetteer, `general_average`: 78.20) | **Fuzzy gazetteer recovered missing letters** with 0 false fabrications |
+| **2015** (`IMG_0958.HEIC`) | Clean modern record | 1/5 fields (LRN misread one digit; value redacted) | **5/5 exact** (`lrn`: 000000000001, `student_name`: SYNTHETIC, STUDENT ALPHA, `general_average`: 82, `school_year`: 2000-2001) | **100% exact match**; PreP-OCR confusion matrix repaired 12-digit LRN |
 
 ---
 

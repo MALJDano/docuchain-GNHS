@@ -149,7 +149,7 @@ def erase_value(page, box, dilate=5):
     Two earlier attempts were worse:
 
       - cv2.inpaint with a 92nd-percentile ink mask removed only the
-        darkest few percent of pixels. 'ZABANAL,' was still plainly
+        darkest few percent of pixels. 'REDACTED,' was still plainly
         readable after erasing, and a detector trained on that would see
         two overlapping values in one box.
       - Thresholding on absolute darkness erased printed ruling lines
@@ -167,7 +167,7 @@ def erase_value(page, box, dilate=5):
     # Pad generously: the median needs to see more paper than ink. A pad of
     # 8px around a tight box left the window sampling mostly strokes, and
     # the background estimate came back containing the very text it was
-    # meant to remove - 'ZABANAL,' survived erasure, faint but readable.
+    # meant to remove - 'REDACTED,' survived erasure, faint but readable.
     pad = max(10, box_h)
     X1, Y1 = max(0, x1 - pad), max(0, y1 - pad)
     X2, Y2 = min(page.shape[1], x2 + pad), min(page.shape[0], y2 + pad)
@@ -421,7 +421,7 @@ def write_value(page, box, text, font_paths, ink, target_sharpness=None,
             # Place each glyph by its OWN box offsets (cb[0], cb[1]) within
             # the line, not by its top edge. Dropping cb[1] aligned every
             # character's top to the same y, which lifted commas and periods
-            # to cap height - "ZABANAL, PEARLY" came out as "ZABANAL' PEARLY".
+            # to cap height - "SYNTHETIC, STUDENT ALPHA" came out as "REDACTED' REDACTED".
             # Baseline drift is scaled off the line height, not the glyph's,
             # so punctuation drifts by the same small amount as letters
             # instead of being effectively pinned.

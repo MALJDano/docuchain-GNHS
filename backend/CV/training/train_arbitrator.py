@@ -167,8 +167,8 @@ def _generate_arbitrator_training_corpus(n_pools: int = 220, seed: int = 42) -> 
         # Scenario A: Clean printed/handwritten field where exact match + consensus wins
         {
             "winner": {
-                "value": "GULOD NATIONAL HIGH SCHOOL",
-                "raw": "GULOD NATIONAL HIGH SCHOOL",
+                "value": "SYNTHETIC NATIONAL HIGH SCHOOL",
+                "raw": "SYNTHETIC NATIONAL HIGH SCHOOL",
                 "validation_status": "exact",
                 "confidence": 91.5,
                 "method": "tesseract",
@@ -225,8 +225,8 @@ def _generate_arbitrator_training_corpus(n_pools: int = 220, seed: int = 42) -> 
         # Scenario C: 2008 Typewriter field recovered by typewriter_dilated / prep_ocr_median
         {
             "winner": {
-                "value": "NAELGA, ROWEGINE M.",
-                "raw": "NAELGA, ROWEGINE M.",
+                "value": "SYNTHETIC, STUDENT ECHO",
+                "raw": "SYNTHETIC, STUDENT ECHO",
                 "validation_status": "exact",
                 "confidence": 87.2,
                 "method": "typewriter_dilated",
@@ -234,16 +234,16 @@ def _generate_arbitrator_training_corpus(n_pools: int = 220, seed: int = 42) -> 
             },
             "losers": [
                 {
-                    "value": "NAELGA ROWEGINE",
-                    "raw": "___ NAELGA ROWEGINE...",
+                    "value": "STUDENT ECHO",
+                    "raw": "___ STUDENT ECHO...",
                     "validation_status": "suspicious",
                     "confidence": 48.5,
                     "method": "easyocr",
                     "model": None,
                 },
                 {
-                    "value": "NAELGA, ROWEGINE M.",
-                    "raw": "Name: NAELGA, ROWEGINE M.",
+                    "value": "SYNTHETIC, STUDENT ECHO",
+                    "raw": "Name: SYNTHETIC, STUDENT ECHO",
                     "validation_status": "corrected",
                     "confidence": 74.0,
                     "method": "sauvola",
@@ -254,8 +254,8 @@ def _generate_arbitrator_training_corpus(n_pools: int = 220, seed: int = 42) -> 
         # Scenario D: 12-digit LRN with optical confusion repaired
         {
             "winner": {
-                "value": "108245090154",
-                "raw": "108245090154",
+                "value": "000000000001",
+                "raw": "000000000001",
                 "validation_status": "exact",
                 "confidence": 94.0,
                 "method": "prep_ocr_median",
@@ -263,8 +263,8 @@ def _generate_arbitrator_training_corpus(n_pools: int = 220, seed: int = 42) -> 
             },
             "losers": [
                 {
-                    "value": "108245090154",
-                    "raw": "1O8245O90154",
+                    "value": "000000000001",
+                    "raw": "000000000001",
                     "validation_status": "corrected",
                     "confidence": 64.0,
                     "method": "easyocr",

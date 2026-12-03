@@ -1,0 +1,21 @@
+# Tracked paths already scheduled for removal by the approved history rewrite
+# (docs/REPOSITORY_PRIVACY_CLEANUP_PLAN.md, decisions D1, D6, D11 / §5.3).
+# policy_check.py reports matches as WARN, not FAIL, so CI can pass until the
+# rewrite runs. These files must NOT be deleted, opened or processed before then.
+# EMPTY THIS FILE after the rewrite: from then on any match is a FAIL.
+#
+# fnmatch patterns, matched against the full tracked path.
+*.HEIC
+*.heic
+backend/CV/Images/*
+backend/CV/weights/*.pkl
+# D17: YOLO training labels derived from class B reference images.
+backend/CV/training/dataset_yolo/*
+# Unresolved item U1: pending authorized institutional review. Not opened.
+backend/CV/check.png
+# Exact paths: policy_check.py never reads the contents of an entry without
+# wildcards (path-based results are still reported). These are the 1-byte
+# placeholder files without an image extension inside the photo folder.
+backend/CV/Images/5 types
+backend/CV/Images/Dummy data/image
+backend/CV/Images/sf10/1994-95
