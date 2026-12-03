@@ -198,7 +198,9 @@ const EmailForm = () => {
     try {
       await getOtp.mutateAsync(data);
 
-      toast.success("OTP sent to your email address.");
+      toast.success(
+        "If this email address is registered, a sign-in code has been sent to it.",
+      );
     } catch (error) {
       toast.error(
         error?.response?.data?.message ||

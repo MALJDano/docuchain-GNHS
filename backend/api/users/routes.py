@@ -2,6 +2,8 @@ from apiflask import APIBlueprint
 from flask_jwt_extended import get_jwt_identity
 
 from api.authz import ADMIN_ROLES, roles_required
+from api.requestor import service as requestor_service
+from api.requestor.schema import CreateRequestorIn, CreateRequestorOut
 from api.users import service
 from api.users.schema import CreateUserIn, EditUserIn, GetUserOut
 
@@ -50,3 +52,12 @@ def edit_user(json_data):
         is_active=json_data.get("is_active"),
     )
 
+
+@bp.post("/requestors")
+@bp.doc(security="bearerAuth")
+@roles_required(ADMIN_ROLES)
+@bp.input(CreateRequestorIn)
+@bp.output(CreateRequestorOut, status_code=201)
+def create_requestor(json_data):
+    """Register a requestor account (requestor sign-in never creates accounts)."""
+    return requestor_service.create_requestor(json_data["email"])

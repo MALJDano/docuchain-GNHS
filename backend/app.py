@@ -1,10 +1,13 @@
 import os
+import threading
 
 from apiflask import APIFlask
 from flask import request
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
+from pymongo.errors import PyMongoError
 from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from api.auth import revocation
 from api.auth.routes import bp as auth_bp
@@ -16,6 +19,13 @@ from api.cv_external.routes import bp as cv_external_bp
 from api.landing.routes import bp as landing_bp
 from api.records.routes import bp as records_bp
 from config import Config
+import mongodb
+import startup_checks
+from api.requestor import otp_delivery
+
+# Hosted deployments (production / staging) refuse to start with a missing or
+# development-default secret. Development and tests are unaffected.
+startup_checks.check_hosted_secrets()
 
 
 app = APIFlask(
@@ -25,11 +35,22 @@ app = APIFlask(
 )
 
 app.config.from_object(Config)
+
+# Behind the hosting proxy (Render: one hop) the client address comes from
+# X-Forwarded-For; it is used for request rate limiting. Never trusted locally.
+_proxy_hops = int(os.getenv("DOCUCHAIN_PROXY_HOPS", "1" if os.getenv("RENDER") else "0"))
+if _proxy_hops > 0:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=_proxy_hops, x_proto=_proxy_hops)
 print("CORS_ORIGINS:", app.config["CORS_ORIGINS"])
 jwt = JWTManager(app)
 # Server-side logout: a token whose jti was revoked is refused everywhere (401),
 # from a cookie or a manually supplied Bearer header. See api/auth/revocation.py.
 jwt.token_in_blocklist_loader(revocation.is_revoked)
+if mongodb.deployment_environment() != "development":
+    # Create and verify the revoked_tokens TTL index once at startup, without
+    # blocking startup if MongoDB is slow; problems are logged.
+    threading.Thread(target=revocation.startup_check, name="revocation-index-check", daemon=True).start()
+otp_delivery.log_startup_status()
 
 CORS(
     app,
@@ -110,6 +131,13 @@ def handle_value_error(e):
 @app.errorhandler(HTTPException)
 def handle_http_exception(e):
     return {"message": e.description}, e.code
+
+
+@app.errorhandler(PyMongoError)
+def handle_database_unavailable(e):
+    # Fail closed with a retryable status; the driver error is logged by type only.
+    app.logger.error("Database error: %s", type(e).__name__)
+    return {"message": "Service temporarily unavailable. Please try again."}, 503
 
 
 @app.errorhandler(Exception)

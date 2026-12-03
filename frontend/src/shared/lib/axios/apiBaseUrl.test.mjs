@@ -2,12 +2,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { PRODUCTION_API_URL, resolveApiBaseUrl } from "./apiBaseUrl.js";
+import { resolveApiBaseUrl } from "./apiBaseUrl.js";
 
-test("production build keeps the deployed default and honours VITE_API_URL", () => {
-  assert.deepEqual(resolveApiBaseUrl({ PROD: true }), { baseURL: PRODUCTION_API_URL, error: null });
-  assert.equal(resolveApiBaseUrl({ PROD: true, VITE_API_URL: "https://api.example.test" }).baseURL,
-    "https://api.example.test");
+const REMOTE = "https://api.example.test";
+
+test("production build uses VITE_API_URL", () => {
+  assert.deepEqual(resolveApiBaseUrl({ PROD: true, VITE_API_URL: REMOTE }), { baseURL: REMOTE, error: null });
+});
+
+test("production build without VITE_API_URL is blocked (no fallback to a production backend)", () => {
+  for (const env of [{ PROD: true }, { PROD: true, VITE_API_URL: "  " }]) {
+    const r = resolveApiBaseUrl(env);
+    assert.equal(r.baseURL, null);
+    assert.match(r.error, /not set/);
+  }
+});
+
+test("production build requires https except for a local preview", () => {
+  const r = resolveApiBaseUrl({ PROD: true, VITE_API_URL: "http://api.example.test" });
+  assert.equal(r.baseURL, null);
+  assert.match(r.error, /https/);
+  assert.equal(resolveApiBaseUrl({ PROD: true, VITE_API_URL: "not a url" }).baseURL, null);
+  assert.equal(resolveApiBaseUrl({ PROD: true, VITE_API_URL: "http://localhost:5001" }).baseURL,
+    "http://localhost:5001");
 });
 
 test("development without VITE_API_URL is blocked (never falls back to production)", () => {
@@ -20,7 +37,7 @@ test("development accepts local hosts only", () => {
   for (const u of ["http://localhost:5001", "http://127.0.0.1:5001", "http://[::1]:5001"]) {
     assert.deepEqual(resolveApiBaseUrl({ DEV: true, VITE_API_URL: u }), { baseURL: u, error: null }, u);
   }
-  const prod = resolveApiBaseUrl({ DEV: true, VITE_API_URL: PRODUCTION_API_URL });
+  const prod = resolveApiBaseUrl({ DEV: true, VITE_API_URL: REMOTE });
   assert.equal(prod.baseURL, null);
   assert.match(prod.error, /non-local/);
   assert.equal(resolveApiBaseUrl({ DEV: true, VITE_API_URL: "not a url" }).baseURL, null);

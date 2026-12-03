@@ -35,6 +35,7 @@ const menus = [
     name: "Accounts",
     link: "/admin/accounts",
     icon: Users,
+    adminOnly: true,
   },
   {
     name: "Requests",

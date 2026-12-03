@@ -29,7 +29,8 @@ class ReceiptKeyError(RuntimeError):
 
 
 def _is_production():
-    return bool(os.getenv("RENDER")) or os.getenv("DOCUCHAIN_ENV", "").lower() == "production"
+    """Hosted (production or staging): the development default secret is refused."""
+    return bool(os.getenv("RENDER")) or os.getenv("DOCUCHAIN_ENV", "").strip().lower() in ("production", "staging")
 
 
 def key_status() -> dict:
