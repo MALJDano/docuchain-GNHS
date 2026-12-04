@@ -469,7 +469,7 @@ class TestPhase7ValidatorsAndHwrCleanup(unittest.TestCase):
     def test_hwr_clean_output_numeric_and_year(self):
         self.assertEqual(hwr_trocr.clean_output("845757", field_type="numeric"), "8457")
         self.assertEqual(hwr_trocr.clean_output("84.5757", field_type="numeric"), "84.57")
-        self.assertEqual(hwr_trocr.clean_output("108245090154", field_type="numeric"), "108245090154")
+        self.assertEqual(hwr_trocr.clean_output("000000123456", field_type="numeric"), "000000123456")
         self.assertEqual(hwr_trocr.clean_output("1990 19911991", field_type="year"), "1990-1991")
         self.assertEqual(hwr_trocr.clean_output("1989 90", field_type="year"), "1989-90")
 
