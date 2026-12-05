@@ -160,74 +160,75 @@ class TestSF10RegionsSchema(unittest.TestCase):
             self.assertGreater(out_v2.shape[1], out_v2.shape[0], "v2 oriented image must be landscape")
 
 
+def _template_selection_module():
+    """The module detect_document_template_era() imports classify_template from."""
+    try:
+        import CV.template_selection as ts
+    except ImportError:
+        import template_selection as ts
+    return ts
+
+
 class TestSF10EraDetection(unittest.TestCase):
+    """Template detection is pixel-only (Phase 0): no filename cues, no
+    thumbnail heuristic, no default era. 1994 is not in the pixel registry
+    because no verified blank structural reference exists for it yet."""
+
     def test_detect_era_from_template_hint(self):
-        self.assertEqual(form137_ocr.detect_document_template_era(template_hint="1994"), "1994")
-        self.assertEqual(form137_ocr.detect_document_template_era(template_hint="2015"), "2015")
+        # A hint naming a registered template is respected as-is.
+        for era in ("2015", "2010", "2008", "2007", "1983"):
+            with self.subTest(era=era):
+                self.assertEqual(form137_ocr.detect_document_template_era(template_hint=era), era)
+        # 1994 has no registered pixel reference, so a hint cannot select it.
+        self.assertNotIn("1994", form137_ocr._TEMPLATE_REGIONS_FILE_BY_ERA)
+        self.assertIsNone(form137_ocr.detect_document_template_era(template_hint="1994"))
 
-    def test_detect_era_from_path_cues(self):
-        self.assertEqual(
-            form137_ocr.detect_document_template_era(image_path="backend/CV/Images/sf10/IMG_1800.HEIC"),
-            "1994",
-        )
-        self.assertEqual(
-            form137_ocr.detect_document_template_era(image_path=r"D:\uploads\sf10\renamed_scan.jpg"),
-            "1994",
-        )
-        self.assertEqual(
-            form137_ocr.detect_document_template_era(image_path="IMG_1782.HEIC"),
-            "1994",
-        )
-        self.assertEqual(
-            form137_ocr.detect_document_template_era(image_path="IMG_1825_scan.png"),
-            "1994",
-        )
-        self.assertEqual(
-            form137_ocr.detect_document_template_era(image_path="form137_1994_copy.jpg"),
-            "1994",
-        )
-
-    def test_detect_era_rotation_invariant_thumbnail_matching(self):
-        # Create two clearly separated synthetic 64x64 thumbnails
-        thumb_1994 = np.full((64, 64), 220.0, dtype=np.float32)
-        thumb_1994[8:20, 8:56] = 40.0
-        thumb_2015 = np.full((64, 64), 90.0, dtype=np.float32)
-
-        synthetic_bgr = cv2.cvtColor(thumb_1994.astype(np.uint8), cv2.COLOR_GRAY2BGR)
-        synthetic_bgr = cv2.resize(synthetic_bgr, (256, 256), interpolation=cv2.INTER_NEAREST)
-        rotated_90_bgr = np.ascontiguousarray(np.rot90(synthetic_bgr, 1))
-
-        fake_thumbs = {"1994": thumb_1994, "2015": thumb_2015}
-        with patch.object(form137_ocr, "_get_template_thumbnails", return_value=fake_thumbs):
-            self.assertEqual(
-                form137_ocr.detect_document_template_era(image_path="unknown.png", image_bgr=synthetic_bgr),
-                "1994",
-            )
-            self.assertEqual(
-                form137_ocr.detect_document_template_era(image_path="unknown_rot.png", image_bgr=rotated_90_bgr),
-                "1994",
-            )
-
-    def test_detect_era_default_fallback_when_no_match(self):
-        # High-diff thumbnails + missing detector prediction -> defaults to "2015"
-        blank = np.zeros((128, 128, 3), dtype=np.uint8)
-        fake_thumbs = {"1994": np.full((64, 64), 200.0, dtype=np.float32)}
-        with patch.object(form137_ocr, "_get_template_thumbnails", return_value=fake_thumbs), patch.dict(
-            "sys.modules", {"training.train_yolo_detector": None, "CV.training.train_yolo_detector": None}
+    def test_detect_era_ignores_path_cues(self):
+        # File and folder names (sf10/, reference stems, '1994' in the name)
+        # must never decide the template: without pixels there is no answer.
+        for path in (
+            "backend/CV/Images/sf10/IMG_1800.HEIC",
+            r"D:\uploads\sf10\renamed_scan.jpg",
+            "IMG_1782.HEIC",
+            "IMG_1825_scan.png",
+            "form137_1994_copy.jpg",
         ):
-            self.assertEqual(
-                form137_ocr.detect_document_template_era(image_path="mystery.jpg", image_bgr=blank),
-                "2015",
-            )
+            with self.subTest(path=path):
+                self.assertIsNone(form137_ocr.detect_document_template_era(image_path=path))
 
-    def test_infer_template_era(self):
-        self.assertEqual(form137_ocr._infer_template_era(regions_path="backend/CV/regions_1994.json"), "1994")
-        self.assertEqual(form137_ocr._infer_template_era(regions_path="backend/CV/regions_1994_v2.json"), "1994")
-        self.assertEqual(form137_ocr._infer_template_era(regions_path="custom_1994_template.json"), "1994")
-        self.assertEqual(form137_ocr._infer_template_era(image_path="IMG_1782.HEIC"), "1994")
-        self.assertEqual(form137_ocr._infer_template_era(image_path="IMG_1825.HEIC"), "1994")
-        self.assertEqual(form137_ocr._infer_template_era(predicted_template="1994"), "1994")
-        self.assertEqual(form137_ocr._infer_template_era(regions_path="unknown.json", image_path="doc.png"), "")
+    def test_detect_era_from_pixels_via_registration_classifier(self):
+        ts = _template_selection_module()
+        page = np.full((256, 256, 3), 220, dtype=np.uint8)
+        page[20:60, 20:236] = 40
+        matched = {"status": "matched", "template": "2010"}
+        with patch.object(ts, "classify_template", return_value=matched) as classify:
+            # The filename says 1994; the pixels decide.
+            era = form137_ocr.detect_document_template_era(
+                image_path="form137_1994_copy.jpg", image_bgr=page)
+        self.assertEqual(era, "2010")
+        classify.assert_called_once()
+        self.assertIs(classify.call_args.args[0], page)
+        # The removed thumbnail / filename helpers stay removed.
+        self.assertFalse(hasattr(form137_ocr, "_get_template_thumbnails"))
+        self.assertFalse(hasattr(form137_ocr, "_TEMPLATE_ERA_BY_REF"))
+
+    def test_detect_era_no_default_when_no_match(self):
+        ts = _template_selection_module()
+        blank = np.zeros((128, 128, 3), dtype=np.uint8)
+        unidentified = {"status": "unidentified", "template": None}
+        with patch.object(ts, "classify_template", return_value=unidentified):
+            # No guess and no '2015' default: an unidentified page stays unidentified.
+            self.assertIsNone(
+                form137_ocr.detect_document_template_era(image_path="mystery.jpg", image_bgr=blank))
+
+    def test_infer_template_era_removed_regions_mapping_kept(self):
+        # Era inference from file names / detector predictions was removed.
+        self.assertFalse(hasattr(form137_ocr, "_infer_template_era"))
+        ts = _template_selection_module()
+        # A regions file maps to a template only through the registry.
+        self.assertEqual(ts.template_for_regions_path("backend/CV/regions_2015_tight.json"), "2015")
+        self.assertIsNone(ts.template_for_regions_path("backend/CV/regions_1994.json"))
+        self.assertIsNone(ts.template_for_regions_path("custom_1994_template.json"))
 
 
 class TestSF10AutoOrientAlignment(unittest.TestCase):
@@ -437,6 +438,15 @@ class TestBenchmarkHelpers(unittest.TestCase):
 
 
 class TestPhase7ValidatorsAndHwrCleanup(unittest.TestCase):
+    """SF10 repairs are semantic corrections, so they are SUGGESTED for
+    review (value None, status CORRECTED, suggestion set), never applied."""
+
+    def assert_suggested(self, res, expected):
+        self.assertIsNone(res["value"], "a semantic repair must not be applied")
+        self.assertEqual(res["status"], validators.CORRECTED)
+        self.assertEqual(res["suggestion"], expected)
+        self.assertIn("requires review", res["reason"])
+
     def test_validate_grade_sf10_repairs(self):
         cases = [
             ("7657", "76.57"),
@@ -446,9 +456,7 @@ class TestPhase7ValidatorsAndHwrCleanup(unittest.TestCase):
         ]
         for raw, expected in cases:
             with self.subTest(raw=raw):
-                res = validators.validate_grade(raw)
-                self.assertEqual(res["value"], expected)
-                self.assertEqual(res["status"], validators.CORRECTED)
+                self.assert_suggested(validators.validate_grade(raw), expected)
 
     def test_validate_school_year_space_and_duplicate_normalization(self):
         cases = [
@@ -457,14 +465,16 @@ class TestPhase7ValidatorsAndHwrCleanup(unittest.TestCase):
         ]
         for raw, expected in cases:
             with self.subTest(raw=raw):
-                res = validators.validate_school_year(raw)
-                self.assertEqual(res["value"], expected)
-                self.assertEqual(res["status"], validators.CORRECTED)
+                self.assert_suggested(validators.validate_school_year(raw), expected)
 
     def test_validate_sex_strips_label_prefix(self):
+        # The printed 'Sex:' label is formatting, not content: normalized, applied.
         res = validators.validate_sex("Sex: Female")
         self.assertEqual(res["value"], "FEMALE")
-        self.assertEqual(res["status"], validators.CORRECTED)
+        self.assertEqual(res["status"], validators.NORMALIZED)
+        res_m = validators.validate_sex("SEX. m")
+        self.assertEqual(res_m["value"], "MALE")
+        self.assertEqual(res_m["status"], validators.NORMALIZED)
 
     def test_hwr_clean_output_numeric_and_year(self):
         self.assertEqual(hwr_trocr.clean_output("845757", field_type="numeric"), "8457")
@@ -483,16 +493,20 @@ class TestRound3ValidatorsFuzzy(unittest.TestCase):
         self.assertEqual(validators._normalize_month_token("Sept."), "SEPTEMBER")
         self.assertIsNone(validators._normalize_month_token("Maria"))
 
+        # A misspelled month is a reading, not a format fix: suggested only.
         res_fixed = validators.validate_date("Febuary 14, 1995")
-        self.assertEqual(res_fixed["value"], "FEBRUARY 14, 1995")
+        self.assertIsNone(res_fixed["value"])
         self.assertEqual(res_fixed["status"], validators.CORRECTED)
+        self.assertEqual(res_fixed["suggestion"], "FEBRUARY 14, 1995")
 
         res_valid = validators.validate_date("OCTOBER 30, 1995")
         self.assertEqual(res_valid["value"], "OCTOBER 30, 1995")
         self.assertEqual(res_valid["status"], validators.VALID)
 
+        # A name in the month position is never accepted as a date.
         res_bad = validators.validate_date("Maria 12, 1995")
-        self.assertEqual(res_bad["status"], validators.SUSPICIOUS)
+        self.assertIsNone(res_bad["value"])
+        self.assertNotIn(res_bad["status"], (validators.VALID, validators.NORMALIZED))
 
     def test_fuzzy_match_division_and_unknown_place_preservation(self):
         self.assertIn("LAGUNA", validators.DEPED_DIVISIONS)
@@ -507,9 +521,11 @@ class TestRound3ValidatorsFuzzy(unittest.TestCase):
         self.assertIsNotNone(cav)
         self.assertEqual(cav[0], "CAVITE")
 
+        # Snapping onto the division list is suggested, not applied.
         div_res = validators.validate_division("Lunaag")
-        self.assertEqual(div_res["value"], "LAGUNA")
+        self.assertIsNone(div_res["value"])
         self.assertEqual(div_res["status"], validators.CORRECTED)
+        self.assertEqual(div_res["suggestion"], "LAGUNA")
 
         for unknown_place in ("Lucena", "Caloocan", "Bataan"):
             with self.subTest(place=unknown_place):
@@ -531,9 +547,11 @@ class TestRound3ValidatorsFuzzy(unittest.TestCase):
         self.assertFalse(changed_div)
         self.assertEqual(norm_div, "Batangas National High School")
 
+        # Term normalization changes the name: suggested, not applied.
         s_res = validators.validate_school("Cabuyao Natonal High School")
-        self.assertEqual(s_res["value"], "Cabuyao National High School")
+        self.assertIsNone(s_res["value"])
         self.assertEqual(s_res["status"], validators.CORRECTED)
+        self.assertEqual(s_res["suggestion"], "Cabuyao National High School")
 
 
 class TestRound3HwrDefaultsAndStage3Skip(unittest.TestCase):
@@ -623,13 +641,21 @@ class TestRound3HwrDefaultsAndStage3Skip(unittest.TestCase):
         self.assertEqual(kw_txt["max_new_tokens"], 28)
         rep_txt.assert_not_called()
 
-    def test_run_hwr_baseline_invokes_stage3_repair(self):
+    def test_run_hwr_baseline_has_no_stage3_repair(self):
+        # Phase 0: every value comes from the engine reading THIS crop. The
+        # Stage 3 recognition model (a trained .pkl) is never consulted, so
+        # its output cannot replace what TrOCR read.
         out, kw, rep = self._run_hwr_with_mocks(
             hwr_trocr.BASELINE_MODEL, "text", "school", "GULOD NHS"
         )
         self.assertNotIn("repetition_penalty", kw)
-        rep.assert_called_once()
-        self.assertEqual(out["value"], "REPAIRED_MOCK")
+        self.assertEqual(kw["max_new_tokens"], 28)
+        rep.assert_not_called()
+        self.assertEqual(out["raw"], "GULOD NHS")
+        self.assertEqual(out["value"], hwr_trocr.clean_output("GULOD NHS", field_type="text"))
+        self.assertNotEqual(out["value"], "REPAIRED_MOCK")
+        self.assertEqual(out["engine"], "trocr")
+        self.assertEqual(out["engine_status"], "ran")
 
 
 class _FakeTensor:
