@@ -121,6 +121,51 @@ class TestPipelineRegionsFile(unittest.TestCase):
         self.assertEqual(Path(found).resolve(), REF_PNG.resolve())
 
 
+class TestShortRowOcrOptIn(unittest.TestCase):
+    """The ruled-row OCR step and crop padding are opt-in per region; only the
+    1994-95 reconstructed regions file opts in, so the five existing templates
+    keep their exact behaviour."""
+
+    def test_only_reconstructed_template_opts_in(self):
+        for name in EXISTING_TEMPLATE_SHA256:
+            data = _load(CV_DIR / name)
+            for k, v in data.items():
+                if isinstance(v, dict):
+                    self.assertNotIn("remove_ruling_lines", v, f"{name}:{k}")
+                    self.assertNotIn("crop_pad", v, f"{name}:{k}")
+        fields = {k: v for k, v in _load(PIPELINE_REGIONS).items() if not k.startswith("_")}
+        for k, v in fields.items():
+            self.assertEqual(bool(v.get("remove_ruling_lines")), v["short_row"], k)
+            if v["short_row"]:
+                self.assertEqual(v["crop_pad"], [0.02, 0.12])
+
+    def test_no_field_uses_the_grade_range_validator_for_counts(self):
+        fields = {k: v for k, v in _load(PIPELINE_REGIONS).items() if not k.startswith("_")}
+        self.assertFalse([k for k, v in fields.items() if v["data_type"] == "decimal"])
+        for k in ("IV.block1.row01.units", "IV.block1.row01.periods_per_wk", "III.panel1.row1.score"):
+            self.assertEqual(fields[k]["data_type"], "count", k)
+        self.assertEqual(fields["IV.block1.sy_from"]["data_type"], "year_suffix")
+
+    def test_ruled_row_preprocessing_removes_rules_keeps_digits(self):
+        try:
+            import numpy as np
+            import cv2
+            sys.path.insert(0, str(CV_DIR))
+            import form137_ocr
+        except Exception as e:  # pragma: no cover
+            self.skipTest(f"form137_ocr not importable: {type(e).__name__}")
+        img = np.full((30, 160), 255, np.uint8)
+        cv2.line(img, (0, 27), (159, 27), 0, 2)          # printed ruling line under the row
+        cv2.line(img, (2, 0), (2, 29), 0, 2)             # column rule
+        cv2.putText(img, "87", (60, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.7, 0, 2)
+        out = form137_ocr.preprocess_ruled_row(img)
+        self.assertGreaterEqual(out.shape[0], 64)
+        ink = out < 128
+        rows = ink.sum(axis=1)
+        self.assertLess(rows.max(), out.shape[1] * 0.5, "a ruling line survived")
+        self.assertGreater(ink.sum(), 50, "the digits were removed")
+
+
 class TestStructuralTemplate(unittest.TestCase):
     def test_schema_and_status(self):
         doc = _load(TEMPLATE)

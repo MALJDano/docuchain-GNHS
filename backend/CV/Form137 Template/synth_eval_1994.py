@@ -69,9 +69,9 @@ def value_for(key, dtype, rng):
         return word(rng)
     if dtype == "grade":
         return str(rng.randint(75, 98))
-    if dtype == "school_year":
+    if dtype == "year_suffix":
         return str(rng.randint(90, 95))
-    if dtype == "decimal":
+    if dtype == "count":
         return str(rng.choice([1, 2, 3, 5, 6, 7])) if last in ("units", "periods_per_wk") else str(rng.randint(10, 199))
     if last == "subject":
         return rng.choice(SUBJECTS)

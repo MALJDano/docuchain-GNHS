@@ -200,7 +200,7 @@
       991.9
      ],
      "content": "handwritten",
-     "data_type": "school_year"
+     "data_type": "year_suffix"
     },
     {
      "id": "IV.block1.sy_to",
@@ -211,7 +211,7 @@
       991.9
      ],
      "content": "handwritten",
-     "data_type": "school_year"
+     "data_type": "year_suffix"
     }
    ],
    "table": {
@@ -258,7 +258,7 @@
       "id": "periods_per_wk",
       "semantic": "periods_per_week",
       "period": null,
-      "data_type": "decimal"
+      "data_type": "count"
      },
      {
       "id": "rating_1",
@@ -306,7 +306,7 @@
       "id": "units",
       "semantic": "units",
       "period": null,
-      "data_type": "decimal"
+      "data_type": "count"
      }
     ]
    }
@@ -351,7 +351,7 @@
       991.9
      ],
      "content": "handwritten",
-     "data_type": "school_year"
+     "data_type": "year_suffix"
     },
     {
      "id": "IV.block2.sy_to",
@@ -362,7 +362,7 @@
       991.9
      ],
      "content": "handwritten",
-     "data_type": "school_year"
+     "data_type": "year_suffix"
     }
    ],
    "table": {
@@ -409,7 +409,7 @@
       "id": "periods_per_wk",
       "semantic": "periods_per_week",
       "period": null,
-      "data_type": "decimal"
+      "data_type": "count"
      },
      {
       "id": "rating_1",
@@ -457,7 +457,7 @@
       "id": "units",
       "semantic": "units",
       "period": null,
-      "data_type": "decimal"
+      "data_type": "count"
      }
     ]
    }
@@ -502,7 +502,7 @@
       991.9
      ],
      "content": "handwritten",
-     "data_type": "school_year"
+     "data_type": "year_suffix"
     },
     {
      "id": "IV.block3.sy_to",
@@ -513,7 +513,7 @@
       991.9
      ],
      "content": "handwritten",
-     "data_type": "school_year"
+     "data_type": "year_suffix"
     }
    ],
    "table": {
@@ -560,7 +560,7 @@
       "id": "periods_per_wk",
       "semantic": "periods_per_week",
       "period": null,
-      "data_type": "decimal"
+      "data_type": "count"
      },
      {
       "id": "rating_1",
@@ -608,7 +608,7 @@
       "id": "units",
       "semantic": "units",
       "period": null,
-      "data_type": "decimal"
+      "data_type": "count"
      }
     ]
    }
@@ -653,7 +653,7 @@
       991.9
      ],
      "content": "handwritten",
-     "data_type": "school_year"
+     "data_type": "year_suffix"
     },
     {
      "id": "IV.block4.sy_to",
@@ -664,7 +664,7 @@
       991.9
      ],
      "content": "handwritten",
-     "data_type": "school_year"
+     "data_type": "year_suffix"
     }
    ],
    "table": {
@@ -711,7 +711,7 @@
       "id": "periods_per_wk",
       "semantic": "periods_per_week",
       "period": null,
-      "data_type": "decimal"
+      "data_type": "count"
      },
      {
       "id": "rating_1",
@@ -759,7 +759,7 @@
       "id": "units",
       "semantic": "units",
       "period": null,
-      "data_type": "decimal"
+      "data_type": "count"
      }
     ]
    }
@@ -1567,7 +1567,7 @@
     815.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row2.score",
@@ -1578,7 +1578,7 @@
     844.7
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row3.score",
@@ -1589,7 +1589,7 @@
     872.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row4.score",
@@ -1600,7 +1600,7 @@
     900.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row1.grade_equivalent",
@@ -1699,7 +1699,7 @@
     815.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row2.pctile_rank",
@@ -1710,7 +1710,7 @@
     844.7
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row3.pctile_rank",
@@ -1721,7 +1721,7 @@
     872.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row4.pctile_rank",
@@ -1732,7 +1732,7 @@
     900.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row1.ca",
@@ -1831,7 +1831,7 @@
     815.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row2.iq",
@@ -1842,7 +1842,7 @@
     844.7
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row3.iq",
@@ -1853,7 +1853,7 @@
     872.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel1.row4.iq",
@@ -1864,7 +1864,7 @@
     900.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row1.test",
@@ -2007,7 +2007,7 @@
     815.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row2.score",
@@ -2018,7 +2018,7 @@
     844.7
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row3.score",
@@ -2029,7 +2029,7 @@
     872.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row4.score",
@@ -2040,7 +2040,7 @@
     900.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row1.grade_equivalent",
@@ -2139,7 +2139,7 @@
     815.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row2.pctile_rank",
@@ -2150,7 +2150,7 @@
     844.7
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row3.pctile_rank",
@@ -2161,7 +2161,7 @@
     872.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row4.pctile_rank",
@@ -2172,7 +2172,7 @@
     900.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row1.ca",
@@ -2271,7 +2271,7 @@
     815.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row2.iq",
@@ -2282,7 +2282,7 @@
     844.7
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row3.iq",
@@ -2293,7 +2293,7 @@
     872.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel2.row4.iq",
@@ -2304,7 +2304,7 @@
     900.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row1.test",
@@ -2447,7 +2447,7 @@
     815.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row2.score",
@@ -2458,7 +2458,7 @@
     844.7
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row3.score",
@@ -2469,7 +2469,7 @@
     872.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row4.score",
@@ -2480,7 +2480,7 @@
     900.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row1.grade_equivalent",
@@ -2579,7 +2579,7 @@
     815.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row2.pctile_rank",
@@ -2590,7 +2590,7 @@
     844.7
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row3.pctile_rank",
@@ -2601,7 +2601,7 @@
     872.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row4.pctile_rank",
@@ -2612,7 +2612,7 @@
     900.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row1.ca",
@@ -2711,7 +2711,7 @@
     815.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row2.iq",
@@ -2722,7 +2722,7 @@
     844.7
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row3.iq",
@@ -2733,7 +2733,7 @@
     872.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "III.panel3.row4.iq",
@@ -2744,7 +2744,7 @@
     900.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.year",
@@ -2777,7 +2777,7 @@
     991.9
    ],
    "content": "handwritten",
-   "data_type": "school_year"
+   "data_type": "year_suffix"
   },
   {
    "id": "IV.block1.sy_to",
@@ -2788,7 +2788,7 @@
     991.9
    ],
    "content": "handwritten",
-   "data_type": "school_year"
+   "data_type": "year_suffix"
   },
   {
    "id": "IV.block1.row01.subject",
@@ -2821,7 +2821,7 @@
     1110.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row01.rating_1",
@@ -2909,7 +2909,7 @@
     1110.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row02.subject",
@@ -2942,7 +2942,7 @@
     1139.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row02.rating_1",
@@ -3030,7 +3030,7 @@
     1139.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row03.subject",
@@ -3063,7 +3063,7 @@
     1166.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row03.rating_1",
@@ -3151,7 +3151,7 @@
     1166.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row04.subject",
@@ -3184,7 +3184,7 @@
     1195.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row04.rating_1",
@@ -3272,7 +3272,7 @@
     1195.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row05.subject",
@@ -3305,7 +3305,7 @@
     1224.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row05.rating_1",
@@ -3393,7 +3393,7 @@
     1224.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row06.subject",
@@ -3426,7 +3426,7 @@
     1253.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row06.rating_1",
@@ -3514,7 +3514,7 @@
     1253.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row07.subject",
@@ -3547,7 +3547,7 @@
     1282.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row07.rating_1",
@@ -3635,7 +3635,7 @@
     1282.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row08.subject",
@@ -3668,7 +3668,7 @@
     1310.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row08.rating_1",
@@ -3756,7 +3756,7 @@
     1310.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row09.subject",
@@ -3789,7 +3789,7 @@
     1338.9
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.row09.rating_1",
@@ -3877,7 +3877,7 @@
     1338.9
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block1.table",
@@ -3965,7 +3965,7 @@
     991.9
    ],
    "content": "handwritten",
-   "data_type": "school_year"
+   "data_type": "year_suffix"
   },
   {
    "id": "IV.block2.sy_to",
@@ -3976,7 +3976,7 @@
     991.9
    ],
    "content": "handwritten",
-   "data_type": "school_year"
+   "data_type": "year_suffix"
   },
   {
    "id": "IV.block2.row01.subject",
@@ -4009,7 +4009,7 @@
     1110.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row01.rating_1",
@@ -4097,7 +4097,7 @@
     1110.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row02.subject",
@@ -4130,7 +4130,7 @@
     1139.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row02.rating_1",
@@ -4218,7 +4218,7 @@
     1139.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row03.subject",
@@ -4251,7 +4251,7 @@
     1166.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row03.rating_1",
@@ -4339,7 +4339,7 @@
     1166.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row04.subject",
@@ -4372,7 +4372,7 @@
     1195.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row04.rating_1",
@@ -4460,7 +4460,7 @@
     1195.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row05.subject",
@@ -4493,7 +4493,7 @@
     1224.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row05.rating_1",
@@ -4581,7 +4581,7 @@
     1224.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row06.subject",
@@ -4614,7 +4614,7 @@
     1253.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row06.rating_1",
@@ -4702,7 +4702,7 @@
     1253.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row07.subject",
@@ -4735,7 +4735,7 @@
     1282.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row07.rating_1",
@@ -4823,7 +4823,7 @@
     1282.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row08.subject",
@@ -4856,7 +4856,7 @@
     1310.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row08.rating_1",
@@ -4944,7 +4944,7 @@
     1310.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row09.subject",
@@ -4977,7 +4977,7 @@
     1338.9
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.row09.rating_1",
@@ -5065,7 +5065,7 @@
     1338.9
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block2.table",
@@ -5153,7 +5153,7 @@
     991.9
    ],
    "content": "handwritten",
-   "data_type": "school_year"
+   "data_type": "year_suffix"
   },
   {
    "id": "IV.block3.sy_to",
@@ -5164,7 +5164,7 @@
     991.9
    ],
    "content": "handwritten",
-   "data_type": "school_year"
+   "data_type": "year_suffix"
   },
   {
    "id": "IV.block3.row01.subject",
@@ -5197,7 +5197,7 @@
     1110.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row01.rating_1",
@@ -5285,7 +5285,7 @@
     1110.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row02.subject",
@@ -5318,7 +5318,7 @@
     1139.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row02.rating_1",
@@ -5406,7 +5406,7 @@
     1139.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row03.subject",
@@ -5439,7 +5439,7 @@
     1166.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row03.rating_1",
@@ -5527,7 +5527,7 @@
     1166.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row04.subject",
@@ -5560,7 +5560,7 @@
     1195.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row04.rating_1",
@@ -5648,7 +5648,7 @@
     1195.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row05.subject",
@@ -5681,7 +5681,7 @@
     1224.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row05.rating_1",
@@ -5769,7 +5769,7 @@
     1224.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row06.subject",
@@ -5802,7 +5802,7 @@
     1253.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row06.rating_1",
@@ -5890,7 +5890,7 @@
     1253.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row07.subject",
@@ -5923,7 +5923,7 @@
     1282.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row07.rating_1",
@@ -6011,7 +6011,7 @@
     1282.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row08.subject",
@@ -6044,7 +6044,7 @@
     1310.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row08.rating_1",
@@ -6132,7 +6132,7 @@
     1310.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row09.subject",
@@ -6165,7 +6165,7 @@
     1338.9
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.row09.rating_1",
@@ -6253,7 +6253,7 @@
     1338.9
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block3.table",
@@ -6341,7 +6341,7 @@
     991.9
    ],
    "content": "handwritten",
-   "data_type": "school_year"
+   "data_type": "year_suffix"
   },
   {
    "id": "IV.block4.sy_to",
@@ -6352,7 +6352,7 @@
     991.9
    ],
    "content": "handwritten",
-   "data_type": "school_year"
+   "data_type": "year_suffix"
   },
   {
    "id": "IV.block4.row01.subject",
@@ -6385,7 +6385,7 @@
     1110.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row01.rating_1",
@@ -6473,7 +6473,7 @@
     1110.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row02.subject",
@@ -6506,7 +6506,7 @@
     1139.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row02.rating_1",
@@ -6594,7 +6594,7 @@
     1139.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row03.subject",
@@ -6627,7 +6627,7 @@
     1166.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row03.rating_1",
@@ -6715,7 +6715,7 @@
     1166.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row04.subject",
@@ -6748,7 +6748,7 @@
     1195.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row04.rating_1",
@@ -6836,7 +6836,7 @@
     1195.1
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row05.subject",
@@ -6869,7 +6869,7 @@
     1224.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row05.rating_1",
@@ -6957,7 +6957,7 @@
     1224.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row06.subject",
@@ -6990,7 +6990,7 @@
     1253.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row06.rating_1",
@@ -7078,7 +7078,7 @@
     1253.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row07.subject",
@@ -7111,7 +7111,7 @@
     1282.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row07.rating_1",
@@ -7199,7 +7199,7 @@
     1282.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row08.subject",
@@ -7232,7 +7232,7 @@
     1310.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row08.rating_1",
@@ -7320,7 +7320,7 @@
     1310.0
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row09.subject",
@@ -7353,7 +7353,7 @@
     1338.9
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.row09.rating_1",
@@ -7441,7 +7441,7 @@
     1338.9
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "IV.block4.table",
@@ -10433,7 +10433,7 @@
     1991.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row2.days_present",
@@ -10444,7 +10444,7 @@
     2023.6
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row3.days_present",
@@ -10455,7 +10455,7 @@
     2052.5
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row4.days_present",
@@ -10466,7 +10466,7 @@
     2080.6
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row5.days_present",
@@ -10477,7 +10477,7 @@
     2109.5
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row6.days_present",
@@ -10488,7 +10488,7 @@
     2141.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row1.times_absent",
@@ -10499,7 +10499,7 @@
     1991.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row2.times_absent",
@@ -10510,7 +10510,7 @@
     2023.6
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row3.times_absent",
@@ -10521,7 +10521,7 @@
     2052.5
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row4.times_absent",
@@ -10532,7 +10532,7 @@
     2080.6
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row5.times_absent",
@@ -10543,7 +10543,7 @@
     2109.5
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row6.times_absent",
@@ -10554,7 +10554,7 @@
     2141.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row1.absence_cause",
@@ -10631,7 +10631,7 @@
     1991.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row2.times_tardy",
@@ -10642,7 +10642,7 @@
     2023.6
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row3.times_tardy",
@@ -10653,7 +10653,7 @@
     2052.5
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row4.times_tardy",
@@ -10664,7 +10664,7 @@
     2080.6
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row5.times_tardy",
@@ -10675,7 +10675,7 @@
     2109.5
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row6.times_tardy",
@@ -10686,7 +10686,7 @@
     2141.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "VII.row1.tardiness_cause",
@@ -11357,7 +11357,7 @@
     1991.2
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "X.row2.books_read",
@@ -11368,7 +11368,7 @@
     2023.6
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "X.row3.books_read",
@@ -11379,7 +11379,7 @@
     2052.5
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "X.row4.books_read",
@@ -11390,7 +11390,7 @@
     2080.6
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "X.row5.books_read",
@@ -11401,7 +11401,7 @@
     2109.5
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   },
   {
    "id": "X.row6.books_read",
@@ -11412,7 +11412,7 @@
     2141.8
    ],
    "content": "handwritten",
-   "data_type": "decimal"
+   "data_type": "count"
   }
  ],
  "validation": {

@@ -80,11 +80,32 @@ What the numbers show:
 - Results:
   - Typed page: 22 of 60 exact, with 52 fields `needs_review` and 8 `unreadable`.
   - Handwritten page: 4 of 60 exact.
-- **Problem found:** the pipeline's Tesseract stage returns empty values for many one- and two-digit cells in short rows. In the same cells, the line-removal crop in section 4 reads about 90% correctly. The pipeline's crop and preprocessing for short numeric cells should be tuned before real use.
+- **Problem found (fixed 2026-12-04, see 5a):** the pipeline's Tesseract stage returned empty values for many one- and two-digit cells in short rows.
   - This was not changed here, because that code is shared with the five existing templates.
 
+## 5a. Short-row fix (2026-12-04)
+The fix has two parts:
+- **Opt-in pipeline step.** `form137_ocr.preprocess_ruled_row` upscales the crop to at least 64 px, binarizes it, subtracts the long horizontal and vertical printed rules, and pads it.
+  - It is used only for regions that declare `remove_ruling_lines`, which today means only the 868 short rows of `regions_1994_reconstructed.json`.
+  - Those regions also declare `crop_pad: [0.02, 0.12]`, and `process_image` grows their crop box by that amount. Regions without these keys follow exactly the old code path.
+- **Data-type correction.** Units, periods, scores and counts changed from `decimal` to `count`, and the school-year digits from `school_year` to `year_suffix` (see the template document).
+
+**Measurement:** `process_image` with `enable_hwr=False` on the same 6 synthetic pages, 90 randomly chosen filled fields per page (540 fields), before and after. "Empty" means the pipeline published no value.
+
+| Fields | n | Exact before | Exact after | Empty before | Empty after |
+|---|---|---|---|---|---|
+| All | 540 | 15.0% | **33.7%** | 59.3% | 38.9% |
+| Typed, numeric, short rows | 88 | 22.7% | **61.4%** | 77.3% | 33.0% |
+| Typed, text, short rows | 67 | 44.8% | 67.2% | 3.0% | 1.5% |
+| Handwritten, numeric, short rows | 188 | 0.0% | 16.5% | 100% | 72.9% |
+| Handwritten, text, short rows | 114 | 11.4% | 23.7% | 9.6% | 9.6% |
+
+- **Tall-row numeric gains:** tall-row numeric fields improved only through the data-type correction, since their preprocessing is unchanged.
+- **Handwriting:** these handwriting figures are still Tesseract's. The TrOCR path, which is the real handwriting route, was not run.
+- **What remains empty:** most remaining empty numeric reads are Tesseract returning nothing on handwritten digits, or validation rejecting grade misreads (for example "19" read for "91").
+
 ## 6. Automated tests
-`backend/CV/test_form137a_reconstructed.py` contains 13 tests. Together with the existing `test_template_registry.py` (3 tests), the result was **16 passed** under the repository's `conftest.py`, with the Class B image guard active. The tests check that:
+`backend/CV/test_form137a_reconstructed.py` contains 16 tests (3 added on 2026-12-04 for the short-row opt-in). Together with the existing `test_template_registry.py` (3 tests), the result was **19 passed** (cloud copy, 2026-12-04; 16 on the PC on 2026-12-03 before the 3 new tests) under the repository's `conftest.py`, with the Class B image guard active. The tests check that:
 - all 969 regions are identical to the original file, with the same section counts;
 - the label and an honest provenance statement are present in the JSON and in the PDF metadata;
 - the pipeline regions file has every region with the same box, the photo area is kept but not read, the reference is found next to the regions file, and the reference is not under `Images/` and is not a HEIC file;

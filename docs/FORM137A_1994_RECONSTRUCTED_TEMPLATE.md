@@ -66,7 +66,9 @@ All coordinates are measured from the page's top-left corner. The `*_mm` values 
 In total, 880 of the 969 regions are 4.5 mm tall or less: 714 measure 3.5–4.5 mm, and 166 measure 3.35–3.46 mm. That figure uses a different count from the table, because the table counts only the 968 text regions.
 
 The pipeline regions file adds these keys to each region:
-- `data_type`, which is the validator key. Counts: text 514, grade 253, decimal 132, date 34, place 11, school 10, school_year 8, name 5, sex 1.
+- `data_type`, which is the validator key. Counts: text 514, grade 253, count 132, date 34, place 11, school 10, year_suffix 8, name 5, sex 1.
+  - `count` (units, periods per week, test scores, attendance counts) and `year_suffix` (the two digits after a printed "19") have no shared validator, so their readings are kept and marked for review. They were `decimal` and `school_year` in the first version, which sent them to the 50–100 grade check and the full school-year check, so correct readings such as "3" were thrown away.
+- `remove_ruling_lines` and `crop_pad` on the 868 short rows (4.5 mm or less). These opt-in keys make `form137_ocr` pad the crop (2% across, 12% vertically) and strip the printed ruling lines before Tesseract. No other regions file uses them.
 - `ocr_psm` and `whitelist`.
 - `section`, `h_mm` and `short_row`.
 
@@ -88,7 +90,7 @@ The pasted-photo area is kept under `_non_text_regions`, so all 969 regions are 
 ## 6. Limitations and remaining uncertainties
 - **Not an authentic blank.** The positions of lines and text on real 1994–95 printings may differ by about 1 mm or more. The printing's typeface is not TeX Gyre, which affects feature matching against real pages.
 - **Synthetic-only validation.** No real record was evaluated. Accuracy on real handwriting, ink bleed, folds and other printings is **unknown** until it is measured on authorized Class A records.
-- **Short rows.** 880 of the 969 regions are 4.5 mm tall or less. Handwriting often crosses the ruling lines. Recognition of short numeric cells is the weakest part (see the validation report).
+- **Short rows.** 880 of the 969 regions are 4.5 mm tall or less. Handwriting often crosses the ruling lines. Short numeric cells remain the weakest part even after the 2026-12-04 fix (see the validation report, section 5a).
 - **No handwriting model tested.** The TrOCR handwriting path was not run, because its model was not available in the test environment. The OCR figures are for Tesseract only.
 - **Registration threshold.** One synthetic page registered accurately (maximum error 0.18 mm) but was rejected by the shared `MIN_INLIERS = 400` rule (387 inliers). That threshold was set on photos of other templates. It was not changed.
 - **Data types and validators are guesses** (see section 5).

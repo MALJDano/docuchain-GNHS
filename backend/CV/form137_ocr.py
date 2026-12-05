@@ -1417,6 +1417,29 @@ def _engine_note(report: list, engine: str, status: str, detail: str = None):
     report.append({"engine": engine, "status": status, "detail": detail})
 
 
+def preprocess_ruled_row(roi: np.ndarray, min_height: int = 64) -> np.ndarray:
+    """
+    Opt-in preprocessing for SHORT ruled rows (regions with "remove_ruling_lines": true,
+    currently only regions_1994_reconstructed.json). Rows of 3.5-4.5 mm are ~28-41 px
+    at 200-300 dpi and are crossed by the printed ruling lines, which Tesseract reads
+    as noise or treats as the whole field. Steps: upscale to >= min_height px, adaptive
+    binarisation, subtract long horizontal/vertical strokes (the printed rules), pad.
+    Regions without the key never reach this function.
+    """
+    img = roi.copy()
+    if img.ndim == 3:
+        img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    scale = max(1.0, min_height / float(max(1, img.shape[0])))
+    if scale > 1.0:
+        img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    ink = cv2.adaptiveThreshold(img, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 31, 15)
+    hk = cv2.getStructuringElement(cv2.MORPH_RECT, (max(15, img.shape[1] // 3), 1))
+    vk = cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(15, int(img.shape[0] * 0.8))))
+    rules = cv2.morphologyEx(ink, cv2.MORPH_OPEN, hk) | cv2.morphologyEx(ink, cv2.MORPH_OPEN, vk)
+    clean = 255 - cv2.subtract(ink, rules)
+    return cv2.copyMakeBorder(clean, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+
+
 def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
                            region: dict, default_psm: int = 6,
                            enable_hwr: bool = True,
@@ -1541,18 +1564,21 @@ def extract_field_ensemble(roi_grayscale: np.ndarray, roi_color: np.ndarray,
         return bool(res.get("value"))
 
     # 1. Primary Engine Routing (Baseline)
+    ruled = bool(region.get("remove_ruling_lines"))
+    _tess_prep = (lambda g: preprocess_ruled_row(g)) if ruled else preprocess_printed
+
     if field_type == "typewriter":
         if not _tesseract(preprocess_typewriter(roi_grayscale), "typewriter_dilated") and enable_hwr:
             _trocr(roi_color, "trocr_fallback")
     elif field_type == "printed":
-        if not _tesseract(preprocess_printed(roi_grayscale), "tesseract") and enable_hwr:
+        if not _tesseract(_tess_prep(roi_grayscale), "tesseract_ruled" if ruled else "tesseract") and enable_hwr:
             _trocr(roi_color, "trocr_fallback")
     elif field_type == "handwritten":
         read_ok = _trocr(roi_color, "trocr") if enable_hwr else False
         if not enable_hwr:
             _engine_note(engines, "trocr", "disabled", "handwriting recognition disabled by caller")
         if not read_ok:
-            _tesseract(preprocess_printed(roi_grayscale), "tesseract_fallback",
+            _tesseract(_tess_prep(roi_grayscale), "tesseract_fallback_ruled" if ruled else "tesseract_fallback",
                        use_psm=7 if data_type in ("grade", "lrn", "school_year") else psm)
 
     # 2. Secondary Engine: EasyOCR
@@ -1882,6 +1908,9 @@ def process_image(image_path: str, regions: dict, regions_path: str = None,
         try:
             try:
                 box = region_box(region, frame_w, frame_h)
+                if region.get("crop_pad"):        # opt-in (1994-95 reconstructed template only)
+                    pad_x, pad_y = region["crop_pad"]
+                    box = expand_box(box, frame_w, frame_h, float(pad_x), float(pad_y))
             except InvalidRegion as bad:
                 result["fields"][field_name] = xs.empty_field(
                     xs.EXTRACTION_FAILED, f"invalid region definition: {bad}")

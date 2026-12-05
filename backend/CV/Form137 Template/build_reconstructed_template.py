@@ -22,7 +22,7 @@ Outputs:
         'reconstructed_for_evaluation', reference kind 'reconstructed_structure'.
 
 No photograph is read by this script. Everything is derived from the regions JSON.
-Usage: python build_reconstructed_template.py
+Usage: python build_reconstructed_template.py [--render]
 """
 import hashlib
 import json
@@ -61,18 +61,18 @@ def data_type_for(key):
         return "grade"
     if last in ("units", "periods_per_wk", "score", "iq", "pctile_rank", "days_present", "times_absent",
                 "times_tardy", "books_read"):
-        return "decimal"
+        return "count"          # small whole numbers; no shared validator (validators."decimal" is a 50-100 grade check)
     if last in ("sy_from", "sy_to"):
-        return "school_year"
+        return "year_suffix"    # the two digits written after a printed "19"
     return "text"
 
 
 def ocr_hints(key, dtype):
     hints = {}
-    if dtype in ("grade", "decimal"):
+    if dtype in ("grade", "count"):
         hints["whitelist"] = "0123456789."
         hints["ocr_psm"] = 7
-    elif dtype == "school_year":
+    elif dtype == "year_suffix":
         hints["whitelist"] = "0123456789"
         hints["ocr_psm"] = 7
     elif key.startswith(("V.", "VI.")):
@@ -83,6 +83,9 @@ def ocr_hints(key, dtype):
 
 
 def render_reference():
+    if REF_PNG.exists() and "--render" not in sys.argv:
+        print(f"keeping existing {REF_PNG.name} (pass --render to re-render it from the PDF)")
+        return
     exe = shutil.which("pdftoppm")
     if not exe:
         print(f"pdftoppm not found - keeping the existing {REF_PNG.name}" if REF_PNG.exists()
@@ -123,6 +126,11 @@ def main():
         entry = {"coordinates": box, "unit": "fraction", "type": "handwritten", "data_type": dtype,
                  "section": section, "h_mm": r["h_mm"], "short_row": r["h_mm"] <= SHORT_ROW_MM}
         entry.update(ocr_hints(key, dtype))
+        if entry["short_row"]:
+            # Opt-in pipeline behaviour (form137_ocr): strip the printed ruling lines before
+            # Tesseract and pad the crop vertically, because handwriting rides over the rules.
+            entry["remove_ruling_lines"] = True
+            entry["crop_pad"] = [0.02, 0.12]
         pipeline[key] = entry
     OUT_REGIONS.write_text(json.dumps(pipeline, indent=1, ensure_ascii=False), encoding="utf-8")
 
